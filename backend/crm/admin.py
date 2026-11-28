@@ -73,22 +73,45 @@ class ModifiersAssignedFilter(AssignedFilter):
     parameter_name = "modifiers"
 
 
-def filling_title_choices(instance: FlowwowFilling) -> list[tuple[str, str]]:
+def filling_title_choices(
+    instance: FlowwowFilling,
+) -> list[tuple[str, list[tuple[str, str]]]]:
+    category_names = dict(
+        FlowwowSubcategory.objects.values_list("category_id", "category_name")
+    )
+    other = str(_("Other"))
     labels: dict[str, str] = {}
-    for fillings in FlowwowProduct.objects.values_list("fillings", flat=True):
+    groups: dict[str, dict[str, str]] = {}
+    for category_id, fillings in FlowwowProduct.objects.values_list("category_id", "fillings"):
+        group_name = category_names.get(category_id, other)
+        bucket = groups.setdefault(group_name, {})
         for raw in fillings:
             text = raw.strip()
             title = text.casefold()
-            if title and title not in labels:
-                labels[title] = text
+            if not title:
+                continue
+            labels.setdefault(title, text)
+            bucket.setdefault(title, labels[title])
+    other_bucket = groups.setdefault(other, {})
     for title in FlowwowFilling.objects.filter(modifiers=None).values_list("title", flat=True):
-        labels.setdefault(title, title)
+        if title not in labels:
+            labels[title] = title
+            other_bucket[title] = title
     mapped = set(FlowwowFilling.objects.exclude(modifiers=None).values_list("title", flat=True))
     if instance.pk:
         mapped.discard(instance.title)
-        labels.setdefault(instance.title, instance.title)
-    choices = [(title, labels[title]) for title in labels if title not in mapped]
-    choices.sort(key=lambda item: item[1])
+        if instance.title not in labels:
+            labels[instance.title] = instance.title
+            other_bucket[instance.title] = instance.title
+    for bucket in groups.values():
+        for title in [title for title in bucket if title in mapped]:
+            del bucket[title]
+    choices: list[tuple[str, list[tuple[str, str]]]] = []
+    for name in sorted(groups, key=lambda name: (name == other, name)):
+        bucket = groups[name]
+        if not bucket:
+            continue
+        choices.append((name, sorted(bucket.items(), key=lambda item: item[1])))
     return choices
 
 

@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from crm.admin import FlowwowFillingAdminForm, FlowwowSubcategoryTechCardAdminForm
 from crm.flowwow_catalog import sync_flowwow_catalog, sync_flowwow_catalog_if_stale
@@ -235,10 +236,11 @@ class FlowwowAdminChoiceTests(TestCase):
         mapped = FlowwowFilling.objects.create(title="сникерс")
         mapped.modifiers.add(menu.raspberry_filling)
         FlowwowFilling.objects.create(title="order only")
-        choices = dict(FlowwowFillingAdminForm().fields["title"].choices)
-        self.assertEqual(choices["манго"], "Манго")
-        self.assertEqual(choices["order only"], "order only")
-        self.assertNotIn("сникерс", choices)
+        choices = FlowwowFillingAdminForm().fields["title"].choices
+        self.assertEqual(
+            choices,
+            [(_("Other"), [("order only", "order only"), ("манго", "Манго")])],
+        )
 
     def test_subcategory_choices_use_flowwow_names_and_existing_volumes(self):
         menu = MenuFixture()
@@ -266,8 +268,8 @@ class FlowwowAdminChoiceTests(TestCase):
         menu = MenuFixture()
         filling = FlowwowFilling.objects.create(title="сникерс")
         filling.modifiers.add(menu.raspberry_filling)
-        choices = dict(FlowwowFillingAdminForm(instance=filling).fields["title"].choices)
-        self.assertEqual(choices["сникерс"], "сникерс")
+        choices = FlowwowFillingAdminForm(instance=filling).fields["title"].choices
+        self.assertEqual(choices, [(_("Other"), [("сникерс", "сникерс")])])
         FlowwowSubcategory.objects.create(
             sub_category_id=385,
             category_id=5,
@@ -284,3 +286,42 @@ class FlowwowAdminChoiceTests(TestCase):
             for _value, label in FlowwowSubcategoryTechCardAdminForm(instance=rule).fields["pair"].choices
         ]
         self.assertEqual(labels, ["Торты / Бенто — 1000 g"])
+
+    def test_filling_choices_are_grouped_by_category(self):
+        menu = MenuFixture()
+        FlowwowSubcategory.objects.create(
+            sub_category_id=385,
+            category_id=5,
+            category_name="Торты",
+            name="Бенто",
+        )
+        FlowwowSubcategory.objects.create(
+            sub_category_id=400,
+            category_id=7,
+            category_name="Десерты",
+            name="Пирожные",
+        )
+        _catalog_row(1, 1000, ["Манго", "Сникерс"], 385)
+        FlowwowProduct.objects.create(
+            product_id=2,
+            offer_id="",
+            name="Product 2",
+            type=1,
+            category_id=7,
+            sub_category_id=400,
+            volume_grams=500,
+            fillings=["Манго", "Ваниль"],
+            is_active=True,
+            is_archived=False,
+            synced_at=timezone.now(),
+        )
+        mapped = FlowwowFilling.objects.create(title="сникерс")
+        mapped.modifiers.add(menu.raspberry_filling)
+        choices = FlowwowFillingAdminForm().fields["title"].choices
+        self.assertEqual(
+            choices,
+            [
+                ("Десерты", [("ваниль", "Ваниль"), ("манго", "Манго")]),
+                ("Торты", [("манго", "Манго")]),
+            ],
+        )
