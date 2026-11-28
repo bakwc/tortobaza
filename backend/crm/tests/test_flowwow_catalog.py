@@ -287,18 +287,18 @@ class FlowwowAdminChoiceTests(TestCase):
         ]
         self.assertEqual(labels, ["Торты / Бенто — 1000 g"])
 
-    def test_filling_choices_are_grouped_by_category(self):
+    def test_filling_choices_are_grouped_by_subcategory(self):
         menu = MenuFixture()
         FlowwowSubcategory.objects.create(
             sub_category_id=385,
             category_id=5,
-            category_name="Торты",
+            category_name="Confectionery and bakery",
             name="Бенто",
         )
         FlowwowSubcategory.objects.create(
             sub_category_id=400,
-            category_id=7,
-            category_name="Десерты",
+            category_id=5,
+            category_name="Confectionery and bakery",
             name="Пирожные",
         )
         _catalog_row(1, 1000, ["Манго", "Сникерс"], 385)
@@ -307,7 +307,7 @@ class FlowwowAdminChoiceTests(TestCase):
             offer_id="",
             name="Product 2",
             type=1,
-            category_id=7,
+            category_id=5,
             sub_category_id=400,
             volume_grams=500,
             fillings=["Манго", "Ваниль"],
@@ -321,7 +321,7 @@ class FlowwowAdminChoiceTests(TestCase):
         self.assertEqual(
             choices,
             [
-                ("Десерты", [("ваниль", "Ваниль"), ("манго", "Манго")]),
-                ("Торты", [("манго", "Манго")]),
+                ("Бенто", [("манго", "Манго")]),
+                ("Пирожные", [("ваниль", "Ваниль"), ("манго", "Манго")]),
             ],
         )

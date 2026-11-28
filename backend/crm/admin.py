@@ -76,14 +76,14 @@ class ModifiersAssignedFilter(AssignedFilter):
 def filling_title_choices(
     instance: FlowwowFilling,
 ) -> list[tuple[str, list[tuple[str, str]]]]:
-    category_names = dict(
-        FlowwowSubcategory.objects.values_list("category_id", "category_name")
+    subcategory_names = dict(
+        FlowwowSubcategory.objects.values_list("sub_category_id", "name")
     )
     other = str(_("Other"))
     labels: dict[str, str] = {}
     groups: dict[str, dict[str, str]] = {}
-    for category_id, fillings in FlowwowProduct.objects.values_list("category_id", "fillings"):
-        group_name = category_names.get(category_id, other)
+    for sub_category_id, fillings in FlowwowProduct.objects.values_list("sub_category_id", "fillings"):
+        group_name = subcategory_names.get(sub_category_id, other)
         bucket = groups.setdefault(group_name, {})
         for raw in fillings:
             text = raw.strip()
