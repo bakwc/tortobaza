@@ -31,6 +31,7 @@ import type {
   CrmOrderWriteFields,
 } from "@/lib/api/types";
 import {
+  clearCrmItemReview,
   crmItemBody,
   crmItemDraftFromItem,
   crmItemSalePrice,
@@ -191,13 +192,15 @@ export function CrmOrderForm(
   const foodCost = props.mode === "edit" ? props.order.food_cost : undefined;
 
   const onItemsChange = (next: CrmItemDraft[]) => {
-    setItems(next);
-    const priceSum = crmItemsPriceSum(next, cards);
+    const cleared = next.map((item) => clearCrmItemReview(item, cards));
+    setItems(cleared);
+    const priceSum = crmItemsPriceSum(cleared, cards);
     setFields((prev) => ({
       ...prev,
       cake_price: !cakePriceTouched && priceSum !== 0 ? priceSum.toFixed(2) : prev.cake_price,
     }));
   };
+
   const [timeRangeError, setTimeRangeError] = useState<"timeEndRequired" | "timeRangeMin20" | null>(
     null,
   );
@@ -225,6 +228,14 @@ export function CrmOrderForm(
       []),
     ...(priceErrorIndexes.includes(index) ? [t("items.noSalePrice")] : []),
   ]);
+  useEffect(() => {
+    if (cards.length === 0) return;
+    setItems((current) => {
+      const next = current.map((item) => clearCrmItemReview(item, cards));
+      if (next.every((item, index) => item === current[index])) return current;
+      return next;
+    });
+  }, [cards]);
   useEffect(() => {
     const form = formRef.current;
     if (form === null || !(mutationError instanceof ApiError) || mutationError.status !== 400) {

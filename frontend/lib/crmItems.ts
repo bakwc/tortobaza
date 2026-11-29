@@ -83,6 +83,52 @@ function modifierQuantity(card: TechCard | undefined, row: CrmItemModifierDraft)
   return Number(row.quantity || "1");
 }
 
+function minSelections(group: TechCard["modifier_groups"][number]): number {
+  if (group.selection_type === "single") return group.effective_is_required ? 1 : 0;
+  if (group.effective_is_required && group.min_selections < 1) return 1;
+  return group.min_selections;
+}
+
+function maxSelections(group: TechCard["modifier_groups"][number]): number | null {
+  if (group.selection_type === "single") return 1;
+  return group.max_selections;
+}
+
+function crmItemSelectionComplete(item: CrmItemDraft, techCards: TechCard[]): boolean {
+  const card = findCard(techCards, item.tech_card);
+  if (card === undefined) return false;
+  if (card.kind === "weighted") {
+    const weight = decimalOrNull(item.weight_kg);
+    const parsed = weight === null ? Number.NaN : Number(weight);
+    if (!Number.isFinite(parsed) || parsed <= 0) return false;
+  }
+  const counts = new Map<number, number>();
+  const seen = new Set<number>();
+  for (const row of item.modifiers) {
+    if (seen.has(row.modifier)) return false;
+    seen.add(row.modifier);
+    const group = card.modifier_groups.find((candidate) =>
+      candidate.modifiers.some((modifier) => modifier.id === row.modifier),
+    );
+    if (group === undefined) return false;
+    const quantity = modifierQuantity(card, row);
+    if (!Number.isInteger(quantity) || quantity < 1) return false;
+    counts.set(group.group, (counts.get(group.group) ?? 0) + 1);
+  }
+  for (const group of card.modifier_groups) {
+    const selected = counts.get(group.group) ?? 0;
+    if (selected < minSelections(group)) return false;
+    const maximum = maxSelections(group);
+    if (maximum !== null && selected > maximum) return false;
+  }
+  return true;
+}
+
+export function clearCrmItemReview(item: CrmItemDraft, techCards: TechCard[]): CrmItemDraft {
+  if (!item.needs_review || !crmItemSelectionComplete(item, techCards)) return item;
+  return { ...item, needs_review: false };
+}
+
 export function crmItemBody(item: CrmItemDraft, techCards: TechCard[]): CrmOrderItemBody {
   const card = findCard(techCards, item.tech_card);
   return {
