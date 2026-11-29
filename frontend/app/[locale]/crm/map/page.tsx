@@ -76,7 +76,7 @@ function CrmMapBoard() {
   const selectedDate = query.date ?? todayStr;
   const isNext3Hours = query.range === "next_3_hours";
   const isToday = selectedDate === todayStr;
-  const [hideDelivered, setHideDelivered] = useState(false);
+  const [hideDelivered, setHideDelivered] = useState(true);
   const ordersQuery = useCrmMapOrders(query.range, query.date);
   const orders = ordersQuery.data?.orders ?? [];
   const visibleOrders = hideDelivered
