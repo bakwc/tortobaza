@@ -44,7 +44,7 @@ from crm.telegram import (
     sync_crm_order_to_telegram,
     sync_ready_photos_to_telegram,
 )
-from menu.models import Ingredient, Modifier, ModifierGroup
+from menu.models import Ingredient, Modifier, ModifierGroup, TechCard
 
 _TB = ZoneInfo("Asia/Tbilisi")
 
@@ -551,7 +551,7 @@ class CrmTelegramTests(TestCase):
         order = self._create_order(delta=timedelta(hours=2))
         item = CrmOrderItem.objects.create(
             order=order,
-            name="Медовик",
+            tech_card=TechCard.objects.create(name="Медовик", kind=TechCard.KIND_PIECE, basis_quantity=1),
             quantity=2,
             weight_kg=Decimal("1.500"),
             comment="С днем рождения",
@@ -576,11 +576,21 @@ class CrmTelegramTests(TestCase):
 
     def test_items_change_edits_and_replies(self):
         order = self._create_order(delta=timedelta(hours=2))
-        CrmOrderItem.objects.create(order=order, name="Медовик", quantity=1, position=0)
+        CrmOrderItem.objects.create(
+            order=order,
+            tech_card=TechCard.objects.create(name="Медовик", kind=TechCard.KIND_PIECE, basis_quantity=1),
+            quantity=1,
+            position=0,
+        )
         sync_crm_order_to_telegram(order.pk)
         original_id = CrmOrder.objects.get(pk=order.pk).telegram_message_id
         self.calls.clear()
-        CrmOrderItem.objects.create(order=order, name="Бенто", quantity=1, position=1)
+        CrmOrderItem.objects.create(
+            order=order,
+            tech_card=TechCard.objects.create(name="Бенто", kind=TechCard.KIND_PIECE, basis_quantity=1),
+            quantity=1,
+            position=1,
+        )
         sync_crm_order_to_telegram(order.pk)
         methods = [c["method"] for c in self.calls]
         self.assertEqual(methods, ["editMessageText", "sendMessage"])
@@ -1385,7 +1395,13 @@ class CrmTelegramTests(TestCase):
     @override_settings(TELEGRAM_READY_CAKES_CHAT_ID="ready-chat")
     def test_ready_photos_post_once_with_caption(self):
         order = self._create_order(delta=timedelta(hours=2))
-        CrmOrderItem.objects.create(order=order, name="Медовик", quantity=1, weight_kg=Decimal("1.500"), position=0)
+        CrmOrderItem.objects.create(
+            order=order,
+            tech_card=TechCard.objects.create(name="Медовик", kind=TechCard.KIND_PIECE, basis_quantity=1),
+            quantity=1,
+            weight_kg=Decimal("1.500"),
+            position=0,
+        )
         CrmOrderReadyImage.objects.create(order=order, image=_jpeg("ready.jpg"), position=0)
         sync_ready_photos_to_telegram(order.id)
         self.assertEqual(len(self.calls), 1)

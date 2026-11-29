@@ -150,9 +150,7 @@ def _weight_kg_text(value: Decimal | None) -> str | None:
 def crm_order_telegram_items(order: CrmOrder) -> list[dict]:
     rows = []
     for item in order.items.all():
-        name = item.name.strip()
-        if not name and item.tech_card_id is not None:
-            name = item.tech_card.name
+        name = item.tech_card.name if item.tech_card_id is not None else ""
         rows.append(
             {
                 "name": name,
@@ -611,9 +609,7 @@ def _ready_photo_caption(order: CrmOrder) -> str:
     items = list(order.items.all())
     if items:
         for item in items:
-            name = item.name.strip()
-            if not name and item.tech_card_id is not None:
-                name = item.tech_card.name
+            name = item.tech_card.name if item.tech_card_id is not None else ""
             title = _esc(name)
             if item.quantity > 1:
                 title = f"{item.quantity} × {title}"

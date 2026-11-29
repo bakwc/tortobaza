@@ -253,7 +253,7 @@ class FlowwowConfirmationTests(TestCase):
 
     def test_patch_with_review_item_is_rejected(self):
         order = self._order()
-        CrmOrderItem.objects.create(order=order, name="Cake", needs_review=True)
+        CrmOrderItem.objects.create(order=order, needs_review=True)
         response = self.client.patch(
             f"/api/crm/orders/{order.id}/",
             {"status": CrmOrder.STATUS_NEW},
@@ -265,7 +265,7 @@ class FlowwowConfirmationTests(TestCase):
 
     def test_put_with_review_items_is_rejected(self):
         order = self._order()
-        CrmOrderItem.objects.create(order=order, name="Cake")
+        CrmOrderItem.objects.create(order=order)
         response = self.client.put(
             f"/api/crm/orders/{order.id}/",
             {
@@ -282,7 +282,7 @@ class FlowwowConfirmationTests(TestCase):
                 "prepayment": "0",
                 "is_paid": False,
                 "payment_type": CrmOrder.PAYMENT_CASH,
-                "items": '[{"tech_card": null, "name": "Cake", "quantity": 1, "weight_kg": null, "price": null, "comment": "", "needs_review": true, "modifiers": [], "lines": []}]',
+                "items": '[{"tech_card": null, "quantity": 1, "weight_kg": null, "price": null, "comment": "", "needs_review": true, "modifiers": [], "lines": []}]',
             },
             format="multipart",
         )
@@ -298,6 +298,6 @@ class FlowwowConfirmationTests(TestCase):
         form = CrmOrderAdminForm(data=data, instance=order)
         self.assertFalse(form.is_valid())
         self.assertIn("Set order items", form.errors["__all__"][0])
-        CrmOrderItem.objects.create(order=order, name="Cake")
+        CrmOrderItem.objects.create(order=order)
         form = CrmOrderAdminForm(data=data, instance=order)
         self.assertNotIn("__all__", form.errors)

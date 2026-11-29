@@ -331,9 +331,9 @@ class CrmExpensesApiTests(TestCase):
             quantity=1,
             weight_kg=Decimal("1.000"),
         )
-        CrmOrderItem.objects.create(order=order, name="Custom", quantity=1)
+        CrmOrderItem.objects.create(order=order, quantity=1)
         CrmOrderItem.objects.create(order=order, tech_card=menu.cake, quantity=1, weight_kg=None)
-        line_item = CrmOrderItem.objects.create(order=order, name="Extra flour", quantity=1)
+        line_item = CrmOrderItem.objects.create(order=order, quantity=1)
         CrmOrderItemLine.objects.create(
             item=line_item,
             ingredient=menu.flour,
@@ -353,7 +353,7 @@ class CrmExpensesApiTests(TestCase):
             weight="1",
             cake_price=Decimal("20.00"),
         )
-        CrmOrderItem.objects.create(order=bare, name="No recipe", quantity=1)
+        CrmOrderItem.objects.create(order=bare, quantity=1)
         self.client.force_authenticate(user=self.admin)
         day = self.client.get("/api/crm/expenses/", {"date": "2026-06-15"})
         self.assertEqual(day.status_code, 200)

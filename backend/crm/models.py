@@ -470,7 +470,6 @@ class CrmOrderItem(models.Model):
         blank=True,
         verbose_name=_("Tech card"),
     )
-    name = models.CharField(max_length=255, blank=True, verbose_name=_("Name"))
     quantity = models.PositiveIntegerField(default=1, verbose_name=_("Quantity"))
     weight_kg = models.DecimalField(
         max_digits=6,
@@ -496,9 +495,9 @@ class CrmOrderItem(models.Model):
         verbose_name_plural = _("CRM order items")
 
     def __str__(self) -> str:
-        if self.tech_card_id is not None and not self.name:
+        if self.tech_card_id is not None:
             return self.tech_card.name
-        return self.name
+        return ""
 
 
 class CrmOrderItemModifier(models.Model):

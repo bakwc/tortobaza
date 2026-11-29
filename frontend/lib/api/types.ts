@@ -396,7 +396,6 @@ export const CrmOrderItemSchema = z.object({
   tech_card: z.number().nullable(),
   tech_card_name: z.string().nullable(),
   tech_card_kind: z.enum(["weighted", "piece"]).nullable(),
-  name: z.string(),
   quantity: z.number(),
   weight_kg: z.string().nullable(),
   price: z.string().nullable(),
@@ -1911,7 +1910,6 @@ export type CrmOrderItemCostBody = {
 
 export type CrmOrderItemBody = {
   tech_card: number | null;
-  name: string;
   quantity: number;
   weight_kg: string | null;
   price: string | null;

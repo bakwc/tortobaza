@@ -1177,7 +1177,7 @@ function CrmOrderCard({
                 </div>
                 <ul className="mt-0.5 grid gap-1.5 lg:mt-1">
                   {crmCardItems(order.items).map((item) => {
-                    const title = item.name.trim() !== "" ? item.name.trim() : (item.tech_card_name ?? "");
+                    const title = item.tech_card_name ?? "";
                     const prefix = item.quantity > 1 ? `${item.quantity} × ` : "";
                     const weight =
                       item.weight_kg === null ? "" : ` · ${formatItemWeight(item.weight_kg)} ${t("items.kg")}`;

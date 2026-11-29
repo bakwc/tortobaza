@@ -288,7 +288,7 @@ class AnalyticsOrderCompositionTests(TestCase):
         CrmOrderItem.objects.create(
             order=pieces, tech_card=menu.bento, quantity=2, price=Decimal("60.00")
         )
-        CrmOrderItem.objects.create(order=pieces, name="Открытка", quantity=2, price=Decimal("5.00"))
+        CrmOrderItem.objects.create(order=pieces, quantity=2, price=Decimal("5.00"))
         CrmOrderItem.objects.create(
             order=missing_weight, tech_card=menu.cake, quantity=3, price=Decimal("10.00")
         )
@@ -319,10 +319,10 @@ class AnalyticsOrderCompositionTests(TestCase):
         self.assertEqual(cards["Bento"]["revenue"], "60.00")
         self.assertEqual(cards["Bento"]["share"], "0.632")
         self.assertEqual(cards["Bento"]["kilograms"], "0")
-        self.assertEqual(cards["Открытка"]["category"], "no_tech_card")
-        self.assertEqual(cards["Открытка"]["quantity"], 2)
-        self.assertEqual(cards["Открытка"]["revenue"], "5.00")
-        self.assertEqual(cards["Открытка"]["share"], "0.053")
+        self.assertEqual(cards[""]["category"], "no_tech_card")
+        self.assertEqual(cards[""]["quantity"], 2)
+        self.assertEqual(cards[""]["revenue"], "5.00")
+        self.assertEqual(cards[""]["share"], "0.053")
         self.assertEqual(report["categories"][0]["name"], "Картошка")
         categories = {row["name"]: row for row in report["categories"]}
         self.assertEqual(categories["Торты"]["quantity"], 5)

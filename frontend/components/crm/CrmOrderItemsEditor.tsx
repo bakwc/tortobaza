@@ -292,7 +292,6 @@ function ItemComposer({
           update({
             tech_card: techCardId,
             modifiers: [],
-            name: "",
             weight_kg:
               nextCard !== undefined && nextCard.kind === "weighted" ? (nextCard.basis_weight_kg ?? "") : "",
           });

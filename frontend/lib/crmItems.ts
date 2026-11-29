@@ -11,7 +11,6 @@ export type CrmItemModifierDraft = { modifier: number; quantity: string };
 export type CrmItemDraft = {
   key: string;
   tech_card: number | null;
-  name: string;
   quantity: string;
   weight_kg: string;
   comment: string;
@@ -24,7 +23,6 @@ export function emptyCrmItem(): CrmItemDraft {
   return {
     key: newDraftKey(),
     tech_card: null,
-    name: "",
     quantity: "1",
     weight_kg: "",
     comment: "",
@@ -38,7 +36,6 @@ export function crmItemDraftFromItem(item: CrmOrderItem): CrmItemDraft {
   return {
     key: newDraftKey(),
     tech_card: item.tech_card,
-    name: item.name,
     quantity: String(item.quantity),
     weight_kg: item.weight_kg ?? "",
     comment: item.comment,
@@ -90,7 +87,6 @@ export function crmItemBody(item: CrmItemDraft, techCards: TechCard[]): CrmOrder
   const card = findCard(techCards, item.tech_card);
   return {
     tech_card: item.tech_card,
-    name: "",
     quantity: Number(item.quantity || "1"),
     weight_kg: card?.kind === "weighted" ? decimalOrNull(item.weight_kg) : null,
     price: crmItemSalePrice(item, techCards),
@@ -128,7 +124,6 @@ export function crmItemCostBody(item: CrmItemDraft, card: TechCard): CrmOrderIte
 }
 
 export function crmItemTitle(item: CrmItemDraft, techCards: TechCard[]): string {
-  if (item.name.trim() !== "") return item.name.trim();
   return findCard(techCards, item.tech_card)?.name ?? "";
 }
 

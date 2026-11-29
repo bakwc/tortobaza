@@ -934,7 +934,7 @@ def products(month: str, today: date) -> dict:
         with_items += 1
         order_categories: set[str] = set()
         for item in items:
-            name = item.name if item.tech_card_id is None else item.tech_card.name
+            name = "" if item.tech_card_id is None else item.tech_card.name
             category = _category_key(item)
             order_categories.add(category)
             kilograms = None if item.weight_kg is None else item.weight_kg * item.quantity
@@ -1063,7 +1063,7 @@ def cogs(month: str, today: date) -> dict:
                     use = _Use(component)
                     uses[(kind, component.pk)] = use
                 use.quantity += quantity
-            name = item.name if item.tech_card_id is None else item.tech_card.name
+            name = "" if item.tech_card_id is None else item.tech_card.name
             category = _category_key(item)
             card = cards.get((name, category))
             if card is None:

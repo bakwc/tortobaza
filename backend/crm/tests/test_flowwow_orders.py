@@ -884,7 +884,7 @@ class FlowwowCourierLeftSyncTests(TestCase):
     @patch("crm.flowwow.requests.post", return_value=_ok_post_response())
     def test_patch_unconfirmed_to_new_posts_accept(self, mock_post):
         order = _flowwow_crm_order(status=CrmOrder.STATUS_UNCONFIRMED)
-        CrmOrderItem.objects.create(order=order, name="Cake")
+        CrmOrderItem.objects.create(order=order)
         self.client.force_authenticate(user=self.user)
         response = self.client.patch(
             f"/api/crm/orders/{order.id}/",
@@ -913,7 +913,7 @@ class FlowwowCourierLeftSyncTests(TestCase):
     @patch("crm.flowwow.requests.post")
     def test_patch_unconfirmed_to_new_without_flowwow_id_does_not_post(self, mock_post):
         order = _flowwow_crm_order(status=CrmOrder.STATUS_UNCONFIRMED, flowwow_order_id=None)
-        CrmOrderItem.objects.create(order=order, name="Cake")
+        CrmOrderItem.objects.create(order=order)
         self.client.force_authenticate(user=self.user)
         response = self.client.patch(
             f"/api/crm/orders/{order.id}/",
@@ -928,7 +928,7 @@ class FlowwowCourierLeftSyncTests(TestCase):
     @patch("crm.flowwow.requests.post", return_value=_error_post_response(400))
     def test_accept_http_400_saves_new(self, mock_post):
         order = _flowwow_crm_order(status=CrmOrder.STATUS_UNCONFIRMED)
-        CrmOrderItem.objects.create(order=order, name="Cake")
+        CrmOrderItem.objects.create(order=order)
         self.client.force_authenticate(user=self.user)
         response = self.client.patch(
             f"/api/crm/orders/{order.id}/",

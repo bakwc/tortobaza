@@ -1171,7 +1171,7 @@ class CrmOrdersApiTests(TestCase):
             is_paid=False,
             payment_type=CrmOrder.PAYMENT_CASH,
         )
-        CrmOrderItem.objects.create(order=order, name="Cake")
+        CrmOrderItem.objects.create(order=order)
         self.client.force_authenticate(user=self.user)
         response = self.client.patch(
             f"/api/crm/orders/{order.id}/",
@@ -1198,7 +1198,7 @@ class CrmOrdersApiTests(TestCase):
             payment_type=CrmOrder.PAYMENT_CASH,
             created_by=self.admin,
         )
-        CrmOrderItem.objects.create(order=order, name="Cake")
+        CrmOrderItem.objects.create(order=order)
         self.client.force_authenticate(user=self.user)
         response = self.client.patch(
             f"/api/crm/orders/{order.id}/",
@@ -1224,7 +1224,7 @@ class CrmOrdersApiTests(TestCase):
             is_paid=False,
             payment_type=CrmOrder.PAYMENT_CASH,
         )
-        CrmOrderItem.objects.create(order=order, name="Cake")
+        CrmOrderItem.objects.create(order=order)
         self.client.force_authenticate(user=self.admin)
         response = self.client.put(
             f"/api/crm/orders/{order.id}/",

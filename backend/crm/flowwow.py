@@ -409,7 +409,6 @@ def _create_item(
     crm_item = CrmOrderItem.objects.create(
         order=crm_order,
         tech_card=tech_card,
-        name=product["name"],
         quantity=product["count"],
         weight_kg=weight_kg,
         price=Decimal(product["price"]) * product["count"],

@@ -221,7 +221,6 @@ class CrmOrderItemSerializer(serializers.ModelSerializer):
             "tech_card",
             "tech_card_name",
             "tech_card_kind",
-            "name",
             "quantity",
             "weight_kg",
             "price",
@@ -308,7 +307,6 @@ def crm_item_sale_price(
 
 class CrmOrderItemInputSerializer(serializers.Serializer):
     tech_card = serializers.PrimaryKeyRelatedField(queryset=TechCard.objects.all(), allow_null=True)
-    name = serializers.CharField(max_length=255, allow_blank=True)
     quantity = serializers.IntegerField(min_value=1)
     weight_kg = serializers.DecimalField(max_digits=6, decimal_places=3, allow_null=True)
     price = serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True)
@@ -318,8 +316,6 @@ class CrmOrderItemInputSerializer(serializers.Serializer):
     lines = CrmOrderItemLineInputSerializer(many=True)
 
     def validate(self, attrs):
-        if attrs["tech_card"] is None and not attrs["name"].strip():
-            raise serializers.ValidationError("Item without a tech card needs a name.")
         errors = order_item_errors(
             attrs["tech_card"],
             attrs["weight_kg"],
@@ -378,7 +374,6 @@ def replace_crm_order_items(order: CrmOrder, items: list[dict]) -> None:
         crm_item = CrmOrderItem.objects.create(
             order=order,
             tech_card=item["tech_card"],
-            name=item["name"],
             quantity=item["quantity"],
             weight_kg=item["weight_kg"],
             price=item["price"],

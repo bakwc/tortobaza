@@ -155,7 +155,6 @@ def add_item(
     item = CrmOrderItem.objects.create(
         order=order,
         tech_card=tech_card,
-        name="",
         quantity=quantity,
         weight_kg=weight_kg,
     )

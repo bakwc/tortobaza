@@ -118,7 +118,6 @@ class WebsiteOrderItemsTests(TestCase):
         item = crm.items.get()
         self.assertEqual(item.tech_card, self.menu.cake)
         self.assertEqual(item.weight_kg, Decimal("2.000"))
-        self.assertEqual(item.name, "Raspberry Dream")
         self.assertEqual(item.quantity, 1)
         self.assertEqual(item.price, Decimal("150.00"))
         self.assertEqual(item.comment, "write name")
@@ -240,7 +239,6 @@ class CrmOrderItemsApiTests(TestCase):
     def _cake_item(self, weight_kg: str | None) -> dict:
         return {
             "tech_card": self.menu.cake.pk,
-            "name": "",
             "quantity": 1,
             "weight_kg": weight_kg,
             "price": "120.00",
@@ -333,7 +331,6 @@ class CrmOrderItemsApiTests(TestCase):
                 [
                     {
                         "tech_card": self.menu.bento.pk,
-                        "name": "",
                         "quantity": 4,
                         "weight_kg": None,
                         "price": "1.00",
@@ -414,7 +411,6 @@ class CrmOrderItemsApiTests(TestCase):
                 [
                     {
                         "tech_card": self.menu.bento.pk,
-                        "name": "",
                         "quantity": 1,
                         "weight_kg": None,
                         "price": "1.00",
@@ -469,7 +465,6 @@ class CrmOrderItemsApiTests(TestCase):
                 [
                     {
                         "tech_card": self.menu.bento.pk,
-                        "name": "",
                         "quantity": 1,
                         "weight_kg": None,
                         "price": "1.00",

@@ -217,7 +217,6 @@ def _create_crm_items(order: Order, crm_order: CrmOrder) -> None:
         crm_item = CrmOrderItem.objects.create(
             order=crm_order,
             tech_card=tech_card,
-            name=item.product_name,
             quantity=item.quantity,
             weight_kg=weight_kg,
             price=item.line_total,
