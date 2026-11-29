@@ -2131,6 +2131,17 @@ export const SupplyReceiptSchema = z.object({
   recognized: RecognizedReceiptSchema,
 });
 
+export const RecognizedCountLineSchema = z.object({
+  printed_name: z.string(),
+  written: z.string(),
+  component: z.string().nullable(),
+  quantity: z.string().nullable(),
+});
+
+export const RecognizedCountSchema = z.object({
+  lines: z.array(RecognizedCountLineSchema),
+});
+
 export const SupplyWaybillSchema = z.object({
   id: z.number(),
   waybill_number: z.string(),
@@ -2495,6 +2506,7 @@ export type Task = z.infer<typeof TaskSchema>;
 export type TaskAssignee = z.infer<typeof TaskAssigneeSchema>;
 export type SupplyTransaction = z.infer<typeof SupplyTransactionSchema>;
 export type SupplyReceipt = z.infer<typeof SupplyReceiptSchema>;
+export type RecognizedCount = z.infer<typeof RecognizedCountSchema>;
 export type Supply = z.infer<typeof SupplySchema>;
 export type StockMovementKind = z.infer<typeof StockMovementKindSchema>;
 export type StockMovement = z.infer<typeof StockMovementSchema>;

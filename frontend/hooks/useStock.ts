@@ -207,6 +207,12 @@ export function useInventoryCounts() {
   return useResource(["inventory", "inventory-counts"], api.inventoryCounts);
 }
 
+export function useInventoryCountBlankRecognize() {
+  return useMutation({
+    mutationFn: (file: File) => api.recognizeInventoryCountBlank(file),
+  });
+}
+
 export function useCloseInventoryCount() {
   const invalidate = useInvalidateStock();
   return useMutation({

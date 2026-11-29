@@ -176,6 +176,7 @@ import {
   IngredientCategorySchema,
   IngredientSchema,
   InventoryCountSchema,
+  RecognizedCountSchema,
   MenuImageSchema,
   MissingModifierLineSchema,
   FinishedGoodSchema,
@@ -210,6 +211,7 @@ import {
   type IngredientCategory,
   type IngredientCategoryBody,
   type InventoryCount,
+  type RecognizedCount,
   type InventoryCountBody,
   type MenuImage,
   type MissingModifierLine,
@@ -599,6 +601,28 @@ export function endpoints(fetcher: Fetcher) {
         searchParams: { supply: supplyId },
       });
       return parse(z.array(SupplyTransactionSchema), raw);
+    },
+
+    async recognizeInventoryCountBlank(file: File): Promise<RecognizedCount> {
+      const body = new FormData();
+      body.append("image", file);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 100_000);
+      try {
+        const raw = await fetcher<unknown>("/api/inventory/inventory-counts/recognize/", {
+          method: "POST",
+          body,
+          signal: controller.signal,
+        });
+        return parse(RecognizedCountSchema, raw);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          throw new ApiError(0, JSON.stringify({ detail: "Inventory blank recognition timed out." }));
+        }
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
     },
 
     async closeInventoryCount(id: number): Promise<InventoryCount> {

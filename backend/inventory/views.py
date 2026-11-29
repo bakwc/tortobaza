@@ -29,6 +29,7 @@ from inventory.models import (
     WriteOff,
     WriteOffReason,
 )
+from inventory.count_blank import recognize_count_blank
 from inventory.receipts import recognize_receipt, to_jpeg
 from inventory.serializers import (
     FinancialTransactionQuerySerializer,
@@ -334,6 +335,40 @@ class WriteOffDetailView(InventoryDetailView):
 
     def apply(self, instance) -> None:
         apply_write_off(instance)
+
+
+class InventoryCountRecognizeView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("inventory")]
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+        upload = request.FILES["image"]
+        extension = Path(upload.name).suffix.lower().lstrip(".")
+        logger.info(
+            "count blank upload start name=%s size=%s content_type=%s",
+            upload.name,
+            upload.size,
+            upload.content_type,
+        )
+        if extension not in RECEIPT_EXTENSIONS:
+            logger.info("count blank upload rejected extension=%s", extension)
+            raise ValidationError({"image": "Upload a jpg, png, heic, or webp image."})
+        started = time.monotonic()
+        try:
+            jpeg = to_jpeg(upload)
+            payload = jpeg.read()
+            logger.info("count blank converted to jpeg bytes=%s", len(payload))
+            recognized = recognize_count_blank(payload)
+        except Exception as exc:
+            logger.exception("count blank upload failed name=%s", upload.name)
+            raise APIException(detail=str(exc)) from exc
+        logger.info(
+            "count blank recognized lines=%s elapsed=%.1fs",
+            len(recognized["lines"]),
+            time.monotonic() - started,
+        )
+        return Response(recognized)
 
 
 class InventoryCountListView(InventoryListView):
