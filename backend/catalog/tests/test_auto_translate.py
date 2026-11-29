@@ -16,6 +16,7 @@ from catalog.auto_translate import (
     FieldTranslation,
     ItemTranslation,
     TranslationBatch,
+    translate_catalog,
     translate_saved,
 )
 from catalog.models import Category, CategoryLanding, Option, OptionGroup, Product, ProductImage
@@ -433,6 +434,73 @@ class AutoTranslateTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(OptionGroup.objects.filter(slug="size").exists())
         openai_cls.assert_not_called()
+
+    def test_catalog_sync_translates_missing_languages(self, openai_cls):
+        self.category.page_slug_ka = "tortebi"
+        self.category.page_slug_ru = "torty"
+        self.category.save(update_fields=["page_slug_ka", "page_slug_ru"])
+        Product.objects.create(
+            category=self.category,
+            slug="honey",
+            name_en="Honey cake",
+            name_ka="თაფლის ტორტი",
+            name_ru="Медовик",
+            description_en="Layers",
+            description_ka="ფენები",
+            description_ru="Коржи",
+            base_price=Decimal("10.00"),
+        )
+        potato = Product.objects.create(
+            category=self.category,
+            slug="potato",
+            name_en="",
+            name_ka="",
+            name_ru="Картошка",
+            description_en="",
+            description_ka="",
+            description_ru="Шоколадная",
+            base_price=Decimal("8.00"),
+        )
+        group = OptionGroup.objects.create(
+            slug="flavor",
+            name_en="Flavor",
+            name_ka="გემო",
+            name_ru="Вкус",
+        )
+        option = Option.objects.create(group=group, name_en="Honey", name_ka="", name_ru="")
+        openai_cls.return_value.responses.parse.side_effect = reply_for(
+            {
+                "product": {
+                    "name": {"en": "Potato cake", "ka": "კარტოშკა", "ru": "Картошка"},
+                    "description": {"en": "Chocolate", "ka": "შოკოლადის", "ru": "Шоколадная"},
+                },
+                "option": {"name": {"en": "Honey", "ka": "თაფლი", "ru": "Медовый"}},
+            }
+        )
+        translate_catalog()
+        sent = json.loads(openai_cls.return_value.responses.parse.call_args.kwargs["input"])
+        self.assertEqual(
+            [(item["key"], item["fields"]) for item in sent["items"]],
+            [
+                (
+                    f"product:{potato.pk}",
+                    {"name": {"ru": "Картошка"}, "description": {"ru": "Шоколадная"}},
+                ),
+                (f"option:{option.pk}", {"name": {"en": "Honey"}}),
+            ],
+        )
+        potato.refresh_from_db()
+        option.refresh_from_db()
+        self.assertEqual(potato.name_en, "Potato cake")
+        self.assertEqual(potato.name_ka, "კარტოშკა")
+        self.assertEqual(potato.name_ru, "Картошка")
+        self.assertEqual(potato.description_en, "Chocolate")
+        self.assertEqual(potato.description_ka, "შოკოლადის")
+        self.assertEqual(potato.description_ru, "Шоколадная")
+        self.assertEqual(option.name_en, "Honey")
+        self.assertEqual(option.name_ka, "თაფლი")
+        self.assertEqual(option.name_ru, "Медовый")
+        self.assertEqual(openai_cls.return_value.responses.parse.call_count, 1)
 
     def test_mismatched_model_output_raises(self, openai_cls):
         category = Category.objects.create(slug="bento", name_en="", name_ka="", name_ru="Бенто")

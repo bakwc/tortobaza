@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand
 from django.db.models import Q
 from django.utils import timezone
 
+from catalog.auto_translate import translate_catalog
 from crm.bog_order_links import sync_bog_order_links
 from crm.card_sms import import_card_sms
 from crm.courier_alerts import notify_courier_departures
@@ -238,6 +239,7 @@ class Command(BaseCommand):
         translate_waybills()
         sync_invoices()
         translate_invoices()
+        translate_catalog()
         import_card_sms()
         sync_rsge_document_links()
         notify_courier_departures(timezone.now())

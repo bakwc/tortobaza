@@ -14,6 +14,7 @@ LANGUAGES = ("en", "ka", "ru")
 TRANSLATE_MODEL = "gpt-6.1-sol"
 TRANSLATE_TIMEOUT_SECONDS = 90
 PAGE_SLUG_LENGTH = 140
+CATALOG_BATCH_SIZE = 20
 
 TRANSLATED_FIELDS = {
     Category: ("name", "page_heading", "page_description", "seo_title", "seo_description", "page_slug"),
@@ -137,6 +138,16 @@ def translate_saved(targets: list[tuple[type[models.Model], int]]) -> None:
     assigned: dict[tuple[str, int | None], set[str]] = {}
     for model, pk, key, pending in snapshots:
         apply_saved(model, pk, pending, translated[key], assigned)
+
+
+def translate_catalog() -> None:
+    targets = []
+    for model in TRANSLATED_FIELDS:
+        for instance in model.objects.order_by("pk"):
+            if pending_fields(instance):
+                targets.append((model, instance.pk))
+    for start in range(0, len(targets), CATALOG_BATCH_SIZE):
+        translate_saved(targets[start : start + CATALOG_BATCH_SIZE])
 
 
 def apply_saved(
