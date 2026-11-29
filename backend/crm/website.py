@@ -205,6 +205,8 @@ def _create_crm_items(order: Order, crm_order: CrmOrder) -> None:
             tech_card = None
         elif option_tech_cards:
             tech_card = next(iter(option_tech_cards.values()))
+        if weight_kg is None and item.product is not None:
+            weight_kg = item.product.weight_kg
         if tech_card is None:
             modifiers = []
             needs_review = True

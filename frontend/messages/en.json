@@ -168,7 +168,9 @@
     "chooseAtLeast": "At least {min}",
     "chooseExact": "Choose exactly {count}",
     "decreaseAria": "Decrease",
-    "increaseAria": "Increase"
+    "increaseAria": "Increase",
+    "weight": "Weight",
+    "kg": "kg"
   },
   "orders": {
     "statusPending": "Awaiting confirmation",

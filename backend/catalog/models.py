@@ -253,6 +253,13 @@ class Product(models.Model):
     slug = models.SlugField(max_length=220, unique=True, verbose_name=_("Slug"))
     description = models.TextField(blank=True, verbose_name=_("Description"))
     base_price = models.DecimalField(max_digits=10, decimal_places=2, verbose_name=_("Base price"))
+    weight_kg = models.DecimalField(
+        max_digits=6,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        verbose_name=_("Weight, kg"),
+    )
     delivery_schedule_tier = models.CharField(
         max_length=20,
         choices=DELIVERY_SCHEDULE_TIER_CHOICES,

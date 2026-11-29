@@ -113,13 +113,15 @@ def _min_booking_date(tier: str, today_tb: date, local_now: datetime) -> date:
 
 
 def _cart_requires_late_next_day(cart: Cart) -> bool:
-    items = cart.items.prefetch_related("options__option").all()
+    items = cart.items.select_related("product").prefetch_related("options__option").all()
     for item in items:
         weights = [
             link.option.weight_kg
             for link in item.options.all()
             if link.option.weight_kg is not None
         ]
+        if not weights and item.product.weight_kg is not None:
+            weights = [item.product.weight_kg]
         if not weights or max(weights) >= HEAVY_CAKE_KG:
             return True
     return False

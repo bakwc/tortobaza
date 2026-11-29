@@ -414,6 +414,7 @@ class SiteProductSerializer(serializers.ModelSerializer):
             "description_ka",
             "description_ru",
             "base_price",
+            "weight_kg",
             "category",
             "category_name",
             "delivery_schedule_tier",

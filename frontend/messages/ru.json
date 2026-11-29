@@ -168,7 +168,9 @@
     "chooseAtLeast": "Не менее {min}",
     "chooseExact": "Выберите ровно {count}",
     "decreaseAria": "Уменьшить",
-    "increaseAria": "Увеличить"
+    "increaseAria": "Увеличить",
+    "weight": "Вес",
+    "kg": "кг"
   },
   "orders": {
     "statusPending": "Ожидает подтверждения",

@@ -87,6 +87,7 @@ export const ProductDetailSchema = z.object({
   name: z.string(),
   description: z.string(),
   base_price: z.string(),
+  weight_kg: z.string().nullable(),
   category: CategorySchema,
   images: z.array(ProductImageSchema),
   option_groups: z.array(OptionGroupSchema),

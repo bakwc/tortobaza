@@ -77,6 +77,7 @@ class SiteApiTests(TestCase):
                 "description_ka": "Tasty",
                 "description_ru": "Вкусный",
                 "base_price": "120.00",
+                "weight_kg": "1.500",
                 "category": self.category.pk,
                 "delivery_schedule_tier": None,
                 "tech_card": None,
@@ -90,6 +91,7 @@ class SiteApiTests(TestCase):
         )
         self.assertEqual(created.status_code, 201, created.content)
         product_id = created.json()["id"]
+        self.assertEqual(created.json()["weight_kg"], "1.500")
         self.assertEqual(
             ProductOptionGroup.objects.filter(product_id=product_id).count(),
             1,
@@ -113,6 +115,7 @@ class SiteApiTests(TestCase):
                 "description_ka": "Tasty",
                 "description_ru": "Вкусный",
                 "base_price": "130.00",
+                "weight_kg": "2.000",
                 "category": self.category.pk,
                 "delivery_schedule_tier": None,
                 "tech_card": None,
@@ -124,6 +127,7 @@ class SiteApiTests(TestCase):
         )
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(updated.json()["base_price"], "130.00")
+        self.assertEqual(updated.json()["weight_kg"], "2.000")
         self.assertEqual(ProductOptionGroup.objects.filter(product_id=product_id).count(), 0)
 
     def test_product_delete_asks_before_removing_cart_items(self):

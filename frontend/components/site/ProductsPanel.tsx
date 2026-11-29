@@ -35,6 +35,7 @@ import {
 import { Link } from "@/i18n/navigation";
 import { ApiError } from "@/lib/api/client";
 import type { SiteProduct, SiteProductBody, SiteProductListItem } from "@/lib/api/site-schemas";
+import { isWeightOptionGroup } from "@/lib/weightGroup";
 
 const PRODUCT_FIELDS = ["name", "description"] as const;
 
@@ -61,6 +62,7 @@ function draftFrom(row: SiteProduct | null, categories: { id: number }[]): Produ
       description_ka: "",
       description_ru: "",
       base_price: "0",
+      weight_kg: null,
       category: categories[0]?.id ?? 0,
       delivery_schedule_tier: null,
       tech_card: null,
@@ -79,6 +81,7 @@ function draftFrom(row: SiteProduct | null, categories: { id: number }[]): Produ
     description_ka: row.description_ka,
     description_ru: row.description_ru,
     base_price: row.base_price,
+    weight_kg: row.weight_kg,
     category: row.category,
     delivery_schedule_tier: row.delivery_schedule_tier,
     tech_card: row.tech_card,
@@ -209,6 +212,14 @@ export function ProductsPanel() {
     return null;
   }, [draft, detail.data, categories.list.data]);
 
+  const weightGroupSelected =
+    activeDraft !== null &&
+    activeDraft.option_groups.some((link) => {
+      const group = (optionGroups.list.data ?? []).find((row) => row.id === link.option_group);
+      if (group === undefined) return false;
+      return isWeightOptionGroup([group.slug, group.name_en, group.name_ka, group.name_ru]);
+    });
+
   const orderedOptionGroups = useMemo(() => {
     const groups = optionGroups.list.data ?? [];
     if (!activeDraft) return groups;
@@ -327,6 +338,7 @@ export function ProductsPanel() {
               description_ka: activeDraft.description_ka,
               description_ru: activeDraft.description_ru,
               base_price: activeDraft.base_price,
+              weight_kg: activeDraft.weight_kg,
               category: activeDraft.category,
               delivery_schedule_tier: activeDraft.delivery_schedule_tier,
               tech_card: activeDraft.tech_card,
@@ -488,6 +500,21 @@ export function ProductsPanel() {
                 }
               />
             </Field>
+            {weightGroupSelected ? null : (
+              <Field label={t("weightKg")}>
+                <Input
+                  name="weight_kg"
+                  inputMode="decimal"
+                  value={activeDraft.weight_kg ?? ""}
+                  onChange={(event) =>
+                    setDraft((row) => ({
+                      ...(row ?? activeDraft),
+                      weight_kg: event.target.value === "" ? null : event.target.value,
+                    }))
+                  }
+                />
+              </Field>
+            )}
             <Field label={t("position")}>
               <Input
                 type="number"

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Minus, Plus } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { OptionGroup, type OptionSelection } from "./OptionGroup";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,6 +12,7 @@ import { formatAed } from "@/lib/format";
 import { useAddCartItem } from "@/hooks/useCart";
 import { apiErrorMessage } from "@/components/menu/ui";
 import type { ProductDetail } from "@/lib/api/types";
+import { isWeightOptionGroup } from "@/lib/weightGroup";
 import { useRouter } from "@/i18n/navigation";
 
 export function ItemDetail({
@@ -24,6 +25,7 @@ export function ItemDetail({
   onAdded?: () => void;
 }) {
   const t = useTranslations("item");
+  const format = useFormatter();
   const router = useRouter();
   const addItem = useAddCartItem();
 
@@ -160,6 +162,15 @@ export function ItemDetail({
           ) : null}
 
           <div className="mt-8 space-y-8">
+            {product.weight_kg !== null &&
+            !product.option_groups.some((group) => isWeightOptionGroup([group.slug, group.name])) ? (
+              <div className="space-y-3">
+                <h3 className="font-display text-2xl text-[var(--ink)]">{t("weight")}</h3>
+                <p className="text-[var(--ink)]">
+                  {format.number(Number(product.weight_kg), { maximumFractionDigits: 3 })} {t("kg")}
+                </p>
+              </div>
+            ) : null}
             {product.option_groups.map((group) => (
               <OptionGroup
                 key={group.id}

@@ -191,6 +191,24 @@ class WebsiteOrderItemsTests(TestCase):
         self.assertIsNone(item.tech_card)
         self.assertIsNone(item.weight_kg)
 
+    def test_product_weight_is_used_without_weight_option(self, mock_now, mock_sync):
+        mock_now.return_value = _frozen_now()
+        self.product.weight_kg = Decimal("1.500")
+        self.product.save(update_fields=["weight_kg"])
+        crm = self._order([self.raspberry_option])
+        item = crm.items.get()
+        self.assertFalse(item.needs_review)
+        self.assertEqual(item.tech_card, self.menu.cake)
+        self.assertEqual(item.weight_kg, Decimal("1.500"))
+
+    def test_option_weight_overrides_product_weight(self, mock_now, mock_sync):
+        mock_now.return_value = _frozen_now()
+        self.product.weight_kg = Decimal("1.000")
+        self.product.save(update_fields=["weight_kg"])
+        crm = self._order([self.weight_option, self.raspberry_option])
+        item = crm.items.get()
+        self.assertEqual(item.weight_kg, Decimal("2.000"))
+
 
 class CrmOrderItemsApiTests(TestCase):
     def setUp(self):

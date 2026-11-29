@@ -168,7 +168,9 @@
     "chooseAtLeast": "მინ. {min}",
     "chooseExact": "აირჩიეთ ზუსტად {count}",
     "decreaseAria": "შემცირება",
-    "increaseAria": "ზრდა"
+    "increaseAria": "ზრდა",
+    "weight": "წონა",
+    "kg": "კგ"
   },
   "orders": {
     "statusPending": "დასადასტურებელია",

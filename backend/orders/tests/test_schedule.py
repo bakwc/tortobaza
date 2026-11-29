@@ -288,3 +288,30 @@ class ScheduleRulesTests(TestCase):
         self._add_weighted_item(self.prod_same, "pair", [Decimal("1.000"), None])
         opts = build_fulfillment_options(self.cart)
         self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "11:00")
+
+    @patch("django.utils.timezone.now")
+    def test_product_light_weight_without_option_keeps_eleven(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self.prod_same.weight_kg = Decimal("1.499")
+        self.prod_same.save(update_fields=["weight_kg"])
+        self._add_item(self.prod_same)
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "11:00")
+
+    @patch("django.utils.timezone.now")
+    def test_product_heavy_weight_without_option_starts_at_fourteen(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self.prod_same.weight_kg = Decimal("1.500")
+        self.prod_same.save(update_fields=["weight_kg"])
+        self._add_item(self.prod_same)
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "14:00")
+
+    @patch("django.utils.timezone.now")
+    def test_option_weight_overrides_product_weight(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self.prod_same.weight_kg = Decimal("2.000")
+        self.prod_same.save(update_fields=["weight_kg"])
+        self._add_weighted_item(self.prod_same, "light-option", [Decimal("1.000")])
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "11:00")

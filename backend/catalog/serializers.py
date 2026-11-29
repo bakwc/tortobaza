@@ -231,6 +231,7 @@ class ProductDetailSerializer(serializers.ModelSerializer):
             "name",
             "description",
             "base_price",
+            "weight_kg",
             "category",
             "images",
             "option_groups",

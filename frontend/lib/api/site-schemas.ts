@@ -164,6 +164,7 @@ export const SiteProductSchema = z.object({
   description_ka: blankString,
   description_ru: blankString,
   base_price: z.string(),
+  weight_kg: z.string().nullable(),
   category: z.number(),
   category_name: blankString,
   delivery_schedule_tier: DeliveryScheduleTierSchema.nullable(),

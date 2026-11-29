@@ -119,6 +119,7 @@ class ProductAdmin(TranslationAdmin):
         "category",
         "delivery_schedule_tier",
         "base_price",
+        "weight_kg",
         "tech_card",
         "position",
         "is_active",
