@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 from django.test import TestCase
 from rest_framework import serializers
 
-from cart.models import Cart, CartItem
-from catalog.models import Category, Product
+from cart.models import Cart, CartItem, CartItemOption
+from catalog.models import Category, Option, OptionGroup, Product
 from orders.schedule import build_fulfillment_options, resolve_schedule_selection
 
 _TB = ZoneInfo("Asia/Tbilisi")
@@ -44,6 +44,14 @@ class ScheduleRulesTests(TestCase):
 
     def _add_item(self, product: Product) -> None:
         CartItem.objects.create(cart=self.cart, product=product, quantity=1)
+
+    def _add_weighted_item(self, product: Product, slug: str, weights: list[Decimal | None]) -> None:
+        item = CartItem.objects.create(cart=self.cart, product=product, quantity=1)
+        for index, weight in enumerate(weights):
+            option_slug = f"{slug}-{index}"
+            group = OptionGroup.objects.create(name=option_slug, slug=option_slug)
+            option = Option.objects.create(group=group, name=option_slug, weight_kg=weight)
+            CartItemOption.objects.create(cart_item=item, option=option)
 
     @staticmethod
     def _frozen_now(y: int, mo: int, d: int, hh: int, mm: int = 0) -> datetime:
@@ -201,3 +209,82 @@ class ScheduleRulesTests(TestCase):
         self.assertEqual(start_tb.hour, 23)
         self.assertEqual(end_tb.date(), d + timedelta(days=1))
         self.assertEqual(end_tb.hour, 0)
+
+    @patch("django.utils.timezone.now")
+    def test_heavy_cake_after_seventeen_starts_tomorrow_at_fourteen(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self._add_weighted_item(self.prod_same, "heavy", [Decimal("1.500")])
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["date"], "2026-05-22")
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "14:00")
+        self.assertEqual(opts["dates"][1]["date"], "2026-05-23")
+        self.assertEqual(opts["dates"][1]["slots"][0]["start_time"], "11:00")
+        with self.assertRaises(serializers.ValidationError):
+            resolve_schedule_selection(
+                self.cart,
+                "slot",
+                date(2026, 5, 22),
+                time(11, 0),
+                time(12, 0),
+            )
+
+    @patch("django.utils.timezone.now")
+    def test_exactly_seventeen_keeps_tomorrow_at_eleven(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 0)
+        self._add_weighted_item(self.prod_same, "cutoff", [Decimal("1.500")])
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["date"], "2026-05-22")
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "11:00")
+
+    @patch("django.utils.timezone.now")
+    def test_explicit_light_cake_keeps_tomorrow_at_eleven(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self._add_weighted_item(self.prod_same, "light", [Decimal("1.499")])
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "11:00")
+
+    @patch("django.utils.timezone.now")
+    def test_before_seventeen_heavy_or_unspecified_keeps_eleven(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 16, 0)
+        self._add_weighted_item(self.prod_same, "early-heavy", [Decimal("2.000")])
+        self._add_item(self.prod_same)
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["date"], "2026-05-22")
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "11:00")
+
+    @patch("django.utils.timezone.now")
+    def test_missing_weight_after_seventeen_starts_tomorrow_at_fourteen(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self._add_item(self.prod_same)
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "14:00")
+
+    @patch("django.utils.timezone.now")
+    def test_blank_weight_options_after_seventeen_start_at_fourteen(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self._add_weighted_item(self.prod_same, "blank", [None])
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "14:00")
+
+    @patch("django.utils.timezone.now")
+    def test_one_heavy_line_shifts_the_cart(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self._add_weighted_item(self.prod_same, "mixed-heavy", [Decimal("1.500")])
+        self._add_weighted_item(self.prod_same, "mixed-light", [Decimal("1.000")])
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "14:00")
+
+    @patch("django.utils.timezone.now")
+    def test_one_unspecified_line_shifts_the_cart(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self._add_item(self.prod_same)
+        self._add_weighted_item(self.prod_same, "known-light", [Decimal("1.000")])
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "14:00")
+
+    @patch("django.utils.timezone.now")
+    def test_blank_option_beside_light_weight_keeps_eleven(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 17, 1)
+        self._add_weighted_item(self.prod_same, "pair", [Decimal("1.000"), None])
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "11:00")

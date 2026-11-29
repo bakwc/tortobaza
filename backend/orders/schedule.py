@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -19,6 +20,9 @@ SCHEDULE_LAST_HOUR = 23
 SLOT_LEAD_HOURS = 3
 ALL_DAY_SLOT_LEAD_HOURS = 1
 SCHEDULE_MAX_DAYS_AHEAD = 60
+HEAVY_CAKE_KG = Decimal("1.5")
+HEAVY_LATE_CUTOFF = time(17, 0)
+HEAVY_NEXT_DAY_START_HOUR = 14
 TIMEZONE_LABEL = "Asia/Tbilisi"
 _TB = ZoneInfo(TIMEZONE_LABEL)
 
@@ -108,7 +112,25 @@ def _min_booking_date(tier: str, today_tb: date, local_now: datetime) -> date:
     raise serializers.ValidationError({"tier": _("Invalid schedule tier.")})
 
 
-def hourly_slots_for_date(day: date, local_now: datetime, tier: str) -> list[TimeSlotRepr]:
+def _cart_requires_late_next_day(cart: Cart) -> bool:
+    items = cart.items.prefetch_related("options__option").all()
+    for item in items:
+        weights = [
+            link.option.weight_kg
+            for link in item.options.all()
+            if link.option.weight_kg is not None
+        ]
+        if not weights or max(weights) >= HEAVY_CAKE_KG:
+            return True
+    return False
+
+
+def hourly_slots_for_date(
+    day: date,
+    local_now: datetime,
+    tier: str,
+    late_heavy: bool,
+) -> list[TimeSlotRepr]:
     today_d = local_now.date()
     if day < today_d:
         return []
@@ -122,6 +144,8 @@ def hourly_slots_for_date(day: date, local_now: datetime, tier: str) -> list[Tim
         first_h = max(SLOT_START_HOUR, floor.hour)
     else:
         first_h = SLOT_START_HOUR
+        if late_heavy and day == today_d + timedelta(days=1):
+            first_h = max(first_h, HEAVY_NEXT_DAY_START_HOUR)
 
     for h in range(first_h, SCHEDULE_LAST_HOUR + 1):
         slots.append(TimeSlotRepr(start_time=time(h, 0), end_time=_hour_end(h)))
@@ -135,11 +159,12 @@ def build_fulfillment_options(cart: Cart) -> dict:
     today_d = local_now.date()
 
     min_d = _min_booking_date(tier, today_d, local_now)
+    late_heavy = local_now.time() > HEAVY_LATE_CUTOFF and _cart_requires_late_next_day(cart)
 
     date_entries: list[dict] = []
     for delta in range(0, SCHEDULE_MAX_DAYS_AHEAD + 1):
         target = min_d + timedelta(days=delta)
-        slots_repr = hourly_slots_for_date(target, local_now, tier)
+        slots_repr = hourly_slots_for_date(target, local_now, tier, late_heavy)
         if not slots_repr:
             continue
         date_entries.append(
