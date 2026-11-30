@@ -1406,7 +1406,16 @@
     "editComment": "Edit",
     "saveComment": "Save",
     "deleteComment": "Delete",
-    "noComments": "No comments yet"
+    "noComments": "No comments yet",
+    "taskNumber": "Task #{id}",
+    "titlePlaceholder": "Task title",
+    "descriptionPlaceholder": "Add a description",
+    "commentPlaceholder": "Write a comment…",
+    "completedAt": "Completed",
+    "createTask": "Create task",
+    "deleteTask": "Delete task",
+    "saving": "Saving…",
+    "saved": "Saved"
   },
   "employees": {
     "add": "Add",

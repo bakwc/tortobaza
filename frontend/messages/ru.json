@@ -1406,7 +1406,16 @@
     "editComment": "Редактировать",
     "saveComment": "Сохранить",
     "deleteComment": "Удалить",
-    "noComments": "Комментариев пока нет"
+    "noComments": "Комментариев пока нет",
+    "taskNumber": "Задача #{id}",
+    "titlePlaceholder": "Название задачи",
+    "descriptionPlaceholder": "Добавьте описание",
+    "commentPlaceholder": "Напишите комментарий…",
+    "completedAt": "Выполнена",
+    "createTask": "Создать задачу",
+    "deleteTask": "Удалить задачу",
+    "saving": "Сохраняется…",
+    "saved": "Сохранено"
   },
   "employees": {
     "add": "Добавить",

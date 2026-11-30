@@ -1406,7 +1406,16 @@
     "editComment": "რედაქტირება",
     "saveComment": "შენახვა",
     "deleteComment": "წაშლა",
-    "noComments": "კომენტარები ჯერ არ არის"
+    "noComments": "კომენტარები ჯერ არ არის",
+    "taskNumber": "დავალება #{id}",
+    "titlePlaceholder": "დავალების სახელი",
+    "descriptionPlaceholder": "დაამატეთ აღწერა",
+    "commentPlaceholder": "დაწერეთ კომენტარი…",
+    "completedAt": "შესრულებულია",
+    "createTask": "დავალების შექმნა",
+    "deleteTask": "დავალების წაშლა",
+    "saving": "ინახება…",
+    "saved": "შენახულია"
   },
   "employees": {
     "add": "დამატება",

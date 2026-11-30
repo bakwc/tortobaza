@@ -70,8 +70,12 @@ class CrmGalleryTests(TestCase):
             ],
         )
         self.assertNotIn(bare.id, [row["order_id"] for row in body["results"]])
-        self.assertIn("src", body["results"][0]["image"])
-        self.assertIn("srcset", body["results"][0]["image"])
+        image = body["results"][0]["image"]
+        self.assertIn("?w=400", image["src"])
+        self.assertIn("200w", image["srcset"])
+        self.assertIn("800w", image["srcset"])
+        self.assertNotIn("1200w", image["srcset"])
+        self.assertNotIn("1600w", image["srcset"])
 
     def test_pagination(self):
         start = date(2026, 1, 1)

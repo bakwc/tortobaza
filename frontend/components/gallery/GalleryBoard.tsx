@@ -63,7 +63,7 @@ function GalleryGrid() {
   return (
     <div className="grid gap-4">
       {query.isPending ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-5 lg:gap-3">
           {Array.from({ length: 4 }, (_, card) => (
             <div key={card} className="aspect-[4/5] animate-pulse rounded-3xl bg-[var(--line)]" />
           ))}
@@ -72,7 +72,7 @@ function GalleryGrid() {
       {query.isError ? <p className="text-sm text-[var(--ink)]">{t("loadError")}</p> : null}
       {query.data && items.length === 0 ? <p className="text-sm text-[var(--ink)]">{t("empty")}</p> : null}
       {items.length > 0 ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-5 lg:gap-3">
           {items.map((item, itemIndex) => (
             <button
               key={item.id}
@@ -83,12 +83,12 @@ function GalleryGrid() {
               <img
                 src={item.image.src}
                 srcSet={item.image.srcset}
-                sizes="(min-width: 640px) 50vw, 100vw"
+                sizes="(min-width: 1024px) 200px, 130px"
                 alt={caption(item, locale)}
                 loading="lazy"
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-4 pt-16 text-sm font-medium text-white">
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-8 text-xs font-medium text-white">
                 {caption(item, locale)}
               </span>
             </button>
@@ -199,7 +199,7 @@ function Lightbox({
         <img
           src={item.image.src}
           srcSet={item.image.srcset}
-          sizes="100vw"
+          sizes="(min-width: 1024px) 800px, 100vw"
           alt={caption(item, locale)}
           className="h-full w-full object-contain"
         />

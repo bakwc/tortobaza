@@ -41,7 +41,7 @@ from attendance.salary import (
     compute_month_salaries,
     compute_salary,
 )
-from catalog.responsive_urls import detail_image
+from catalog.responsive_urls import detail_image, gallery_image
 from crm.analytics import client_order_counts, client_orders
 from crm.analytics import clients as analytics_clients
 from crm.analytics import cashflow as analytics_cashflow
@@ -1101,7 +1101,7 @@ class CrmGalleryView(APIView):
                 "id": image.pk,
                 "order_id": image.order_id,
                 "order_date": image.order.date.isoformat(),
-                "image": detail_image(image.image.name, public_base_url),
+                "image": gallery_image(image.image.name, public_base_url),
             }
             for image in page.object_list
         ]
