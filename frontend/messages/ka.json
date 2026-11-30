@@ -506,6 +506,7 @@
     "rsgeSection": "RS.GE",
     "historySection": "ოპერაციების ისტორია",
     "wishlistSection": "დაგეგმვა",
+    "gallerySection": "გალერეა",
     "items": {
       "section": "პოზიციები",
       "foodCost": "თვითღირებულება: {value} ₾",
@@ -1354,6 +1355,15 @@
       "attendance": "დასწრება"
     }
   },
+  "gallery": {
+    "title": "გალერეა",
+    "empty": "ფოტოები ჯერ არ არის.",
+    "loadError": "გალერეის ჩატვირთვა ვერ მოხერხდა.",
+    "openOrder": "შეკვეთის გახსნა",
+    "close": "დახურვა",
+    "previous": "უკან",
+    "next": "შემდეგი"
+  },
   "wishlist": {
     "purchases": "შესყიდვები",
     "ideas": "იდეები",
@@ -1430,6 +1440,7 @@
     "section_catalog": "კატალოგი",
     "section_leads": "ლიდები",
     "section_wishlist": "დაგეგმვა",
+    "section_gallery": "გალერეა",
     "section_order_info_delivery": "ინფორმაცია შეკვეთაზე — მიწოდება",
     "section_order_info_pickup": "ინფორმაცია შეკვეთაზე — თვითგატანა",
     "section_order_payment_link": "გადახდის ბმული",
@@ -1462,6 +1473,7 @@
     "perm_edit_leads": "რედაქტირება",
     "perm_view_wishlist": "ნახვა",
     "perm_edit_wishlist": "რედაქტირება",
+    "perm_view_gallery": "ნახვა",
     "perm_view_order_delivery_time": "მიწოდების დრო",
     "perm_view_order_delivery_cooking_time": "მომზადების დრო",
     "perm_view_order_delivery_address": "მისამართი",

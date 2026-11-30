@@ -506,6 +506,7 @@
     "rsgeSection": "RS.GE",
     "historySection": "Operation history",
     "wishlistSection": "Planning",
+    "gallerySection": "Gallery",
     "items": {
       "section": "Items",
       "foodCost": "Food cost: {value} ₾",
@@ -1354,6 +1355,15 @@
       "attendance": "Attendance"
     }
   },
+  "gallery": {
+    "title": "Gallery",
+    "empty": "No photos yet.",
+    "loadError": "Could not load the gallery.",
+    "openOrder": "Open order",
+    "close": "Close",
+    "previous": "Previous",
+    "next": "Next"
+  },
   "wishlist": {
     "purchases": "Purchases",
     "ideas": "Ideas",
@@ -1430,6 +1440,7 @@
     "section_catalog": "Catalog",
     "section_leads": "Leads",
     "section_wishlist": "Planning",
+    "section_gallery": "Gallery",
     "section_order_info_delivery": "Order info — delivery",
     "section_order_info_pickup": "Order info — pickup",
     "section_order_payment_link": "Payment link",
@@ -1462,6 +1473,7 @@
     "perm_edit_leads": "Edit",
     "perm_view_wishlist": "View",
     "perm_edit_wishlist": "Edit",
+    "perm_view_gallery": "View",
     "perm_view_order_delivery_time": "Delivery time",
     "perm_view_order_delivery_cooking_time": "Cooking time",
     "perm_view_order_delivery_address": "Address",

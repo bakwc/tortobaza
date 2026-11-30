@@ -497,6 +497,19 @@ export const AuditEventsResponseSchema = z.object({
   results: z.array(AuditEventSchema),
 });
 
+export const CrmGalleryItemSchema = z.object({
+  id: z.number(),
+  order_id: z.number(),
+  order_date: z.string(),
+  image: ResponsiveImageSchema,
+});
+
+export const CrmGalleryResponseSchema = z.object({
+  page: z.number(),
+  pages: z.number(),
+  results: z.array(CrmGalleryItemSchema),
+});
+
 export const AuditActorSchema = z.object({
   id: z.number(),
   name: z.string(),
@@ -1385,6 +1398,8 @@ export type CrmOrderEvent = z.infer<typeof CrmOrderEventSchema>;
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 export type AuditEventsResponse = z.infer<typeof AuditEventsResponseSchema>;
 export type AuditActor = z.infer<typeof AuditActorSchema>;
+export type CrmGalleryItem = z.infer<typeof CrmGalleryItemSchema>;
+export type CrmGalleryResponse = z.infer<typeof CrmGalleryResponseSchema>;
 export type CrmClientOrder = z.infer<typeof CrmClientOrderSchema>;
 export type CrmOrdersResponse = z.infer<typeof CrmOrdersResponseSchema>;
 export type CrmMonthlyOrdersResponse = z.infer<typeof CrmMonthlyOrdersResponseSchema>;

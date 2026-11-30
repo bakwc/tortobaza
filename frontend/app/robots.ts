@@ -47,6 +47,8 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         "/*/analytics/",
         "/*/rsge",
         "/*/rsge/",
+        "/*/gallery",
+        "/*/gallery/",
       ],
     },
     sitemap: `${PUBLIC_SITE_ORIGIN}/sitemap.xml`,

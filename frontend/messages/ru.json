@@ -506,6 +506,7 @@
     "rsgeSection": "RS.GE",
     "historySection": "История операций",
     "wishlistSection": "Планирование",
+    "gallerySection": "Галерея",
     "items": {
       "section": "Позиции",
       "foodCost": "Себестоимость: {value} ₾",
@@ -1354,6 +1355,15 @@
       "attendance": "Явка"
     }
   },
+  "gallery": {
+    "title": "Галерея",
+    "empty": "Пока нет фото.",
+    "loadError": "Не удалось загрузить галерею.",
+    "openOrder": "Открыть заказ",
+    "close": "Закрыть",
+    "previous": "Назад",
+    "next": "Дальше"
+  },
   "wishlist": {
     "purchases": "Покупки",
     "ideas": "Идеи",
@@ -1430,6 +1440,7 @@
     "section_catalog": "Каталог",
     "section_leads": "Лиды",
     "section_wishlist": "Планирование",
+    "section_gallery": "Галерея",
     "section_order_info_delivery": "Информация о заказе — доставка",
     "section_order_info_pickup": "Информация о заказе — самовывоз",
     "section_order_payment_link": "Ссылка на оплату",
@@ -1462,6 +1473,7 @@
     "perm_edit_leads": "Редактирование",
     "perm_view_wishlist": "Просмотр",
     "perm_edit_wishlist": "Редактирование",
+    "perm_view_gallery": "Просмотр",
     "perm_view_order_delivery_time": "Время доставки",
     "perm_view_order_delivery_cooking_time": "Время готовки",
     "perm_view_order_delivery_address": "Адрес",

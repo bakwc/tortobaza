@@ -5,8 +5,9 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -64,6 +65,7 @@ from crm.manual_transactions import (
 from crm.models import (
     CrmOrder,
     CrmOrderEvent,
+    CrmOrderReadyImage,
     FinancialAccount,
     FinancialTransaction,
     FlowwowWebhookEvent,
@@ -1066,6 +1068,49 @@ class ExchangeRatesView(APIView):
         snapshot = current_exchange_rates()
         return Response(
             ExchangeRatesSerializer({"date": snapshot.rates_date, "rates": snapshot.rates}).data
+        )
+
+
+GALLERY_PAGE_SIZE = 24
+
+
+def gallery_images():
+    latest = (
+        CrmOrderReadyImage.objects.filter(order=OuterRef("order"))
+        .order_by("-position", "-id")
+        .values("id")[:1]
+    )
+    return (
+        CrmOrderReadyImage.objects.filter(order__deleted=False, id=Subquery(latest))
+        .select_related("order")
+        .order_by("-id")
+    )
+
+
+class CrmGalleryView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("gallery")]
+
+    def get(self, request):
+        page_param = request.query_params.get("page")
+        page_number = 1 if page_param is None else int(page_param)
+        page = Paginator(gallery_images(), GALLERY_PAGE_SIZE).page(page_number)
+        public_base_url = request.build_absolute_uri("/").rstrip("/")
+        results = [
+            {
+                "id": image.pk,
+                "order_id": image.order_id,
+                "order_date": image.order.date.isoformat(),
+                "image": detail_image(image.image.name, public_base_url),
+            }
+            for image in page.object_list
+        ]
+        return Response(
+            {
+                "page": page.number,
+                "pages": page.paginator.num_pages,
+                "results": results,
+            }
         )
 
 

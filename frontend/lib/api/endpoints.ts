@@ -57,6 +57,7 @@ import {
   CrmUnconfirmedOrdersResponseSchema,
   AuditActorSchema,
   AuditEventsResponseSchema,
+  CrmGalleryResponseSchema,
   CrmOrderEventSchema,
   CrmOrderSchema,
   CrmOrdersResponseSchema,
@@ -99,6 +100,7 @@ import {
   type CategoryDetail,
   type CategoryLanding,
   type CrmClientOrder,
+  type CrmGalleryResponse,
   type CrmExpensesDay,
   type CrmExpensesMonth,
   type AnalyticsCashflow,
@@ -1162,6 +1164,13 @@ export function endpoints(fetcher: Fetcher) {
     async getCrmOrder(id: number): Promise<CrmOrder> {
       const raw = await fetcher<unknown>(`/api/crm/orders/${id}/`);
       return parse(CrmOrderSchema, raw);
+    },
+
+    async getCrmGallery(page: number): Promise<CrmGalleryResponse> {
+      const raw = await fetcher<unknown>("/api/crm/gallery/", {
+        searchParams: { page },
+      });
+      return parse(CrmGalleryResponseSchema, raw);
     },
 
     async getAuditEvents(params: {
