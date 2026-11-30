@@ -1311,6 +1311,9 @@ msgstr "На штуку"
 msgid "Tech card"
 msgstr "Тех. карта"
 
+msgid "A tech card with this name already exists."
+msgstr "Тех. карта с таким названием уже существует."
+
 msgid "Tech cards"
 msgstr "Тех. карты"
 

@@ -352,7 +352,12 @@ class TechCard(models.Model):
         (KIND_PIECE, _("Per piece")),
     ]
 
-    name = models.CharField(max_length=200, unique=True, verbose_name=_("Name"))
+    name = models.CharField(
+        max_length=200,
+        unique=True,
+        error_messages={"unique": _("A tech card with this name already exists.")},
+        verbose_name=_("Name"),
+    )
     category = models.ForeignKey(
         TechCardCategory,
         related_name="tech_cards",

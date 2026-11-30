@@ -1636,7 +1636,12 @@ export function TechCardsPanel() {
           <ErrorText error={ingredients.save.error ?? semiProducts.save.error} />
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={t("name")} className="sm:col-span-3">
-              <Input required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+              <Input
+                name="name"
+                required
+                value={draft.name}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+              />
             </Field>
             <Field label={t("category")}>
               <NativeSelect
