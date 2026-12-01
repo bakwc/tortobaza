@@ -63,22 +63,22 @@ function GalleryGrid() {
   return (
     <div className="grid gap-4">
       {query.isPending ? (
-        <div className="grid grid-cols-3 gap-2 lg:grid-cols-5 lg:gap-3">
+        <div className="grid grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 4 }, (_, card) => (
-            <div key={card} className="aspect-[4/5] animate-pulse rounded-3xl bg-[var(--line)]" />
+            <div key={card} className="aspect-[4/5] animate-pulse bg-[var(--line)]" />
           ))}
         </div>
       ) : null}
       {query.isError ? <p className="text-sm text-[var(--ink)]">{t("loadError")}</p> : null}
       {query.data && items.length === 0 ? <p className="text-sm text-[var(--ink)]">{t("empty")}</p> : null}
       {items.length > 0 ? (
-        <div className="grid grid-cols-3 gap-2 lg:grid-cols-5 lg:gap-3">
+        <div className="grid grid-cols-3 lg:grid-cols-5">
           {items.map((item, itemIndex) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setIndex(itemIndex)}
-              className="group relative aspect-[4/5] overflow-hidden rounded-3xl bg-[var(--cream)] text-left"
+              className="group relative aspect-[4/5] overflow-hidden bg-[var(--cream)] text-left"
             >
               <img
                 src={item.image.src}
@@ -95,7 +95,7 @@ function GalleryGrid() {
           ))}
           {isFetchingNextPage
             ? Array.from({ length: 2 }, (_, card) => (
-                <div key={card} className="aspect-[4/5] animate-pulse rounded-3xl bg-[var(--line)]" />
+                <div key={card} className="aspect-[4/5] animate-pulse bg-[var(--line)]" />
               ))
             : null}
         </div>
