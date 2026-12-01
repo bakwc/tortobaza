@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import TestCase
 
@@ -128,6 +129,7 @@ class CashflowTests(TestCase):
             Decimal(report["opening"]) + Decimal(report["net"]) + Decimal(report["transfers"]),
         )
 
+    @patch("crm.analytics._CEO_COMPENSATION_ENABLED", True)
     def test_ceo_compensation_moves_opening_and_closing(self):
         ExchangeRateSnapshot.objects.create(
             rates_date=date(2026, 10, 1),

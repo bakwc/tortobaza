@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import TestCase
 
@@ -195,6 +196,7 @@ class PnlTests(TestCase):
         self.assertEqual(report["expenses"]["cogs"], {"lines": [], "total": "0.00"})
         self.assertEqual(report["profit"], "0.00")
 
+    @patch("crm.analytics._CEO_COMPENSATION_ENABLED", True)
     def test_ceo_compensation_stays_in_its_month(self):
         with use_finance_db("personal"):
             gel = FinancialAccount.objects.create(

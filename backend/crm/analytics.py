@@ -1747,6 +1747,7 @@ _CEO_COMPENSATION_ACCOUNTS = (
     "BOG darya USD",
 )
 _CEO_COMPENSATION_KEY = "ceo_compensation"
+_CEO_COMPENSATION_ENABLED = False
 _CASHFLOW_OPERATING_EXPENSE_TYPES = (
     FinancialTransaction.EXPENSE_SALARY,
     FinancialTransaction.EXPENSE_RENT,
@@ -1851,9 +1852,10 @@ def cashflow(month: str) -> dict:
             unclassified[FinancialTransaction.KIND_OTHER] += gel
         else:
             raise ValueError(tx.kind)
-    ceo_before, ceo_during = _ceo_compensation(start, end, rates)
-    opening += ceo_before
-    outflows[_CEO_COMPENSATION_KEY] += ceo_during
+    if _CEO_COMPENSATION_ENABLED:
+        ceo_before, ceo_during = _ceo_compensation(start, end, rates)
+        opening += ceo_before
+        outflows[_CEO_COMPENSATION_KEY] += ceo_during
     operating_total = _cashflow_total(inflows) + _cashflow_total(outflows)
     investing_total = _cashflow_total(investing)
     financing_total = _cashflow_total(financing)
@@ -1995,7 +1997,8 @@ def pnl(month: str) -> dict:
             unclassified[FinancialTransaction.KIND_OTHER] += gel
         else:
             raise ValueError(tx.kind)
-    outflows[_CEO_COMPENSATION_KEY] += _ceo_compensation(start, end, rates)[1]
+    if _CEO_COMPENSATION_ENABLED:
+        outflows[_CEO_COMPENSATION_KEY] += _ceo_compensation(start, end, rates)[1]
     cogs = {
         "unlinked_products": unlinked_products,
         "orders": _pnl_movement_sum(
