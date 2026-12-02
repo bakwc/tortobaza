@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import type {
   FinanceAccount,
   FinanceOrderLinksResponse,
+  FinanceOrderSearchResult,
   FinanceTransactionSearchResult,
   FinanceTransactionWriteBody,
   FinanceTransactionsResponse,
@@ -44,6 +45,14 @@ export function useFinanceAccounts(enabled: boolean, scope: FinanceScope) {
   });
 }
 
+export function useFinanceOrderSearch(q: string, scope: FinanceScope) {
+  return useQuery<FinanceOrderSearchResult[]>({
+    queryKey: ["finance-order-search", scope, q] as const,
+    queryFn: () => api.searchFinanceOrders(q, scope),
+    enabled: q !== "" && /^\d+$/.test(q),
+  });
+}
+
 export function useFinanceTransactionSearch(q: string, scope: FinanceScope) {
   return useQuery<FinanceTransactionSearchResult[]>({
     queryKey: ["finance-transaction-search", scope, q] as const,
@@ -58,6 +67,7 @@ export function useCreateFinanceTransaction(scope: FinanceScope) {
     mutationFn: (body: FinanceTransactionWriteBody) => api.createFinanceTransaction(body, scope),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance-transactions", scope] });
+      qc.invalidateQueries({ queryKey: ["finance-order-links", scope] });
     },
   });
 }
@@ -69,6 +79,7 @@ export function useUpdateFinanceTransaction(scope: FinanceScope) {
       api.updateFinanceTransaction(id, body, scope),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance-transactions", scope] });
+      qc.invalidateQueries({ queryKey: ["finance-order-links", scope] });
     },
   });
 }

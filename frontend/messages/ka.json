@@ -668,6 +668,9 @@
       "counterparty": "კონტრაგენტი",
       "counterpartyIban": "კონტრაგენტის IBAN",
       "description": "აღწერა",
+      "order": "შეკვეთა",
+      "orderSearchPlaceholder": "შეკვეთის ნომერი",
+      "removeOrder": "შეკვეთის მოხსნა",
       "pair": "გადარიცხვის წყვილი",
       "pairModes": {
         "none": "წყვილის გარეშე",

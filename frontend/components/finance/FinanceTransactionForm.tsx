@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -14,16 +14,18 @@ import {
   useCreateFinanceTransaction,
   useDeleteFinanceTransaction,
   useFinanceAccounts,
+  useFinanceOrderSearch,
   useFinanceTransactionSearch,
   useUpdateFinanceTransaction,
 } from "@/hooks/useFinanceTransactions";
 import { ApiError } from "@/lib/api/client";
 import type {
+  FinanceOrderSearchResult,
   FinanceTransaction,
   FinanceTransactionSearchResult,
   FinanceTransactionWriteBody,
 } from "@/lib/api/types";
-import { formatCrmDate, formatMoney, getTbilisiTodayIsoDate } from "@/lib/format";
+import { crmOrderTotal, formatAed, formatCrmDate, formatMoney, getTbilisiTodayIsoDate } from "@/lib/format";
 import {
   INVALID_FIELDS_CLASS,
   applyServerErrors,
@@ -146,7 +148,23 @@ function initialFields(transaction: FinanceTransaction | null): Fields {
   };
 }
 
-function buildBody(fields: Fields): FinanceTransactionWriteBody {
+function orderLink(order: FinanceTransaction["crm_orders"][number]): FinanceOrderSearchResult {
+  return {
+    id: order.id,
+    date: order.date,
+    contact: order.contact,
+    cake_price: order.cake_price,
+    delivery_price: order.delivery_price,
+    prepayment: order.prepayment,
+  };
+}
+
+function recipientLine(contact: string): string {
+  const line = contact.split("\n")[0] ?? "";
+  return line.trim();
+}
+
+function buildBody(fields: Fields, orders: FinanceOrderSearchResult[]): FinanceTransactionWriteBody {
   const transfer = fields.kind === "transfer";
   return {
     date: fields.date,
@@ -158,6 +176,7 @@ function buildBody(fields: Fields): FinanceTransactionWriteBody {
     counterparty_name: fields.counterpartyName,
     counterparty_iban: fields.counterpartyIban,
     description: fields.description,
+    crm_order_ids: orders.map((order) => order.id),
     transfer_pair: transfer ? fields.transferPair : "none",
     matched_transaction_id:
       transfer && fields.transferPair === "link" ? fields.matchedTransactionId : null,
@@ -188,6 +207,11 @@ export function FinanceTransactionForm({
   const { scope } = useFinanceScope();
   const accountsQuery = useFinanceAccounts(open, scope);
   const [fields, setFields] = useState<Fields>(() => initialFields(transaction));
+  const [selectedOrders, setSelectedOrders] = useState<FinanceOrderSearchResult[]>(() =>
+    transaction === null ? [] : transaction.crm_orders.map(orderLink),
+  );
+  const [orderInput, setOrderInput] = useState("");
+  const [orderQuery, setOrderQuery] = useState("");
   const [selectedMatch, setSelectedMatch] = useState<FinanceTransactionSearchResult | null>(() =>
     transaction !== null && transaction.kind === "transfer" ? transaction.matched_transaction : null,
   );
@@ -199,6 +223,12 @@ export function FinanceTransactionForm({
   const [validationShown, setValidationShown] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
   const searchQuery = useFinanceTransactionSearch(submittedQuery, scope);
+  const orderSearch = useFinanceOrderSearch(orderQuery, scope);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => setOrderQuery(orderInput.trim()), 250);
+    return () => window.clearTimeout(handle);
+  }, [orderInput]);
   const createMutation = useCreateFinanceTransaction(scope);
   const updateMutation = useUpdateFinanceTransaction(scope);
   const deleteMutation = useDeleteFinanceTransaction(scope);
@@ -274,7 +304,7 @@ export function FinanceTransactionForm({
       setErrorMessage(t("form.chooseMatch"));
       return;
     }
-    const body = buildBody(fields);
+    const body = buildBody(fields, selectedOrders);
     if (transaction === null) {
       createMutation.mutate(body, { onSuccess: onClose, onError });
       return;
@@ -303,6 +333,19 @@ export function FinanceTransactionForm({
 
   const accounts = accountsQuery.data ?? [];
   const searchResults = (searchQuery.data ?? []).filter((item) => item.id !== transaction?.id);
+  const orderDigits = /^\d+$/.test(orderQuery);
+  const showOrderResults = orderInput.trim() !== "" && orderQuery === orderInput.trim() && orderDigits;
+  const orderResults = (orderSearch.data ?? []).filter(
+    (order) => !selectedOrders.some((selected) => selected.id === order.id),
+  );
+
+  function addOrder(order: FinanceOrderSearchResult) {
+    setSelectedOrders((current) =>
+      current.some((item) => item.id === order.id) ? current : [...current, order],
+    );
+    setOrderInput("");
+    setOrderQuery("");
+  }
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
@@ -483,6 +526,59 @@ export function FinanceTransactionForm({
                   }
                 />
               </label>
+
+              <div className="grid gap-2">
+                <span className="text-xs font-medium uppercase tracking-wide text-[var(--ink)]/60">
+                  {t("form.order")}
+                </span>
+                {selectedOrders.map((order) => (
+                  <div
+                    key={order.id}
+                    className="flex items-start gap-2 rounded-xl border border-[var(--line)] bg-white px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <OrderCard order={order} locale={locale} />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={t("form.removeOrder")}
+                      onClick={() =>
+                        setSelectedOrders((current) => current.filter((item) => item.id !== order.id))
+                      }
+                      className="shrink-0 text-sm font-semibold text-[var(--muted-2)]"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                <Input
+                  value={orderInput}
+                  inputMode="numeric"
+                  placeholder={t("form.orderSearchPlaceholder")}
+                  onChange={(event) => setOrderInput(event.target.value)}
+                />
+                {showOrderResults && orderSearch.isPending ? (
+                  <Spinner className="h-5 w-5 text-[var(--brand)]" />
+                ) : null}
+                {showOrderResults && orderSearch.isError ? (
+                  <p className="text-sm text-[var(--danger)]">{t("loadError")}</p>
+                ) : null}
+                {showOrderResults && orderSearch.data && orderResults.length === 0 ? (
+                  <p className="text-sm text-[var(--muted-2)]">{t("form.noSearchResults")}</p>
+                ) : null}
+                {showOrderResults
+                  ? orderResults.map((order) => (
+                      <button
+                        key={order.id}
+                        type="button"
+                        onClick={() => addOrder(order)}
+                        className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-left"
+                      >
+                        <OrderCard order={order} locale={locale} />
+                      </button>
+                    ))
+                  : null}
+              </div>
 
               {fields.kind === "transfer" ? (
                 <div className="grid gap-3">
@@ -667,6 +763,25 @@ export function FinanceTransactionForm({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function OrderCard({ order, locale }: { order: FinanceOrderSearchResult; locale: string }) {
+  const t = useTranslations("finance");
+  const recipient = recipientLine(order.contact);
+  return (
+    <div className="grid gap-0.5 text-sm">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate font-semibold text-[var(--ink)]">#{order.id}</span>
+        <span className="shrink-0 font-bold text-[var(--ink)]">{formatAed(crmOrderTotal(order))}</span>
+      </div>
+      <span className="text-xs text-[var(--muted-2)]">
+        {formatCrmDate(order.date, locale)}
+        {recipient !== "" ? ` · ${recipient}` : ""}
+        {" · "}
+        {t("orderLinksPrepayment", { amount: formatAed(order.prepayment) })}
+      </span>
+    </div>
   );
 }
 

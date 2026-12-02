@@ -20,6 +20,7 @@ def create_manual_transaction(data: dict) -> FinancialTransaction:
         description=data["description"],
     )
     tx.save()
+    tx.crm_orders.set(data["crm_order_ids"])
     apply_transfer_pair(tx, data)
     return tx
 
@@ -40,6 +41,7 @@ def update_manual_transaction(tx: FinancialTransaction, data: dict) -> Financial
     tx.counterparty_iban = data["counterparty_iban"]
     tx.description = data["description"]
     tx.save()
+    tx.crm_orders.set(data["crm_order_ids"])
     apply_transfer_pair(tx, data)
     return tx
 

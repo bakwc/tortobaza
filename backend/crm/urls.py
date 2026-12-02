@@ -45,6 +45,7 @@ from crm.views import (
     ExchangeRatesView,
     FinanceAccountsView,
     FinanceOrderLinksView,
+    FinanceOrderSearchView,
     FinanceTransactionDetailView,
     FinanceTransactionSearchView,
     FinanceTransactionsView,
@@ -116,6 +117,11 @@ urlpatterns = [
         "crm/finance/accounts/",
         FinanceAccountsView.as_view(),
         name="crm-finance-accounts",
+    ),
+    path(
+        "crm/finance/orders/search/",
+        FinanceOrderSearchView.as_view(),
+        name="crm-finance-order-search",
     ),
     path(
         "crm/finance/transactions/search/",

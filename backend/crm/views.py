@@ -7,7 +7,8 @@ from zoneinfo import ZoneInfo
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import CharField, OuterRef, Q, Subquery
+from django.db.models.functions import Cast
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -96,6 +97,7 @@ from crm.serializers import (
     CrmSalaryPayoutWriteSerializer,
     ExchangeRatesSerializer,
     FinanceTransactionAccountDetailSerializer,
+    FinanceOrderSearchSerializer,
     FinanceTransactionSearchQuerySerializer,
     FinanceTransactionSearchSerializer,
     FinanceOrderLinksQuerySerializer,
@@ -704,6 +706,7 @@ class CrmSalaryPayoutView(APIView):
                     "counterparty_name": full_name,
                     "counterparty_iban": "",
                     "description": f"{start.isoformat()}–{end.isoformat()}",
+                    "crm_order_ids": [],
                     "transfer_pair": PAIR_NONE,
                     "matched_transaction_id": None,
                     "counterpart": None,
@@ -925,6 +928,27 @@ class FinanceTransactionSearchView(APIView):
             )
         transactions = transactions.order_by("-date", "-id")[:20]
         return Response(FinanceTransactionSearchSerializer(transactions, many=True).data)
+
+
+class FinanceOrderSearchView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("finance")]
+
+    def get(self, request):
+        query_serializer = FinanceTransactionSearchQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        q = query_serializer.validated_data["q"].strip()
+        if q == "" or not q.isdigit():
+            return Response([])
+        orders = (
+            CrmOrder.objects.filter(deleted=False)
+            .annotate(id_text=Cast("id", output_field=CharField()))
+            .filter(id_text__startswith=q)
+            .order_by("-id")[:15]
+        )
+        return Response(
+            FinanceOrderSearchSerializer(orders, many=True, context={"request": request}).data
+        )
 
 
 class AnalyticsOverviewView(APIView):

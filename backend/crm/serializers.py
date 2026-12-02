@@ -1147,6 +1147,23 @@ class FinanceTransactionCrmOrderSerializer(serializers.Serializer):
     filling = serializers.CharField()
     cake_price = serializers.DecimalField(max_digits=10, decimal_places=2)
     delivery_price = serializers.DecimalField(max_digits=10, decimal_places=2)
+    prepayment = serializers.DecimalField(max_digits=10, decimal_places=2)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        user = _request_user(self.context)
+        if user is None or not can_see_order_contacts(user, instance.fulfillment_type):
+            data["contact"] = ""
+        return data
+
+
+class FinanceOrderSearchSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    date = serializers.DateField()
+    contact = serializers.CharField()
+    cake_price = serializers.DecimalField(max_digits=10, decimal_places=2)
+    delivery_price = serializers.DecimalField(max_digits=10, decimal_places=2)
+    prepayment = serializers.DecimalField(max_digits=10, decimal_places=2)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -1293,6 +1310,7 @@ class FinanceTransactionWriteSerializer(serializers.Serializer):
     counterparty_name = serializers.CharField(allow_blank=True, max_length=255)
     counterparty_iban = serializers.CharField(allow_blank=True, max_length=34)
     description = serializers.CharField(allow_blank=True)
+    crm_order_ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=True)
     transfer_pair = serializers.ChoiceField(
         choices=[(PAIR_NONE, PAIR_NONE), (PAIR_LINK, PAIR_LINK), (PAIR_CREATE, PAIR_CREATE)]
     )
@@ -1303,6 +1321,16 @@ class FinanceTransactionWriteSerializer(serializers.Serializer):
         if not FinancialAccount.objects.filter(pk=value).exists():
             raise serializers.ValidationError("Unknown account.")
         return value
+
+    def validate_crm_order_ids(self, value: list[int]) -> list[int]:
+        ids: list[int] = []
+        for order_id in value:
+            if order_id not in ids:
+                ids.append(order_id)
+        found = set(CrmOrder.objects.filter(pk__in=ids, deleted=False).values_list("pk", flat=True))
+        if any(order_id not in found for order_id in ids):
+            raise serializers.ValidationError("Unknown order.")
+        return ids
 
     def validate(self, attrs):
         kind = attrs["kind"]

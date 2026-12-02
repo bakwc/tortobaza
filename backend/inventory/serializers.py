@@ -239,6 +239,7 @@ class SupplySerializer(serializers.ModelSerializer):
                 "counterparty_name": "" if supplier is None else supplier.name,
                 "counterparty_iban": "",
                 "description": data["description"],
+                "crm_order_ids": [],
                 "transfer_pair": PAIR_NONE,
                 "matched_transaction_id": None,
                 "counterpart": None,

@@ -668,6 +668,9 @@
       "counterparty": "Контрагент",
       "counterpartyIban": "IBAN контрагента",
       "description": "Описание",
+      "order": "Заказ",
+      "orderSearchPlaceholder": "Номер заказа",
+      "removeOrder": "Убрать заказ",
       "pair": "Пара перевода",
       "pairModes": {
         "none": "Без пары",

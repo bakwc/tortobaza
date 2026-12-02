@@ -1158,6 +1158,7 @@ export const FinanceTransactionSchema = z.object({
       filling: z.string(),
       cake_price: z.string(),
       delivery_price: z.string(),
+      prepayment: z.string(),
     }),
   ),
   waybills: z.array(
@@ -1257,6 +1258,15 @@ export const FinanceAccountSchema = z.object({
   bank_name: z.string(),
   iban: z.string(),
   currency: z.string(),
+});
+
+export const FinanceOrderSearchResultSchema = z.object({
+  id: z.number(),
+  date: z.string(),
+  contact: z.string(),
+  cake_price: z.string(),
+  delivery_price: z.string(),
+  prepayment: z.string(),
 });
 
 export const FinanceTransactionSearchResultSchema = z.object({
@@ -1437,6 +1447,7 @@ export type FinanceTransactionsResponse = z.infer<typeof FinanceTransactionsResp
 export type FinanceOrderLink = z.infer<typeof FinanceOrderLinkSchema>;
 export type FinanceOrderLinksResponse = z.infer<typeof FinanceOrderLinksResponseSchema>;
 export type FinanceAccount = z.infer<typeof FinanceAccountSchema>;
+export type FinanceOrderSearchResult = z.infer<typeof FinanceOrderSearchResultSchema>;
 export type FinanceTransactionSearchResult = z.infer<typeof FinanceTransactionSearchResultSchema>;
 
 export type FinanceTransactionWriteBody = {
@@ -1449,6 +1460,7 @@ export type FinanceTransactionWriteBody = {
   counterparty_name: string;
   counterparty_iban: string;
   description: string;
+  crm_order_ids: number[];
   transfer_pair: "none" | "link" | "create";
   matched_transaction_id: number | null;
   counterpart: {

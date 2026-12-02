@@ -284,6 +284,7 @@ class FinanceTransactionsApiTests(TestCase):
                     "filling": "Vanilla",
                     "cake_price": "85.00",
                     "delivery_price": "0.00",
+                    "prepayment": "0.00",
                 }
             ],
         )
@@ -607,6 +608,187 @@ class FinanceTransactionsApiTests(TestCase):
         self.assertIsNone(tx.matched_transaction_id)
         self.assertEqual(tx.kind, FinancialTransaction.KIND_TRANSFER)
 
+    def test_order_search_by_number_prefix(self):
+        match = CrmOrder.objects.create(
+            pk=150,
+            date=date(2026, 10, 7),
+            contact="Ann\n555",
+            cake_price=Decimal("40.00"),
+            delivery_price=Decimal("10.00"),
+            prepayment=Decimal("5.00"),
+        )
+        CrmOrder.objects.create(
+            pk=250,
+            date=date(2026, 10, 8),
+            contact="Other",
+            cake_price=Decimal("1.00"),
+        )
+        CrmOrder.objects.create(
+            pk=151,
+            date=date(2026, 10, 9),
+            contact="Gone",
+            cake_price=Decimal("2.00"),
+            deleted=True,
+        )
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get("/api/crm/finance/orders/search/", {"q": "15"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            [
+                {
+                    "id": match.pk,
+                    "date": "2026-10-07",
+                    "contact": "Ann\n555",
+                    "cake_price": "40.00",
+                    "delivery_price": "10.00",
+                    "prepayment": "5.00",
+                }
+            ],
+        )
+        blank = self.client.get("/api/crm/finance/orders/search/", {"q": "abc"})
+        self.assertEqual(blank.status_code, 200)
+        self.assertEqual(blank.json(), [])
+
+    def test_order_search_hides_contact_without_permission(self):
+        limited = User.objects.create_user(username="limited-search", password="password")
+        grant(limited, "edit_finance")
+        CrmOrder.objects.create(
+            pk=160,
+            date=date(2026, 10, 7),
+            contact="Secret",
+            cake_price=Decimal("40.00"),
+            fulfillment_type=CrmOrder.FULFILLMENT_PICKUP,
+        )
+        self.client.force_authenticate(user=limited)
+        response = self.client.get("/api/crm/finance/orders/search/", {"q": "160"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()[0]["contact"], "")
+
+    def test_create_links_orders(self):
+        first = CrmOrder.objects.create(
+            pk=170,
+            date=date(2026, 10, 1),
+            contact="A",
+            cake_price=Decimal("10.00"),
+        )
+        second = CrmOrder.objects.create(
+            pk=171,
+            date=date(2026, 10, 2),
+            contact="B",
+            cake_price=Decimal("20.00"),
+        )
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            "/api/crm/finance/transactions/",
+            _body(
+                self.account.pk,
+                "income",
+                "30.00",
+                "cash",
+                "",
+                "none",
+                None,
+                None,
+                crm_order_ids=[first.pk, first.pk, second.pk],
+            ),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        tx = FinancialTransaction.objects.get(pk=response.json()["id"])
+        self.assertEqual(set(tx.crm_orders.values_list("pk", flat=True)), {first.pk, second.pk})
+        self.assertEqual(tx.crm_orders.count(), 2)
+
+    def test_update_sets_and_clears_orders(self):
+        kept = CrmOrder.objects.create(
+            pk=180,
+            date=date(2026, 10, 1),
+            contact="Kept",
+            cake_price=Decimal("10.00"),
+        )
+        dropped = CrmOrder.objects.create(
+            pk=181,
+            date=date(2026, 10, 2),
+            contact="Dropped",
+            cake_price=Decimal("11.00"),
+        )
+        added = CrmOrder.objects.create(
+            pk=182,
+            date=date(2026, 10, 3),
+            contact="Added",
+            cake_price=Decimal("12.00"),
+        )
+        tx = _tx(self.account, self.day, Decimal("10.00"), FinancialTransaction.KIND_INCOME)
+        tx.crm_orders.add(kept, dropped)
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.put(
+            f"/api/crm/finance/transactions/{tx.pk}/",
+            _body(
+                self.account.pk,
+                "income",
+                "10.00",
+                "cash",
+                "",
+                "none",
+                None,
+                None,
+                crm_order_ids=[kept.pk, added.pk],
+            ),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(tx.crm_orders.values_list("pk", flat=True)), {kept.pk, added.pk})
+        cleared = self.client.put(
+            f"/api/crm/finance/transactions/{tx.pk}/",
+            _body(self.account.pk, "income", "10.00", "cash", "", "none", None, None, crm_order_ids=[]),
+            format="json",
+        )
+        self.assertEqual(cleared.status_code, 200)
+        self.assertEqual(tx.crm_orders.count(), 0)
+
+    def test_write_rejects_unknown_order(self):
+        deleted = CrmOrder.objects.create(
+            pk=190,
+            date=date(2026, 10, 1),
+            contact="Gone",
+            cake_price=Decimal("10.00"),
+            deleted=True,
+        )
+        self.client.force_authenticate(user=self.admin)
+        deleted_response = self.client.post(
+            "/api/crm/finance/transactions/",
+            _body(
+                self.account.pk,
+                "income",
+                "10.00",
+                "cash",
+                "",
+                "none",
+                None,
+                None,
+                crm_order_ids=[deleted.pk],
+            ),
+            format="json",
+        )
+        self.assertEqual(deleted_response.status_code, 400)
+        missing = self.client.post(
+            "/api/crm/finance/transactions/",
+            _body(
+                self.account.pk,
+                "income",
+                "10.00",
+                "cash",
+                "",
+                "none",
+                None,
+                None,
+                crm_order_ids=[999999],
+            ),
+            format="json",
+        )
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(FinancialTransaction.objects.count(), 0)
+
 
 def _body(
     account_id: int,
@@ -621,6 +803,7 @@ def _body(
     counterparty_iban: str = "",
     description: str = "",
     day: str = "2026-06-15",
+    crm_order_ids: list[int] | None = None,
 ) -> dict:
     return {
         "date": day,
@@ -632,6 +815,7 @@ def _body(
         "counterparty_name": counterparty_name,
         "counterparty_iban": counterparty_iban,
         "description": description,
+        "crm_order_ids": [] if crm_order_ids is None else crm_order_ids,
         "transfer_pair": transfer_pair,
         "matched_transaction_id": matched_transaction_id,
         "counterpart": counterpart,

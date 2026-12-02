@@ -49,6 +49,7 @@ import {
   ExchangeRatesSchema,
   FinanceAccountSchema,
   FinanceOrderLinksResponseSchema,
+  FinanceOrderSearchResultSchema,
   FinanceTransactionSchema,
   FinanceTransactionSearchResultSchema,
   FinanceTransactionsResponseSchema,
@@ -124,6 +125,7 @@ import {
   type ExchangeRates,
   type FinanceAccount,
   type FinanceOrderLinksResponse,
+  type FinanceOrderSearchResult,
   type FinanceTransaction,
   type FinanceTransactionSearchResult,
   type FinanceTransactionWriteBody,
@@ -995,6 +997,13 @@ export function endpoints(fetcher: Fetcher) {
         searchParams: { scope },
       });
       return parse(z.array(FinanceAccountSchema), raw);
+    },
+
+    async searchFinanceOrders(q: string, scope: FinanceScope): Promise<FinanceOrderSearchResult[]> {
+      const raw = await fetcher<unknown>("/api/crm/finance/orders/search/", {
+        searchParams: { q, scope },
+      });
+      return parse(z.array(FinanceOrderSearchResultSchema), raw);
     },
 
     async searchFinanceTransactions(

@@ -668,6 +668,9 @@
       "counterparty": "Counterparty",
       "counterpartyIban": "Counterparty IBAN",
       "description": "Description",
+      "order": "Order",
+      "orderSearchPlaceholder": "Order number",
+      "removeOrder": "Remove order",
       "pair": "Transfer pair",
       "pairModes": {
         "none": "No pair",
