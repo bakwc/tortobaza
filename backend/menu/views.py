@@ -31,6 +31,7 @@ from menu.tech_card_import.recognize import recognize_tech_card
 from menu.serializers import (
     AssignIngredientCategorySerializer,
     AssignSemiProductCategorySerializer,
+    SetIngredientInventoryBlankSerializer,
     AssignTechCardCategorySerializer,
     IngredientCategorySerializer,
     IngredientSerializer,
@@ -168,6 +169,23 @@ class AssignIngredientCategoryView(APIView):
             if ingredient.category_id == category_id:
                 continue
             ingredient.category = category
+            ingredient.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SetIngredientInventoryBlankView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("menu")]
+
+    @transaction.atomic
+    def post(self, request):
+        serializer = SetIngredientInventoryBlankSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        in_inventory_blank = serializer.validated_data["in_inventory_blank"]
+        for ingredient in Ingredient.objects.filter(pk__in=serializer.validated_data["ids"]):
+            if ingredient.in_inventory_blank == in_inventory_blank:
+                continue
+            ingredient.in_inventory_blank = in_inventory_blank
             ingredient.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 

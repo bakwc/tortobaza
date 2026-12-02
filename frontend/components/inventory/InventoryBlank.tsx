@@ -23,7 +23,7 @@ function blankGroups(
 ): BlankGroup[] {
   const byCategory = new Map<string, Ingredient[]>();
   for (const row of ingredients) {
-    if (!row.is_active) continue;
+    if (!row.is_active || !row.in_inventory_blank) continue;
     const key = row.category === null ? "none" : String(row.category);
     const list = byCategory.get(key) ?? [];
     list.push(row);

@@ -324,6 +324,12 @@ export function endpoints(fetcher: Fetcher) {
         body: JSON.stringify({ ids, category }),
       });
     },
+    setIngredientInventoryBlank(ids: number[], inInventoryBlank: boolean): Promise<void> {
+      return fetcher<void>("/api/menu/ingredients/set-inventory-blank/", {
+        method: "POST",
+        body: JSON.stringify({ ids, in_inventory_blank: inInventoryBlank }),
+      });
+    },
     menuSemiProductCategories: resource<SemiProductCategory, SemiProductCategoryBody>(
       fetcher,
       "/api/menu/semi-product-categories/",

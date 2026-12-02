@@ -294,6 +294,7 @@ export function SemiProductsPanel() {
       category: null,
       unit,
       is_active: true,
+      in_inventory_blank: true,
       avg_cost: null,
       cost_quantity: null,
       grams_per_unit: unit === "ml" ? "1" : null,

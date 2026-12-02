@@ -273,6 +273,38 @@ class IngredientCostApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 400, response.content)
 
+    def test_set_inventory_blank(self):
+        sugar = self.menu.sugar
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            "/api/menu/ingredients/set-inventory-blank/",
+            {"ids": [self.flour.pk, sugar.pk], "in_inventory_blank": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 204, response.content)
+        self.flour.refresh_from_db()
+        sugar.refresh_from_db()
+        self.assertFalse(self.flour.in_inventory_blank)
+        self.assertFalse(sugar.in_inventory_blank)
+
+        response = self.client.post(
+            "/api/menu/ingredients/set-inventory-blank/",
+            {"ids": [self.flour.pk], "in_inventory_blank": True},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 204, response.content)
+        self.flour.refresh_from_db()
+        sugar.refresh_from_db()
+        self.assertTrue(self.flour.in_inventory_blank)
+        self.assertFalse(sugar.in_inventory_blank)
+
+        response = self.client.post(
+            "/api/menu/ingredients/set-inventory-blank/",
+            {"ids": [999999], "in_inventory_blank": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+
     def test_assign_tech_card_category(self):
         category = TechCardCategory.objects.create(name="Cakes")
         bento = self.menu.bento

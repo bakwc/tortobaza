@@ -95,6 +95,7 @@ class IngredientSerializer(serializers.ModelSerializer):
             "grams_per_unit",
             "sale_price",
             "is_active",
+            "in_inventory_blank",
         ]
 
     def validate(self, attrs):
@@ -115,6 +116,18 @@ class IngredientSerializer(serializers.ModelSerializer):
 class AssignIngredientCategorySerializer(serializers.Serializer):
     ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
     category = serializers.PrimaryKeyRelatedField(queryset=IngredientCategory.objects.all(), allow_null=True)
+
+    def validate(self, attrs):
+        ids = attrs["ids"]
+        found = Ingredient.objects.filter(pk__in=ids).count()
+        if found != len(set(ids)):
+            raise serializers.ValidationError({"ids": "Unknown ingredient."})
+        return attrs
+
+
+class SetIngredientInventoryBlankSerializer(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+    in_inventory_blank = serializers.BooleanField()
 
     def validate(self, attrs):
         ids = attrs["ids"]

@@ -44,6 +44,7 @@ export function WaybillIngredientDialog({
       category,
       unit: draftUnit,
       is_active: true,
+      in_inventory_blank: true,
       avg_cost: null,
       cost_quantity: null,
       grams_per_unit: gramsPerUnitRequest(draftUnit, gramsPerUnit),

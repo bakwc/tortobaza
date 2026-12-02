@@ -37,6 +37,7 @@ function emptyIngredient(withCost: boolean): IngredientBody {
     category: null,
     unit: "g",
     is_active: true,
+    in_inventory_blank: true,
     avg_cost: withCost ? "" : null,
     cost_quantity: withCost ? "1" : null,
     grams_per_unit: null,
@@ -50,6 +51,7 @@ function ingredientDraft(row: Ingredient): IngredientBody {
     category: row.category,
     unit: row.unit,
     is_active: row.is_active,
+    in_inventory_blank: row.in_inventory_blank,
     avg_cost: row.avg_cost === undefined ? null : packPrice(row.avg_cost, row.cost_quantity),
     cost_quantity: row.avg_cost === undefined ? null : unitCostDraft(row.cost_quantity),
     grams_per_unit: row.grams_per_unit === null ? null : unitCostDraft(row.grams_per_unit),
@@ -99,6 +101,7 @@ function ingredientRequest(draft: IngredientBody): IngredientBody {
     category: draft.category,
     unit: draft.unit,
     is_active: draft.is_active,
+    in_inventory_blank: draft.in_inventory_blank,
     avg_cost: null,
     cost_quantity: null,
     grams_per_unit: gramsPerUnitRequest(draft.unit, draft.grams_per_unit),
@@ -616,7 +619,21 @@ export function IngredientsPanel() {
             >
               {t("assignCategory")}
             </Button>
-            <ErrorText error={ingredients.assignCategory.error} />
+            <Button
+              type="button"
+              disabled={ingredients.setInventoryBlank.isPending}
+              onClick={() => ingredients.setInventoryBlank.mutate({ ids: selected, inInventoryBlank: true })}
+            >
+              {t("includeInBlank")}
+            </Button>
+            <Button
+              type="button"
+              disabled={ingredients.setInventoryBlank.isPending}
+              onClick={() => ingredients.setInventoryBlank.mutate({ ids: selected, inInventoryBlank: false })}
+            >
+              {t("excludeFromBlank")}
+            </Button>
+            <ErrorText error={ingredients.assignCategory.error ?? ingredients.setInventoryBlank.error} />
           </div>
         </div>
       ) : null}
@@ -722,11 +739,16 @@ export function IngredientsPanel() {
                 }
               />
             </Field>
-            <div className="flex items-end pb-3">
+            <div className="flex items-end gap-6 pb-3 sm:col-span-2">
               <CheckboxField
                 label={t("isActive")}
                 checked={draft.is_active}
                 onChange={(value) => setDraft({ ...draft, is_active: value })}
+              />
+              <CheckboxField
+                label={t("inInventoryBlank")}
+                checked={draft.in_inventory_blank}
+                onChange={(value) => setDraft({ ...draft, in_inventory_blank: value })}
               />
             </div>
           </div>

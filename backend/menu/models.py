@@ -68,6 +68,7 @@ class Ingredient(models.Model):
         verbose_name=_("Grams per unit"),
     )
     is_active = models.BooleanField(default=True, verbose_name=_("Is active"))
+    in_inventory_blank = models.BooleanField(default=True, verbose_name=_("In inventory blank"))
 
     class Meta:
         ordering = ["name"]

@@ -560,6 +560,7 @@ function SupplyEditor({ supply, onClose }: { supply: Supply | null; onClose: () 
                         category: null,
                         unit: suggestedUnit,
                         is_active: true,
+                        in_inventory_blank: true,
                         avg_cost: null,
                         cost_quantity: null,
                         grams_per_unit: null,

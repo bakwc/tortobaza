@@ -1617,6 +1617,7 @@ export const IngredientSchema = z.object({
   grams_per_unit: z.string().nullable(),
   sale_price: z.string().nullable(),
   is_active: z.boolean(),
+  in_inventory_blank: z.boolean(),
 });
 
 export const RecipeLineSchema = z.object({
@@ -1856,6 +1857,7 @@ export type IngredientBody = {
   category: number | null;
   unit: MenuUnit;
   is_active: boolean;
+  in_inventory_blank: boolean;
   avg_cost: string | null;
   cost_quantity: string | null;
   grams_per_unit: string | null;

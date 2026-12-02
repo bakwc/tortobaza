@@ -29,8 +29,17 @@ class IngredientCategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Ingredient)
 class IngredientAdmin(admin.ModelAdmin):
-    list_display = ["name", "category", "unit", "avg_cost", "cost_quantity", "sale_price", "is_active"]
-    list_filter = ["category", "unit", "is_active"]
+    list_display = [
+        "name",
+        "category",
+        "unit",
+        "avg_cost",
+        "cost_quantity",
+        "sale_price",
+        "is_active",
+        "in_inventory_blank",
+    ]
+    list_filter = ["category", "unit", "is_active", "in_inventory_blank"]
     search_fields = ["name"]
 
 
