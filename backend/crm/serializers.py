@@ -1130,6 +1130,16 @@ class FinanceTransactionAccountDetailSerializer(serializers.Serializer):
     currency = serializers.CharField()
 
 
+class FinanceAccountListSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    kind = serializers.CharField()
+    bank_name = serializers.CharField()
+    iban = serializers.CharField()
+    currency = serializers.CharField()
+    expected_balance = serializers.DecimalField(max_digits=14, decimal_places=2)
+
+
 class FinanceTransactionMatchedSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     date = serializers.DateField()

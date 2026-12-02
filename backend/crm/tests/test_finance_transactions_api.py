@@ -877,12 +877,22 @@ class FinanceScopeIsolationTests(TestCase):
         )
 
     def test_accounts_are_isolated(self):
+        self.business_account.opening_balance = Decimal("100.00")
+        self.business_account.save(update_fields=["opening_balance"])
+        FinancialTransaction.objects.create(
+            account=self.business_account,
+            date=date(2026, 6, 16),
+            amount=Decimal("-3.00"),
+            kind=FinancialTransaction.KIND_EXPENSE,
+            expense_type=FinancialTransaction.EXPENSE_RENT,
+        )
         business = self.client.get("/api/crm/finance/accounts/", {"scope": "business"})
         personal = self.client.get("/api/crm/finance/accounts/", {"scope": "personal"})
         self.assertEqual(business.status_code, 200)
         self.assertEqual(personal.status_code, 200)
         self.assertEqual([row["name"] for row in business.json()], ["Business"])
         self.assertEqual([row["name"] for row in personal.json()], ["Personal"])
+        self.assertEqual(business.json()[0]["expected_balance"], "106.00")
 
     def test_create_personal_not_visible_in_business(self):
         response = self.client.post(

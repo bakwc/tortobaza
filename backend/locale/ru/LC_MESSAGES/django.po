@@ -772,6 +772,9 @@ msgstr "IBAN"
 msgid "Currency"
 msgstr "Валюта"
 
+msgid "Balance at creation"
+msgstr "Баланс на момент создания счёта"
+
 msgid "Financial account"
 msgstr "Счёт"
 

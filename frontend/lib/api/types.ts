@@ -1258,6 +1258,7 @@ export const FinanceAccountSchema = z.object({
   bank_name: z.string(),
   iban: z.string(),
   currency: z.string(),
+  expected_balance: z.string(),
 });
 
 export const FinanceOrderSearchResultSchema = z.object({

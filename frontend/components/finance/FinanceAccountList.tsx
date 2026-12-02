@@ -4,9 +4,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, WalletCards } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useFinanceScope } from "@/hooks/useFinanceScope";
-import { useFinanceTransactionsRange } from "@/hooks/useFinanceTransactions";
-import type { FinanceTransaction } from "@/lib/api/types";
-import { formatAed, getTbilisiTodayIsoDate, toGel } from "@/lib/format";
+import { useFinanceAccounts, useFinanceTransactionsRange } from "@/hooks/useFinanceTransactions";
+import type { FinanceAccount, FinanceTransaction } from "@/lib/api/types";
+import { formatAed, formatMoney, getTbilisiTodayIsoDate, toGel } from "@/lib/format";
 
 type AccountSummary = {
   id: number;
@@ -55,7 +55,10 @@ function spendByAccount(
   return byId;
 }
 
-function summarize(transactions: FinanceTransaction[], rates: Record<string, string>): AccountSummary[] {
+function summarize(
+  transactions: FinanceTransaction[],
+  rates: Record<string, string>,
+): Map<number, AccountSummary> {
   const byId = new Map<number, AccountSummary>();
   for (const tx of transactions) {
     const cents = gelCents(tx, rates);
@@ -76,7 +79,25 @@ function summarize(transactions: FinanceTransaction[], rates: Record<string, str
     row.deltaCents += cents;
     if (!existing) byId.set(tx.account.id, row);
   }
-  return [...byId.values()];
+  return byId;
+}
+
+function accountRows(
+  accounts: FinanceAccount[],
+  period: Map<number, AccountSummary>,
+  locale: string,
+): (FinanceAccount & AccountSummary)[] {
+  return accounts
+    .map((account) => {
+      const stats = period.get(account.id);
+      return {
+        ...account,
+        plusCents: stats?.plusCents ?? 0,
+        minusCents: stats?.minusCents ?? 0,
+        deltaCents: stats?.deltaCents ?? 0,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
 }
 
 export function FinanceAccountList({
@@ -93,19 +114,25 @@ export function FinanceAccountList({
   const { scope } = useFinanceScope();
   const today = getTbilisiTodayIsoDate();
   const range = useFinanceTransactionsRange(isoDateMinusDays(today, 60), today, scope);
+  const accountsQuery = useFinanceAccounts(true, scope);
+  const listed = accountsQuery.data;
 
-  if (transactions.length === 0) {
+  if (accountsQuery.isError || listed === undefined || listed.length === 0) {
     return (
       <>
-        {range.isError ? <p className="text-sm text-[var(--danger)]">{t("loadError")}</p> : null}
-        <div className="rounded-3xl border border-[var(--line)] bg-white p-8 text-center text-sm text-[var(--muted-2)] shadow-sm">
-          {t("empty")}
-        </div>
+        {range.isError || accountsQuery.isError ? (
+          <p className="text-sm text-[var(--danger)]">{t("loadError")}</p>
+        ) : null}
+        {listed?.length === 0 ? (
+          <div className="rounded-3xl border border-[var(--line)] bg-white p-8 text-center text-sm text-[var(--muted-2)] shadow-sm">
+            {t("empty")}
+          </div>
+        ) : null}
       </>
     );
   }
 
-  const accounts = summarize(transactions, rates).sort((a, b) => a.name.localeCompare(b.name, locale));
+  const accounts = accountRows(listed, summarize(transactions, rates), locale);
   const spend = range.data ? spendByAccount(range.data.transactions, rates, today) : null;
 
   return (
@@ -128,7 +155,15 @@ export function FinanceAccountList({
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-sm font-semibold text-[var(--ink)]">{account.name}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-[var(--ink)]">{account.name}</span>
+                  <span className="block truncate text-[10px] leading-tight text-[var(--muted-2)]">
+                    {t("expectedBalance")}{" "}
+                    <span className="font-semibold text-[var(--ink)]">
+                      {formatMoney(account.expected_balance, account.currency)}
+                    </span>
+                  </span>
+                </span>
                 {spend ? (
                   <span className="flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden text-[10px] leading-none text-[var(--muted-2)]">
                     {SPEND_WINDOWS.map((days) => (

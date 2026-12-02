@@ -697,6 +697,12 @@ class FinancialAccount(models.Model):
     currency = models.CharField(max_length=3, default="GEL", verbose_name=_("Currency"))
     cards = models.CharField(max_length=255, blank=True, default="", verbose_name=_("Cards"))
     card_type = models.CharField(max_length=64, blank=True, default="", verbose_name=_("Card type"))
+    opening_balance = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0"),
+        verbose_name=_("Balance at creation"),
+    )
 
     class Meta:
         verbose_name = _("Financial account")

@@ -565,6 +565,7 @@
     "thisMonth": "Этот месяц",
     "jumpToThisMonth": "К текущему месяцу",
     "spendDays": "{days} дней",
+    "expectedBalance": "Ожидаемый баланс",
     "total": "Итого",
     "inflow": "Приход",
     "outflow": "Уход",

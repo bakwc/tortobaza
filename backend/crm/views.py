@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import CharField, OuterRef, Q, Subquery
-from django.db.models.functions import Cast
+from django.db.models import CharField, DecimalField, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -96,7 +96,7 @@ from crm.serializers import (
     CrmSalaryPayoutSerializer,
     CrmSalaryPayoutWriteSerializer,
     ExchangeRatesSerializer,
-    FinanceTransactionAccountDetailSerializer,
+    FinanceAccountListSerializer,
     FinanceOrderSearchSerializer,
     FinanceTransactionSearchQuerySerializer,
     FinanceTransactionSearchSerializer,
@@ -1070,8 +1070,12 @@ class FinanceAccountsView(APIView):
     permission_classes = [IsAuthenticated, SectionPermission("finance")]
 
     def get(self, request):
-        accounts = FinancialAccount.objects.order_by("name", "id")
-        return Response(FinanceTransactionAccountDetailSerializer(accounts, many=True).data)
+        money = DecimalField(max_digits=14, decimal_places=2)
+        accounts = FinancialAccount.objects.order_by("name", "id").annotate(
+            expected_balance=F("opening_balance")
+            + Coalesce(Sum("transactions__amount"), Value(Decimal("0.00")), output_field=money)
+        )
+        return Response(FinanceAccountListSerializer(accounts, many=True).data)
 
 
 def _finance_transaction_for_response(pk: int) -> FinancialTransaction:
