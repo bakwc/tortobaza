@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Card, CardTitle, Field, QueryState, formatMoney, formatQuantity, formatUnitCost } from "@/components/menu/ui";
@@ -12,6 +12,10 @@ import { compareNameMatch, nameMatches } from "@/lib/nameMatch";
 import { cn } from "@/lib/utils";
 
 type StockGroup = { key: string; label: string; rows: StockRow[] };
+
+type SortField = "quantity" | "value";
+
+type SortState = { field: SortField; direction: "asc" | "desc" };
 
 function stockKey(row: StockRow): string {
   return `${row.ingredient ?? "i"}-${row.semi_product ?? "s"}-${row.finished_good ?? "f"}`;
@@ -50,6 +54,92 @@ function stockGroups(
   ]
     .map((group) => ({ ...group, rows: byGroup.get(group.key) ?? [] }))
     .filter((group) => group.rows.length > 0);
+}
+
+function nextSort(current: SortState | null, field: SortField): SortState | null {
+  if (current === null || current.field !== field) return { field, direction: "desc" };
+  if (current.direction === "desc") return { field, direction: "asc" };
+  return null;
+}
+
+function sortValue(row: StockRow, field: SortField): number {
+  if (field === "quantity") return Number(row.quantity);
+  return Number(row.value ?? "0");
+}
+
+function SortIcon({ field, sort }: { field: SortField; sort: SortState | null }) {
+  if (sort === null || sort.field !== field) return <ArrowUpDown className="h-3 w-3" />;
+  if (sort.direction === "desc") return <ArrowDown className="h-3 w-3" />;
+  return <ArrowUp className="h-3 w-3" />;
+}
+
+function StockTable({
+  rows,
+  hasCosts,
+  sort,
+  onSort,
+  onSelect,
+}: {
+  rows: StockRow[];
+  hasCosts: boolean;
+  sort: SortState | null;
+  onSort: (field: SortField) => void;
+  onSelect: (row: StockRow) => void;
+}) {
+  const t = useTranslations("stock");
+  const units = useTranslations("stock.units");
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink)]/50">
+        <tr>
+          <th className="px-4 py-2">{t("name")}</th>
+          <th className="px-4 py-2 text-right">
+            <button
+              type="button"
+              onClick={() => onSort("quantity")}
+              className="ml-auto flex items-center gap-1 uppercase"
+            >
+              {t("remaining")}
+              <SortIcon field="quantity" sort={sort} />
+            </button>
+          </th>
+          {hasCosts ? (
+            <th className="px-4 py-2 text-right">{t("avgCost")}</th>
+          ) : null}
+          {hasCosts ? (
+            <th className="px-4 py-2 text-right">
+              <button
+                type="button"
+                onClick={() => onSort("value")}
+                className="ml-auto flex items-center gap-1 uppercase"
+              >
+                {t("value")}
+                <SortIcon field="value" sort={sort} />
+              </button>
+            </th>
+          ) : null}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr
+            key={stockKey(row)}
+            onClick={() => onSelect(row)}
+            className="cursor-pointer border-t border-[var(--line)] hover:bg-[var(--cream)]"
+          >
+            <td className="px-4 py-2">{row.name}</td>
+            <td className={cn("px-4 py-2 text-right", Number(row.quantity) < 0 ? "text-[var(--danger)]" : "")}>
+              {formatQuantity(row.quantity)} {units(row.unit)}
+            </td>
+            {hasCosts ? (
+              <td className="px-4 py-2 text-right">{formatUnitCost(row.avg_cost ?? "0")}</td>
+            ) : null}
+            {hasCosts ? <td className="px-4 py-2 text-right">{formatMoney(row.value ?? "0")}</td> : null}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 function MovementsDialog({ row, onClose }: { row: StockRow; onClose: () => void }) {
@@ -107,10 +197,10 @@ function MovementsDialog({ row, onClose }: { row: StockRow; onClose: () => void 
 
 export function StockPanel() {
   const t = useTranslations("stock");
-  const units = useTranslations("stock.units");
   const [date, setDate] = useState("");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [sort, setSort] = useState<SortState | null>(null);
   const [selected, setSelected] = useState<StockRow | null>(null);
   const stock = useStockLevels(date === "" ? null : date);
   const ingredients = useIngredients();
@@ -134,6 +224,14 @@ export function StockPanel() {
     .filter((group) => group.rows.length > 0);
   const visibleRows = groups.flatMap((group) => group.rows);
   const hasCosts = visibleRows.some((row) => row.value !== undefined);
+  const activeSort = sort !== null && (sort.field !== "value" || hasCosts) ? sort : null;
+  const sortedRows =
+    activeSort === null
+      ? []
+      : [...visibleRows].sort((left, right) => {
+          const difference = sortValue(left, activeSort.field) - sortValue(right, activeSort.field);
+          return activeSort.direction === "asc" ? difference : -difference;
+        });
   const totalValue = visibleRows.reduce((sum, row) => sum + Number(row.value ?? "0"), 0);
 
   return (
@@ -192,46 +290,37 @@ export function StockPanel() {
             </div>
           ) : (
           <div className="mt-4 grid gap-4">
-            {groups.map((group) => (
-              <section key={group.key} className="overflow-hidden rounded-3xl border border-[var(--line)]">
-                <div className="flex items-center gap-2.5 border-b border-[var(--line)] bg-[var(--cream-soft)] px-4 py-3">
-                  <h3 className="flex-1 text-sm font-semibold uppercase tracking-wide text-[var(--ink)]/70">
-                    {group.label}
-                  </h3>
-                  <span className="rounded-full bg-[var(--cream)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]/70">
-                    {group.rows.length}
-                  </span>
-                </div>
-                <table className="w-full text-sm">
-                  <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink)]/50">
-                    <tr>
-                      <th className="px-4 py-2">{t("name")}</th>
-                      <th className="px-4 py-2 text-right">{t("remaining")}</th>
-                      {hasCosts ? <th className="px-4 py-2 text-right">{t("avgCost")}</th> : null}
-                      {hasCosts ? <th className="px-4 py-2 text-right">{t("value")}</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.rows.map((row) => (
-                      <tr
-                        key={stockKey(row)}
-                        onClick={() => setSelected(row)}
-                        className="cursor-pointer border-t border-[var(--line)] hover:bg-[var(--cream)]"
-                      >
-                        <td className="px-4 py-2">{row.name}</td>
-                        <td className={cn("px-4 py-2 text-right", Number(row.quantity) < 0 ? "text-[var(--danger)]" : "")}>
-                          {formatQuantity(row.quantity)} {units(row.unit)}
-                        </td>
-                        {hasCosts ? (
-                          <td className="px-4 py-2 text-right">{formatUnitCost(row.avg_cost ?? "0")}</td>
-                        ) : null}
-                        {hasCosts ? <td className="px-4 py-2 text-right">{formatMoney(row.value ?? "0")}</td> : null}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            {activeSort !== null ? (
+              <section className="overflow-hidden rounded-3xl border border-[var(--line)]">
+                <StockTable
+                  rows={sortedRows}
+                  hasCosts={hasCosts}
+                  sort={activeSort}
+                  onSort={(field) => setSort((current) => nextSort(current, field))}
+                  onSelect={setSelected}
+                />
               </section>
-            ))}
+            ) : (
+              groups.map((group) => (
+                <section key={group.key} className="overflow-hidden rounded-3xl border border-[var(--line)]">
+                  <div className="flex items-center gap-2.5 border-b border-[var(--line)] bg-[var(--cream-soft)] px-4 py-3">
+                    <h3 className="flex-1 text-sm font-semibold uppercase tracking-wide text-[var(--ink)]/70">
+                      {group.label}
+                    </h3>
+                    <span className="rounded-full bg-[var(--cream)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink)]/70">
+                      {group.rows.length}
+                    </span>
+                  </div>
+                  <StockTable
+                    rows={group.rows}
+                    hasCosts={hasCosts}
+                    sort={null}
+                    onSort={(field) => setSort((current) => nextSort(current, field))}
+                    onSelect={setSelected}
+                  />
+                </section>
+              ))
+            )}
             {hasCosts ? (
               <div className="flex items-center justify-between px-4 text-sm font-semibold">
                 <span>{t("total")}</span>
