@@ -3,7 +3,19 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, ChevronRight, Droplets, Hash, Package, Plus, Scale, Search, Trash2, Wheat } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  Droplets,
+  Hash,
+  Package,
+  Plus,
+  RefreshCw,
+  Scale,
+  Search,
+  Trash2,
+  Wheat,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MovementsTable } from "@/components/inventory/MovementsTable";
@@ -341,6 +353,7 @@ export function IngredientsPanel() {
   const openEdit = (row: Ingredient) => {
     ingredients.save.reset();
     ingredients.remove.reset();
+    ingredients.recomputeCost.reset();
     setIgnoreIngredientParam(false);
     setViewing(row);
     setDraft(ingredientDraft(row));
@@ -349,6 +362,7 @@ export function IngredientsPanel() {
   const openNew = () => {
     ingredients.save.reset();
     ingredients.remove.reset();
+    ingredients.recomputeCost.reset();
     setIgnoreIngredientParam(true);
     setViewing(null);
     setDraft(emptyIngredient(canSeeCosts));
@@ -374,6 +388,18 @@ export function IngredientsPanel() {
       if (checked) return [...new Set([...current, ...ids])];
       const drop = new Set(ids);
       return current.filter((id) => !drop.has(id));
+    });
+  };
+  const recomputeCost = (id: number) => {
+    ingredients.recomputeCost.mutate(id, {
+      onSuccess: (row) => {
+        setViewing(row);
+        setDraft((current) =>
+          current === null || current.cost_quantity === null || row.avg_cost === undefined
+            ? current
+            : { ...current, avg_cost: packPrice(row.avg_cost, current.cost_quantity) },
+        );
+      },
     });
   };
   const assignSelected = () => {
@@ -647,7 +673,7 @@ export function IngredientsPanel() {
           onCancel={close}
           title={viewing === null ? t("newIngredient") : draft.name}
           pending={ingredients.save.isPending}
-          error={ingredients.save.error ?? ingredients.remove.error}
+          error={ingredients.save.error ?? ingredients.remove.error ?? ingredients.recomputeCost.error}
           submitLabel={canEdit ? t("save") : null}
           onSubmit={() =>
             ingredients.save.mutate(
@@ -726,11 +752,25 @@ export function IngredientsPanel() {
             )}
             {draft.avg_cost !== null && draft.cost_quantity !== null ? (
               <Field label={t("avgCost")}>
-                <Input
-                  inputMode="decimal"
-                  value={draft.avg_cost}
-                  onChange={(event) => setDraft({ ...draft, avg_cost: event.target.value })}
-                />
+                <div className="flex items-center gap-2">
+                  <Input
+                    inputMode="decimal"
+                    value={draft.avg_cost}
+                    onChange={(event) => setDraft({ ...draft, avg_cost: event.target.value })}
+                  />
+                  {canEdit && viewing !== null ? (
+                    <button
+                      type="button"
+                      title={t("recomputeCost")}
+                      aria-label={t("recomputeCost")}
+                      disabled={ingredients.recomputeCost.isPending}
+                      onClick={() => recomputeCost(viewing.id)}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--muted-2)] hover:bg-[var(--cream-soft)] hover:text-[var(--brand)] disabled:opacity-60"
+                    >
+                      <RefreshCw className={cn("h-4 w-4", ingredients.recomputeCost.isPending && "animate-spin")} />
+                    </button>
+                  ) : null}
+                </div>
               </Field>
             ) : null}
             {draft.avg_cost !== null && draft.cost_quantity !== null ? (

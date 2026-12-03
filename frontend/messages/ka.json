@@ -718,6 +718,7 @@
     "newIngredient": "ახალი ინგრედიენტი",
     "isActive": "აქტიური",
     "inInventoryBlank": "ინვენტარიზაციის ბლანკში",
+    "recomputeCost": "საშუალო ფასის გადათვლა",
     "includeInBlank": "ბლანკში",
     "excludeFromBlank": "ბლანკიდან ამოღება",
     "hasQuantity": "რაოდენობის მითითება",

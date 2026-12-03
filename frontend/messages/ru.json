@@ -718,6 +718,7 @@
     "newIngredient": "Новый ингредиент",
     "isActive": "Активен",
     "inInventoryBlank": "В бланке инвентаризации",
+    "recomputeCost": "Пересчитать среднюю цену",
     "includeInBlank": "В бланк",
     "excludeFromBlank": "Убрать из бланка",
     "hasQuantity": "Указывать количество",

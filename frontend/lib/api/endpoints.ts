@@ -324,6 +324,10 @@ export function endpoints(fetcher: Fetcher) {
         body: JSON.stringify({ ids, category }),
       });
     },
+    async recomputeIngredientCost(id: number): Promise<Ingredient> {
+      const raw = await fetcher<unknown>(`/api/menu/ingredients/${id}/recompute-cost/`, { method: "POST" });
+      return parse(IngredientSchema, raw);
+    },
     setIngredientInventoryBlank(ids: number[], inInventoryBlank: boolean): Promise<void> {
       return fetcher<void>("/api/menu/ingredients/set-inventory-blank/", {
         method: "POST",

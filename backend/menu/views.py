@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import HasPerm, SectionPermission, can_see_costs
+from inventory.services import recompute_costs
 from menu.models import (
     Ingredient,
     IngredientCategory,
@@ -153,6 +154,18 @@ class IngredientDetailView(MenuDetailView):
 
     def get_queryset(self):
         return Ingredient.objects.select_related("category")
+
+
+class RecomputeIngredientCostView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("menu"), HasPerm("view_costs")]
+
+    @transaction.atomic
+    def post(self, request, pk: int):
+        get_object_or_404(Ingredient, pk=pk)
+        recompute_costs()
+        ingredient = get_object_or_404(Ingredient.objects.select_related("category"), pk=pk)
+        return Response(IngredientSerializer(ingredient, context=serializer_context(request)).data)
 
 
 class AssignIngredientCategoryView(APIView):

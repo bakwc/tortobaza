@@ -48,7 +48,11 @@ export function useIngredients() {
       api.setIngredientInventoryBlank(ids, inInventoryBlank),
     onSuccess: invalidate,
   });
-  return { ...ingredients, assignCategory, setInventoryBlank };
+  const recomputeCost = useMutation({
+    mutationFn: (id: number) => api.recomputeIngredientCost(id),
+    onSuccess: invalidate,
+  });
+  return { ...ingredients, assignCategory, setInventoryBlank, recomputeCost };
 }
 
 export function useSemiProductCategories() {

@@ -718,6 +718,7 @@
     "newIngredient": "New ingredient",
     "isActive": "Active",
     "inInventoryBlank": "Include in inventory blank",
+    "recomputeCost": "Recalculate average cost",
     "includeInBlank": "Include in blank",
     "excludeFromBlank": "Remove from blank",
     "hasQuantity": "Ask for quantity",
