@@ -100,8 +100,17 @@ def _stored_costs() -> dict[tuple[str, int], Decimal]:
     return costs
 
 
+def _first_supply_costs() -> dict[tuple[str, int], Decimal]:
+    costs: dict[tuple[str, int], Decimal] = {}
+    supplies = StockMovement.objects.filter(kind=StockMovement.KIND_SUPPLY).order_by("date", "id")
+    for ingredient_id, unit_cost in supplies.values_list("ingredient_id", "unit_cost"):
+        costs.setdefault(("ingredient", ingredient_id), unit_cost)
+    return costs
+
+
 def recompute_costs() -> None:
     stored_costs = _stored_costs()
+    stored_costs.update(_first_supply_costs())
     quantities: dict[tuple[str, int], Decimal] = {}
     averages: dict[tuple[str, int], Decimal] = {}
     production_costs: dict[tuple[str, int], Decimal] = {}
