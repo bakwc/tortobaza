@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Camera, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import {
   useRecountInventoryCount,
   useStockLevels,
 } from "@/hooks/useStock";
-import { Link } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import type { InventoryCount, MenuUnit, StockRow } from "@/lib/api/types";
 import { getTbilisiTodayIsoDate } from "@/lib/format";
 import { compareNameMatch, nameMatches } from "@/lib/nameMatch";
@@ -317,6 +318,11 @@ export function InventoryCountsPanel() {
   const recountCount = useRecountInventoryCount();
   const ingredients = useIngredients();
   const categoryQuery = useIngredientCategories();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const focusedCountId = searchParams.get("count");
+  const openedCount = useRef<string | null>(null);
   const [editing, setEditing] = useState<InventoryCount | null>(null);
   const [draft, setDraft] = useState<CountDraft | null>(null);
   const [blankOpen, setBlankOpen] = useState(false);
@@ -344,7 +350,24 @@ export function InventoryCountsPanel() {
     setDraft(draftFrom(row));
   };
 
-  const close = () => setDraft(null);
+  const close = () => {
+    setDraft(null);
+    if (searchParams.get("count") !== null) {
+      router.replace(pathname, { scroll: false });
+    }
+  };
+
+  useEffect(() => {
+    if (focusedCountId === null) {
+      openedCount.current = null;
+      return;
+    }
+    if (counts.list.isLoading || openedCount.current === focusedCountId) return;
+    const row = (counts.list.data ?? []).find((item) => String(item.id) === focusedCountId);
+    if (row === undefined) return;
+    openedCount.current = focusedCountId;
+    open(row);
+  }, [focusedCountId, counts.list.isLoading, counts.list.data]);
 
   const body = (value: CountDraft) => ({
     date: value.date,

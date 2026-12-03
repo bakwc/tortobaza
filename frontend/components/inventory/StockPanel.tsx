@@ -5,8 +5,9 @@ import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MovementsTable } from "@/components/inventory/MovementsTable";
 import { Card, CardTitle, Field, QueryState, formatMoney, formatQuantity, formatUnitCost } from "@/components/menu/ui";
-import { useIngredientCategories, useIngredients, useStockLevels, useStockMovements } from "@/hooks/useStock";
+import { useIngredientCategories, useIngredients, useStockLevels } from "@/hooks/useStock";
 import type { StockRow } from "@/lib/api/types";
 import { compareNameMatch, nameMatches } from "@/lib/nameMatch";
 import { cn } from "@/lib/utils";
@@ -144,52 +145,18 @@ function StockTable({
 
 function MovementsDialog({ row, onClose }: { row: StockRow; onClose: () => void }) {
   const t = useTranslations("stock");
-  const kinds = useTranslations("stock.movementKinds");
-  const units = useTranslations("stock.units");
-  const movements = useStockMovements({
-    ingredient: row.ingredient,
-    semi_product: row.semi_product,
-    finished_good: row.finished_good,
-  });
   return (
     <Dialog open onOpenChange={(value) => (value ? null : onClose())}>
       <DialogContent className="w-[min(800px,calc(100vw-1.5rem))] overflow-y-auto p-6">
         <DialogTitle className="pr-10 text-lg font-semibold text-[var(--ink)]">{row.name}</DialogTitle>
         <DialogDescription className="text-sm text-[var(--muted-2)]">{t("movements")}</DialogDescription>
-        <QueryState isLoading={movements.isLoading} isError={movements.isError}>
-          <table className="mt-4 w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink)]/50">
-              <tr>
-                <th className="py-2">{t("date")}</th>
-                <th className="py-2">{t("movementKind")}</th>
-                <th className="py-2 text-right">{t("quantity")}</th>
-                <th className="py-2 text-right">{t("unitCost")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(movements.data ?? []).map((movement) => (
-                <tr key={movement.id} className="border-t border-[var(--line)]">
-                  <td className="py-2">{movement.date}</td>
-                  <td className="py-2">
-                    {kinds(movement.kind)}
-                    {movement.document.type === "crm_order" ? ` #${movement.document.id}` : ""}
-                  </td>
-                  <td
-                    className={cn(
-                      "py-2 text-right",
-                      Number(movement.quantity) < 0 ? "text-[var(--danger)]" : "text-emerald-700",
-                    )}
-                  >
-                    {formatQuantity(movement.quantity)} {units(movement.unit)}
-                  </td>
-                  <td className="py-2 text-right">
-                    {movement.unit_cost !== undefined ? formatMoney(movement.unit_cost) : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </QueryState>
+        <MovementsTable
+          component={{
+            ingredient: row.ingredient,
+            semi_product: row.semi_product,
+            finished_good: row.finished_good,
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

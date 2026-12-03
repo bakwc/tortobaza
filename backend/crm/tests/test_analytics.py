@@ -168,6 +168,22 @@ class AnalyticsOverviewTests(TestCase):
             ],
         )
 
+    def test_kilograms_from_items_when_weight_text_is_missing(self):
+        from_items = _order(date=date(2026, 10, 5), cake_price=Decimal("36.00"), weight="")
+        CrmOrderItem.objects.create(order=from_items, quantity=2, weight_kg=Decimal("1.500"))
+        CrmOrderItem.objects.create(order=from_items, quantity=1, weight_kg=Decimal("0.600"))
+        text = _order(date=date(2026, 10, 6), cake_price=Decimal("10.00"), weight="1 кг")
+        CrmOrderItem.objects.create(order=text, quantity=1, weight_kg=Decimal("2.000"))
+        unknown = _order(date=date(2026, 10, 7), cake_price=Decimal("4.00"), weight="")
+        CrmOrderItem.objects.create(order=unknown, quantity=1, weight_kg=None)
+        report = overview(date(2026, 10, 25))
+        self.assertEqual(report["totals"]["kilograms"], "4.6")
+        self.assertEqual(report["totals"]["weight_unknown"], 1)
+        october = report["months"][0]
+        self.assertEqual(october["kilograms"], "4.6")
+        self.assertEqual(october["weight_unknown"], 1)
+        self.assertEqual(october["price_per_kg"], "10.00")
+
 
 class AnalyticsLoadTests(TestCase):
     def test_slot_boundaries(self):

@@ -31,6 +31,7 @@ from inventory.services import (
     recount_inventory_count,
     delete_document,
     ensure_finished_good,
+    recompute_costs,
     stock_levels,
     stock_of,
     sync_order_write_off,
@@ -71,6 +72,20 @@ class SupplyTests(TestCase):
         apply_supply(first)
         flour.refresh_from_db()
         self.assertEqual(flour.avg_cost, Decimal("0.025"))
+
+    def test_stale_average_does_not_price_stock_counted_before_the_supply(self):
+        flour = self.menu.flour
+        count = InventoryCount.objects.create(date=date(2026, 10, 1))
+        InventoryCountLine.objects.create(count=count, ingredient=flour, actual_quantity=Decimal("11402.558"))
+        close_inventory_count(count)
+        flour.avg_cost = Decimal("0.025997")
+        flour.save(update_fields=["avg_cost"])
+        supply(flour, "20000", "52.00", date(2026, 11, 11))
+        flour.refresh_from_db()
+        self.assertEqual(flour.avg_cost, Decimal("0.0026"))
+        recompute_costs()
+        flour.refresh_from_db()
+        self.assertEqual(flour.avg_cost, Decimal("0.0026"))
 
     def test_deleting_supply_removes_stock(self):
         flour = self.menu.flour

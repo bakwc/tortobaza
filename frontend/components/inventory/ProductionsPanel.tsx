@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { SearchSelect } from "@/components/menu/SearchSelect";
 import { Card, CardTitle, Field, QueryState, formatMoney, formatQuantity } from "@/components/menu/ui";
 import { useCan } from "@/hooks/useAuth";
 import { useProductions, useSemiProducts } from "@/hooks/useStock";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import type { Production, ProductionBody } from "@/lib/api/types";
 import { getTbilisiTodayIsoDate } from "@/lib/format";
 
@@ -29,6 +31,11 @@ export function ProductionsPanel() {
   const units = useTranslations("stock.units");
   const productions = useProductions();
   const semiProducts = useSemiProducts();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const focusedProductionId = searchParams.get("production");
+  const openedProduction = useRef<string | null>(null);
   const [editing, setEditing] = useState<Production | null>(null);
   const [draft, setDraft] = useState<ProductionDraft | null>(null);
 
@@ -41,7 +48,24 @@ export function ProductionsPanel() {
     setEditing(row);
     setDraft(draftFrom(row));
   };
-  const close = () => setDraft(null);
+  const close = () => {
+    setDraft(null);
+    if (searchParams.get("production") !== null) {
+      router.replace(pathname, { scroll: false });
+    }
+  };
+
+  useEffect(() => {
+    if (focusedProductionId === null) {
+      openedProduction.current = null;
+      return;
+    }
+    if (productions.list.isLoading || openedProduction.current === focusedProductionId) return;
+    const row = (productions.list.data ?? []).find((item) => String(item.id) === focusedProductionId);
+    if (row === undefined) return;
+    openedProduction.current = focusedProductionId;
+    open(row);
+  }, [focusedProductionId, productions.list.isLoading, productions.list.data]);
 
   return (
     <div className="grid gap-6">

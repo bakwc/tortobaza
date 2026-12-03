@@ -6,7 +6,7 @@ from rest_framework import serializers
 from accounts.models import UserProfile
 from crm.manual_transactions import PAIR_NONE, create_manual_transaction
 from crm.models import FinancialAccount, FinancialTransaction
-from inventory.finished import finished_signature, stored_weight
+from inventory.finished import assembly_name, finished_signature, stored_weight
 from inventory.models import (
     FinishedGood,
     FinishedProduction,
@@ -21,10 +21,11 @@ from inventory.models import (
     SupplyReceipt,
     WriteOff,
     WriteOffLine,
+    WriteOffLineModifier,
     WriteOffReason,
 )
 from inventory.services import ensure_finished_good
-from menu.models import Ingredient, Modifier, SemiProduct, TechCard
+from menu.models import UNIT_PIECE, Ingredient, Modifier, SemiProduct, TechCard
 from menu.recipes import order_item_errors
 
 
@@ -436,17 +437,36 @@ def person_name(user) -> str | None:
     return user.get_full_name() or user.username
 
 
-class StockLineSerializer(serializers.Serializer):
+class WriteOffLineInputSerializer(serializers.Serializer):
     ingredient = serializers.PrimaryKeyRelatedField(queryset=Ingredient.objects.all(), allow_null=True)
     semi_product = serializers.PrimaryKeyRelatedField(queryset=SemiProduct.objects.all(), allow_null=True)
-    finished_good = serializers.PrimaryKeyRelatedField(queryset=FinishedGood.objects.all(), allow_null=True)
+    tech_card = serializers.PrimaryKeyRelatedField(queryset=TechCard.objects.all(), allow_null=True)
+    weight_kg = serializers.DecimalField(max_digits=8, decimal_places=3, allow_null=True)
+    modifiers = FinishedModifierInputSerializer(many=True)
     quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
 
     def validate(self, attrs):
-        chosen = [attrs["ingredient"], attrs["semi_product"], attrs["finished_good"]]
-        if sum(item is not None for item in chosen) != 1:
-            raise serializers.ValidationError("Pass exactly one of ingredient, semi_product, or finished_good.")
-        if attrs["finished_good"] is not None and attrs["quantity"] != attrs["quantity"].to_integral_value():
+        ingredient = attrs["ingredient"]
+        semi_product = attrs["semi_product"]
+        tech_card = attrs["tech_card"]
+        components = (ingredient is not None) + (semi_product is not None)
+        if tech_card is None:
+            if components != 1:
+                raise serializers.ValidationError("Pass exactly one of ingredient or semi_product.")
+            if attrs["weight_kg"] is not None or attrs["modifiers"]:
+                raise serializers.ValidationError("Only a tech card line can have a weight or modifiers.")
+            return attrs
+        if components != 0:
+            raise serializers.ValidationError("A finished product line cannot include an ingredient or semi-product.")
+        modifiers = [(row["modifier"], row["quantity"]) for row in attrs["modifiers"]]
+        if tech_card.kind == TechCard.KIND_PIECE and attrs["weight_kg"] is not None:
+            raise serializers.ValidationError("A piece tech card cannot have a weight.")
+        weight = None if tech_card.kind == TechCard.KIND_PIECE else attrs["weight_kg"]
+        errors = order_item_errors(tech_card, weight, modifiers)
+        if errors:
+            raise serializers.ValidationError(errors)
+        attrs["weight_kg"] = stored_weight(tech_card, attrs["weight_kg"])
+        if attrs["quantity"] != attrs["quantity"].to_integral_value() or attrs["quantity"] < 1:
             raise serializers.ValidationError("Finished good quantity must be a whole number of pieces.")
         return attrs
 
@@ -463,8 +483,63 @@ def stock_component_payload(line) -> dict:
     }
 
 
+def write_off_line_payload(line: WriteOffLine) -> dict:
+    if line.tech_card_id is not None:
+        modifier_rows = sorted(line.modifiers.all(), key=lambda item: item.modifier_id)
+        return {
+            "id": line.pk,
+            "ingredient": None,
+            "semi_product": None,
+            "finished_good": line.finished_good_id,
+            "name": assembly_name(
+                line.tech_card.name,
+                line.weight_kg,
+                [(row.modifier.name, row.quantity) for row in modifier_rows],
+            ),
+            "unit": UNIT_PIECE,
+            "quantity": str(line.quantity),
+            "tech_card": line.tech_card_id,
+            "weight_kg": None if line.weight_kg is None else str(line.weight_kg),
+            "modifiers": [
+                {"modifier": row.modifier_id, "name": row.modifier.name, "quantity": row.quantity}
+                for row in modifier_rows
+            ],
+        }
+    if line.finished_good_id is not None:
+        good = line.finished_good
+        modifier_rows = sorted(good.modifiers.all(), key=lambda item: item.modifier_id)
+        return {
+            "id": line.pk,
+            "ingredient": None,
+            "semi_product": None,
+            "finished_good": good.pk,
+            "name": good.name,
+            "unit": good.unit,
+            "quantity": str(line.quantity),
+            "tech_card": good.tech_card_id,
+            "weight_kg": None if good.weight_kg is None else str(good.weight_kg),
+            "modifiers": [
+                {"modifier": row.modifier_id, "name": row.modifier.name, "quantity": row.quantity}
+                for row in modifier_rows
+            ],
+        }
+    component = line.component
+    return {
+        "id": line.pk,
+        "ingredient": line.ingredient_id,
+        "semi_product": line.semi_product_id,
+        "finished_good": None,
+        "name": component.name,
+        "unit": component.unit,
+        "quantity": str(line.quantity),
+        "tech_card": None,
+        "weight_kg": None,
+        "modifiers": [],
+    }
+
+
 class WriteOffSerializer(serializers.ModelSerializer):
-    lines = StockLineSerializer(many=True, write_only=True)
+    lines = WriteOffLineInputSerializer(many=True, write_only=True)
 
     class Meta:
         model = WriteOff
@@ -482,12 +557,13 @@ class WriteOffSerializer(serializers.ModelSerializer):
         data["reason_name"] = instance.reason.name
         data["created_by_name"] = user_name(instance.created_by)
         data["lines"] = [
-            {**stock_component_payload(line), "quantity": str(line.quantity)}
+            write_off_line_payload(line)
             for line in instance.lines.select_related(
                 "ingredient",
                 "semi_product",
+                "tech_card",
                 "finished_good__tech_card",
-            ).prefetch_related("finished_good__modifiers__modifier")
+            ).prefetch_related("modifiers__modifier", "finished_good__modifiers__modifier")
         ]
         if show_costs(self.context):
             total = Decimal("0")
@@ -514,7 +590,21 @@ class WriteOffSerializer(serializers.ModelSerializer):
     def _save_lines(self, instance: WriteOff, lines: list[dict]) -> None:
         instance.lines.all().delete()
         for line in lines:
-            WriteOffLine.objects.create(write_off=instance, **line)
+            modifiers = line["modifiers"]
+            created = WriteOffLine.objects.create(
+                write_off=instance,
+                ingredient=line["ingredient"],
+                semi_product=line["semi_product"],
+                tech_card=line["tech_card"],
+                weight_kg=line["weight_kg"],
+                quantity=line["quantity"],
+            )
+            for row in modifiers:
+                WriteOffLineModifier.objects.create(
+                    line=created,
+                    modifier=row["modifier"],
+                    quantity=row["quantity"],
+                )
 
 
 class InventoryCountLineInputSerializer(serializers.Serializer):

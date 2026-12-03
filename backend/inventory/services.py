@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -73,6 +73,12 @@ def _require_whole_pieces(quantity: Decimal, allow_zero: bool) -> None:
         raise ValidationError(_("Finished good quantity must be a whole number of pieces."))
 
 
+def _available_pieces(available: Decimal) -> Decimal:
+    if available <= 0:
+        return _ZERO
+    return available.to_integral_value(rounding=ROUND_DOWN)
+
+
 def _quantize_quantity(value: Decimal) -> Decimal:
     return value.quantize(_QUANTITY_PLACES)
 
@@ -103,7 +109,6 @@ def recompute_costs() -> None:
     for movement in StockMovement.objects.order_by("date", "id"):
         key = _key(movement.ingredient_id, movement.semi_product_id, movement.finished_good_id)
         quantity = quantities.get(key, _ZERO)
-        average = averages[key] if key in averages else stored_costs[key]
         cost_key = _production_cost_key(movement)
         if movement.kind == StockMovement.KIND_SUPPLY:
             incoming_cost = movement.unit_cost
@@ -113,13 +118,15 @@ def recompute_costs() -> None:
             incoming_cost = None
         if incoming_cost is not None:
             unit_cost = incoming_cost
-            if quantity <= 0:
+            if key not in averages or quantity <= 0:
                 average = unit_cost
             else:
                 average = _quantize_cost(
-                    (quantity * average + movement.quantity * unit_cost) / (quantity + movement.quantity)
+                    (quantity * averages[key] + movement.quantity * unit_cost) / (quantity + movement.quantity)
                 )
+            averages[key] = average
         else:
+            average = averages[key] if key in averages else stored_costs[key]
             unit_cost = average
             if movement.kind == StockMovement.KIND_PRODUCTION_OUT:
                 production_costs[cost_key] = (
@@ -129,7 +136,6 @@ def recompute_costs() -> None:
             movement.unit_cost = unit_cost
             changed.append(movement)
         quantities[key] = quantity + movement.quantity
-        averages[key] = average
     StockMovement.objects.bulk_update(changed, ["unit_cost"])
     ingredient_ids = [pk for kind, pk in averages if kind == "ingredient"]
     for ingredient in Ingredient.objects.filter(pk__in=ingredient_ids):
@@ -301,10 +307,48 @@ def apply_finished_production(production: FinishedProduction) -> None:
     drop_orphan_finished_goods()
 
 
+def _apply_assembly_line(write_off: WriteOff, line: WriteOffLine) -> None:
+    _require_whole_pieces(line.quantity, False)
+    modifier_rows = list(line.modifiers.all())
+    modifiers = [(row.modifier, row.quantity) for row in modifier_rows]
+    pairs = [(modifier.pk, quantity) for modifier, quantity in modifiers]
+    good = FinishedGood.objects.filter(
+        signature=finished_signature(line.tech_card_id, line.weight_kg, pairs)
+    ).first()
+    pieces = _ZERO
+    if good is not None:
+        available = stock_of(good, stock_levels(write_off.date, None))
+        pieces = min(_available_pieces(available), line.quantity)
+    rest = line.quantity - pieces
+    chosen = good if pieces > 0 else None
+    if line.finished_good_id != (None if chosen is None else chosen.pk):
+        line.finished_good = chosen
+        line.save(update_fields=["finished_good"])
+    if chosen is not None:
+        _create_finished_outgoing(
+            {chosen: pieces},
+            write_off.date,
+            StockMovement.KIND_WRITE_OFF,
+            {"write_off_line": line},
+        )
+    if rest > 0:
+        _create_outgoing(
+            expand_order_item(line.tech_card, line.weight_kg, rest, modifiers, []),
+            write_off.date,
+            StockMovement.KIND_WRITE_OFF,
+            {"write_off_line": line},
+        )
+
+
 @transaction.atomic
 def apply_write_off(write_off: WriteOff) -> None:
     StockMovement.objects.filter(write_off_line__write_off=write_off).delete()
-    for line in write_off.lines.select_related("ingredient", "semi_product", "finished_good"):
+    for line in write_off.lines.select_related("ingredient", "semi_product", "finished_good", "tech_card").prefetch_related(
+        "modifiers__modifier"
+    ):
+        if line.tech_card_id is not None:
+            _apply_assembly_line(write_off, line)
+            continue
         if line.finished_good_id is not None:
             _require_whole_pieces(line.quantity, False)
             _create_finished_outgoing(

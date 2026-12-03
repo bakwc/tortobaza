@@ -293,7 +293,7 @@ def _previous_month(month: str) -> str:
 
 
 def _live_orders() -> list[CrmOrder]:
-    return list(CrmOrder.objects.filter(deleted=False).order_by("date", "id"))
+    return list(CrmOrder.objects.filter(deleted=False).prefetch_related("items").order_by("date", "id"))
 
 
 def _between(orders: list[CrmOrder], start: date, end: date) -> list[CrmOrder]:
@@ -311,11 +311,27 @@ def _revenue(orders: list[CrmOrder]) -> Decimal:
     return total
 
 
+def order_kilograms(order: CrmOrder) -> Decimal | None:
+    parsed = weight_kg(order.weight)
+    if parsed is not None:
+        return parsed
+    total = Decimal("0")
+    found = False
+    for item in order.items.all():
+        if item.weight_kg is None:
+            continue
+        total += item.weight_kg * item.quantity
+        found = True
+    if found:
+        return total
+    return None
+
+
 def _totals(orders: list[CrmOrder]) -> dict:
     kilograms = Decimal("0")
     unknown = 0
     for order in orders:
-        parsed = weight_kg(order.weight)
+        parsed = order_kilograms(order)
         if parsed is None:
             unknown += 1
         else:
@@ -347,7 +363,7 @@ def _price_per_kg(orders: list[CrmOrder]) -> str | None:
     revenue = Decimal("0")
     kilograms = Decimal("0")
     for order in orders:
-        parsed = weight_kg(order.weight)
+        parsed = order_kilograms(order)
         if parsed is None:
             continue
         revenue += _order_revenue(order)

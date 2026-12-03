@@ -4,7 +4,8 @@ from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from menu.models import UNIT_PIECE, ComponentRef, Ingredient, SemiProduct
+from inventory.finished import assembly_name
+from menu.models import UNIT_PIECE, ComponentRef, Ingredient, SemiProduct, TechCard
 
 
 class Supplier(models.Model):
@@ -234,18 +235,14 @@ class FinishedGood(models.Model):
 
     @property
     def name(self) -> str:
-        parts = [self.tech_card.name]
-        if self.weight_kg is not None:
-            parts.append(f"{format(self.weight_kg, 'f')} kg")
-        labels = []
-        for row in sorted(self.modifiers.all(), key=lambda item: item.modifier_id):
-            if row.quantity == 1:
-                labels.append(row.modifier.name)
-            else:
-                labels.append(f"{row.modifier.name} ×{row.quantity}")
-        if labels:
-            parts.append(", ".join(labels))
-        return " · ".join(parts)
+        return assembly_name(
+            self.tech_card.name,
+            self.weight_kg,
+            [
+                (row.modifier.name, row.quantity)
+                for row in sorted(self.modifiers.all(), key=lambda item: item.modifier_id)
+            ],
+        )
 
     @property
     def unit(self) -> str:
@@ -394,12 +391,76 @@ class WriteOffLine(StockComponent):
         on_delete=models.CASCADE,
         verbose_name=_("Write-off"),
     )
+    tech_card = models.ForeignKey(
+        TechCard,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=_("Tech card"),
+    )
+    weight_kg = models.DecimalField(
+        max_digits=8,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        verbose_name=_("Weight, kg"),
+    )
     quantity = models.DecimalField(max_digits=12, decimal_places=3, verbose_name=_("Quantity"))
 
     class Meta(StockComponent.Meta):
         ordering = ["id"]
         verbose_name = _("Write-off line")
         verbose_name_plural = _("Write-off lines")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        ingredient__isnull=False,
+                        semi_product__isnull=True,
+                        finished_good__isnull=True,
+                        tech_card__isnull=True,
+                    )
+                    | models.Q(
+                        ingredient__isnull=True,
+                        semi_product__isnull=False,
+                        finished_good__isnull=True,
+                        tech_card__isnull=True,
+                    )
+                    | models.Q(
+                        ingredient__isnull=True,
+                        semi_product__isnull=True,
+                        finished_good__isnull=False,
+                        tech_card__isnull=True,
+                    )
+                    | models.Q(
+                        ingredient__isnull=True,
+                        semi_product__isnull=True,
+                        tech_card__isnull=False,
+                    )
+                ),
+                name="%(app_label)s_%(class)s_one_component",
+            ),
+        ]
+
+
+class WriteOffLineModifier(models.Model):
+    line = models.ForeignKey(
+        WriteOffLine,
+        related_name="modifiers",
+        on_delete=models.CASCADE,
+        verbose_name=_("Write-off line"),
+    )
+    modifier = models.ForeignKey(
+        "menu.Modifier",
+        on_delete=models.PROTECT,
+        verbose_name=_("Modifier"),
+    )
+    quantity = models.PositiveIntegerField(verbose_name=_("Quantity"))
+
+    class Meta:
+        ordering = ["modifier_id", "id"]
+        verbose_name = _("Write-off line modifier")
+        verbose_name_plural = _("Write-off line modifiers")
 
 
 class InventoryCount(models.Model):

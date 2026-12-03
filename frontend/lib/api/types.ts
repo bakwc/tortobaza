@@ -1958,6 +1958,15 @@ export const InventoryComponentLineSchema = z.object({
   name: z.string(),
   unit: MenuUnitSchema,
   quantity: z.string(),
+  tech_card: z.number().nullable(),
+  weight_kg: z.string().nullable(),
+  modifiers: z.array(
+    z.object({
+      modifier: z.number(),
+      name: z.string(),
+      quantity: z.number(),
+    }),
+  ),
 });
 
 export const SupplierSchema = z.object({
@@ -2642,7 +2651,14 @@ export type WriteOffBody = {
   date: string;
   reason: number;
   comment: string;
-  lines: (StockComponentBody & { quantity: string })[];
+  lines: {
+    ingredient: number | null;
+    semi_product: number | null;
+    tech_card: number | null;
+    weight_kg: string | null;
+    modifiers: { modifier: number; quantity: number }[];
+    quantity: string;
+  }[];
 };
 
 export type InventoryCountBody = {

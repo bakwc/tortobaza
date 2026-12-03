@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Check, ChevronRight, Droplets, Hash, Package, Plus, Scale, Search, Trash2, Wheat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MovementsTable } from "@/components/inventory/MovementsTable";
 import { EditorDialog } from "@/components/menu/EditorDialog";
 import { IngredientHistoryMenu } from "@/components/menu/IngredientHistoryMenu";
 import {
@@ -296,6 +297,7 @@ export function IngredientsPanel() {
   const t = useTranslations("stock");
   const units = useTranslations("stock.units");
   const canSeeCosts = useCan("view_costs");
+  const canViewInventory = useCan("view_inventory");
   const canEdit = useCan("edit_menu");
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -660,7 +662,23 @@ export function IngredientsPanel() {
               <IngredientHistoryMenu ingredientId={viewing.id} categories={categories.list.data ?? []} />
             ) : null
           }
-          below={viewing === null ? null : <IngredientTechCards ingredientId={viewing.id} />}
+          below={
+            viewing === null ? null : (
+              <div className="grid gap-8">
+                <IngredientTechCards ingredientId={viewing.id} />
+                {canViewInventory ? (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-2)]">
+                      {t("movements")}
+                    </p>
+                    <MovementsTable
+                      component={{ ingredient: viewing.id, semi_product: null, finished_good: null }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )
+          }
         >
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={t("name")} className="sm:col-span-3">

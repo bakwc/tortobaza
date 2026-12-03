@@ -9,6 +9,21 @@ from menu.recipes import validate_order_item
 _WEIGHT = Decimal("0.001")
 
 
+def assembly_name(card_name: str, weight_kg: Decimal | None, modifiers: list[tuple[str, int]]) -> str:
+    parts = [card_name]
+    if weight_kg is not None:
+        parts.append(f"{format(weight_kg, 'f')} kg")
+    labels = []
+    for name, quantity in modifiers:
+        if quantity == 1:
+            labels.append(name)
+        else:
+            labels.append(f"{name} ×{quantity}")
+    if labels:
+        parts.append(", ".join(labels))
+    return " · ".join(parts)
+
+
 def finished_signature(tech_card_id: int, weight_kg: Decimal | None, modifiers: list[tuple[int, int]]) -> str:
     if weight_kg is None:
         weight = ""

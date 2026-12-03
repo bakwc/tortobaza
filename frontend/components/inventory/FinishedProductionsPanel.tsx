@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { GroupPicker } from "@/components/crm/GroupPicker";
@@ -13,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardTitle, Field, QueryState, formatQuantity } from "@/components/menu/ui";
 import { useCan, useCurrentUser } from "@/hooks/useAuth";
 import { useFinishedProductions, useProducers, useTechCardCategories, useTechCards } from "@/hooks/useStock";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import type { FinishedProduction, FinishedProductionBody, TechCard } from "@/lib/api/types";
 import type { CrmItemModifierDraft } from "@/lib/crmItems";
 import { getTbilisiTodayIsoDate } from "@/lib/format";
@@ -91,6 +93,11 @@ export function FinishedProductionsPanel() {
   const producers = useProducers(isStaff);
   const techCards = useTechCards();
   const categories = useTechCardCategories();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const focusedProductionId = searchParams.get("production");
+  const openedProduction = useRef<string | null>(null);
   const [editing, setEditing] = useState<FinishedProduction | null>(null);
   const [draft, setDraft] = useState<FinishedDraft | null>(null);
   const [search, setSearch] = useState("");
@@ -159,7 +166,26 @@ export function FinishedProductionsPanel() {
     setEditing(row);
     setDraft(draftFrom(row, user.id));
   };
-  const close = () => setDraft(null);
+  const close = () => {
+    setDraft(null);
+    if (searchParams.get("production") !== null) {
+      router.replace(pathname, { scroll: false });
+    }
+  };
+
+  useEffect(() => {
+    if (focusedProductionId === null) {
+      openedProduction.current = null;
+      return;
+    }
+    if (productions.list.isLoading || currentUser.data === undefined || openedProduction.current === focusedProductionId) {
+      return;
+    }
+    const row = (productions.list.data ?? []).find((item) => String(item.id) === focusedProductionId);
+    if (row === undefined) return;
+    openedProduction.current = focusedProductionId;
+    open(row);
+  }, [focusedProductionId, productions.list.isLoading, productions.list.data, currentUser.data]);
 
   const updateLine = (key: string, patch: Partial<LineDraft>) => {
     if (draft === null) return;

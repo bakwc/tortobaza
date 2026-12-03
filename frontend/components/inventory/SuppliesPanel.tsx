@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Package, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -630,9 +631,12 @@ function SuppliesList() {
   const units = useTranslations("stock.units");
   const locale = useLocale();
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const supplies = useSupplies();
   const [editing, setEditing] = useState<Supply | null | "new">(null);
   const focusedSupplyId = searchParams.get("supply");
+  const openedSupply = useRef<string | null>(null);
   const documents = supplies.list.data ?? [];
   const groups = groupRsgeByDate(documents, (row) => row.date, () => false);
 
@@ -644,11 +648,24 @@ function SuppliesList() {
   ];
 
   useEffect(() => {
-    if (focusedSupplyId === null || supplies.list.isLoading) return;
-    const el = document.getElementById(`supply-${focusedSupplyId}`);
-    if (el === null) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [focusedSupplyId, supplies.list.isLoading, documents.length]);
+    if (focusedSupplyId === null) {
+      openedSupply.current = null;
+      return;
+    }
+    if (supplies.list.isLoading || openedSupply.current === focusedSupplyId) return;
+    const row = (supplies.list.data ?? []).find((item) => String(item.id) === focusedSupplyId);
+    if (row === undefined) return;
+    openedSupply.current = focusedSupplyId;
+    supplies.save.reset();
+    setEditing(row);
+  }, [focusedSupplyId, supplies.list.isLoading, supplies.list.data, supplies.save]);
+
+  const closeEditing = () => {
+    setEditing(null);
+    if (searchParams.get("supply") !== null) {
+      router.replace(pathname, { scroll: false });
+    }
+  };
 
   return (
     <div className="grid gap-6">
@@ -735,7 +752,7 @@ function SuppliesList() {
         </div>
       </QueryState>
       {editing !== null ? (
-        <SupplyEditor supply={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
+        <SupplyEditor supply={editing === "new" ? null : editing} onClose={closeEditing} />
       ) : null}
     </div>
   );

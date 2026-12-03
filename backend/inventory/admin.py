@@ -94,7 +94,7 @@ class ProductionAdmin(admin.ModelAdmin):
 class WriteOffLineInline(admin.TabularInline):
     model = WriteOffLine
     extra = 0
-    fields = ["ingredient", "semi_product", "finished_good", "quantity"]
+    fields = ["ingredient", "semi_product", "finished_good", "tech_card", "weight_kg", "quantity"]
     readonly_fields = fields
 
     def has_add_permission(self, request, obj=None):

@@ -302,7 +302,7 @@ class TechCardListLiteView(APIView):
 
 
 class TechCardListView(MenuListView):
-    permission_classes = [IsAuthenticated, SectionPermission("menu", also_view=("orders", "finished"))]
+    permission_classes = [IsAuthenticated, SectionPermission("menu", also_view=("orders", "finished", "inventory"))]
     serializer_class = TechCardSerializer
 
     def get_queryset(self):
