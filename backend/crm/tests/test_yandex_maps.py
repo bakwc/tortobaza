@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 
 from accounts.permissions import grant
 from crm.models import ResolvedYandexAddress
-from crm.yandex_maps import YANDEX_MAPS_PROMPT_ID, YANDEX_MAPS_PROMPT_VERSION
+from crm.yandex_maps import YANDEX_MAPS_INSTRUCTIONS, YANDEX_MAPS_MODEL, YANDEX_MAPS_TOOLS
 
 INSTAGRAM_URL = (
     "https://l.instagram.com/?u=https%3A%2F%2Fmaps.app.goo.gl%2F"
@@ -68,10 +68,9 @@ class ResolveYandexAddressApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"url": "https://yandex.com/maps/?text=Gorgiladze"})
         openai_cls.return_value.responses.create.assert_called_once_with(
-            prompt={
-                "id": YANDEX_MAPS_PROMPT_ID,
-                "version": YANDEX_MAPS_PROMPT_VERSION,
-            },
+            model=YANDEX_MAPS_MODEL,
+            instructions=YANDEX_MAPS_INSTRUCTIONS,
+            tools=YANDEX_MAPS_TOOLS,
             input="Gorgiladze 15, Batumi",
         )
         cached = ResolvedYandexAddress.objects.get(address="Gorgiladze 15, Batumi")
@@ -99,10 +98,9 @@ class ResolveYandexAddressApiTests(TestCase):
             {"url": "https://yandex.com/maps/?text=Tamar"},
         )
         openai_cls.return_value.responses.create.assert_called_once_with(
-            prompt={
-                "id": YANDEX_MAPS_PROMPT_ID,
-                "version": YANDEX_MAPS_PROMPT_VERSION,
-            },
+            model=YANDEX_MAPS_MODEL,
+            instructions=YANDEX_MAPS_INSTRUCTIONS,
+            tools=YANDEX_MAPS_TOOLS,
             input=GOOGLE_CONTINUE_URL,
         )
         get.assert_called_once()

@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from accounts.permissions import grant
 from crm.google_maps import coords_from_google_url, extract_address_url, yandex_url_to_google_url
 from crm.models import ResolvedGoogleAddress, ResolvedYandexAddress
-from crm.yandex_maps import YANDEX_MAPS_PROMPT_ID, YANDEX_MAPS_PROMPT_VERSION
+from crm.yandex_maps import YANDEX_MAPS_INSTRUCTIONS, YANDEX_MAPS_MODEL, YANDEX_MAPS_TOOLS
 
 YANDEX_URL = "https://yandex.com/maps/?text=Rustaveli"
 GOOGLE_URL = "https://www.google.com/maps/search/?api=1&query=41.623987,41.645449"
@@ -250,10 +250,9 @@ class ResolveGoogleAddressApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"url": GOOGLE_URL})
         openai_cls.return_value.responses.create.assert_called_once_with(
-            prompt={
-                "id": YANDEX_MAPS_PROMPT_ID,
-                "version": YANDEX_MAPS_PROMPT_VERSION,
-            },
+            model=YANDEX_MAPS_MODEL,
+            instructions=YANDEX_MAPS_INSTRUCTIONS,
+            tools=YANDEX_MAPS_TOOLS,
             input="Gorgiladze 15, Batumi",
         )
         get.assert_called_once()

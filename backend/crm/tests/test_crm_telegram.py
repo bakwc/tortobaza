@@ -1045,7 +1045,7 @@ class CrmTelegramTests(TestCase):
         self._create_order(delta=timedelta(hours=2), delivery_address="Bad Addr")
         self._create_order(delta=timedelta(hours=3), delivery_address="Good Addr")
 
-        def fake_create(*, prompt, input):
+        def fake_create(*, model, instructions, tools, input):
             if input == "Bad Addr":
                 raise RuntimeError("down")
             fake_response = MagicMock()
