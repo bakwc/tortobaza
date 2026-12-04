@@ -99,7 +99,8 @@ def _assign_sms(
 def _copy_statement(tx: FinancialTransaction, row: StatementRow) -> None:
     tx.date = row.date
     tx.amount = row.amount
-    tx.kind = row.kind
+    if tx.matched_transaction_id is None:
+        tx.kind = row.kind
     tx.income_type = row.income_type
     tx.counterparty_name = row.counterparty_name
     tx.counterparty_iban = row.counterparty_iban

@@ -179,3 +179,71 @@ class SmsStatementMergeTests(TestCase):
         self.assertEqual(tx.description, "Cake stuff")
         self.assertEqual(tx.counterparty_name, "Shop")
         self.assertEqual(tx.date, date(2026, 7, 10))
+
+    def test_linked_transfer_keeps_kind_when_sms_is_absorbed(self):
+        account = _account(GEL_IBAN, "GEL", "BOG business GEL")
+        flowwow = FinancialAccount.objects.create(name="Flowwow", kind=FinancialAccount.KIND_BANK)
+        withdrawal = FinancialTransaction.objects.create(
+            account=flowwow,
+            date=date(2026, 11, 17),
+            amount=Decimal("-173.83"),
+            kind=FinancialTransaction.KIND_TRANSFER,
+            description="Withdrawal",
+            external_id="flowwow-withdrawal",
+        )
+        income = FinancialTransaction.objects.create(
+            account=account,
+            date=date(2026, 11, 18),
+            amount=Decimal("173.83"),
+            kind=FinancialTransaction.KIND_TRANSFER,
+            counterparty_name="LTD WISE PAYMENTS",
+            description="LTD WISE PAYMENTS",
+            external_id=MESSAGE_ID,
+        )
+        income.matched_transaction = withdrawal
+        withdrawal.matched_transaction = income
+        income.save(update_fields=["matched_transaction"])
+        withdrawal.save(update_fields=["matched_transaction"])
+        CardSmsMessage.objects.create(
+            message_id=MESSAGE_ID,
+            received_at=timezone.now(),
+            raw_body=MESSAGE_ID,
+            card_last4="3319",
+            currency=account.currency,
+            amount=Decimal("173.83"),
+            merchant="LTD WISE PAYMENTS",
+            sms_date=date(2026, 11, 18),
+            status=CardSmsMessage.STATUS_INSERTED,
+            finance_db="default",
+            transaction_id=income.pk,
+        )
+        result = import_bog_statement(
+            _statement(
+                [
+                    {
+                        "Date": _excel_serial(datetime(2026, 11, 19)),
+                        "Account N": GEL_IBAN,
+                        "Debit": None,
+                        "Credit": 173.83,
+                        "Entry Comment": "Incoming Transfer",
+                        "Operation ID": "130180955623",
+                        "Sender Name": "LTD WISE PAYMENTS",
+                        "Sender Account N": "GE78LB0113270242555000",
+                        "Recipient Name": "SWEET CHILL",
+                        "Recipient Account N": GEL_IBAN,
+                        "Nomination": "POP BUSINESS VENTURE REGISTRY 2515",
+                        "Amount": 173.83,
+                    }
+                ]
+            )
+        )
+        self.assertEqual(result.error, "")
+        self.assertEqual(result.created, 0)
+        self.assertEqual(result.skipped, 1)
+        income.refresh_from_db()
+        withdrawal.refresh_from_db()
+        self.assertEqual(income.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(income.matched_transaction_id, withdrawal.pk)
+        self.assertEqual(withdrawal.matched_transaction_id, income.pk)
+        self.assertEqual(income.description, "POP BUSINESS VENTURE REGISTRY 2515")
+        self.assertEqual(income.external_id, "130180955623")
