@@ -1216,6 +1216,7 @@ export const FinanceOrderLinkTransactionSchema = z.object({
   date: z.string(),
   amount: z.string(),
   account_name: z.string(),
+  account_currency: z.string(),
   income_type: z.string(),
 });
 

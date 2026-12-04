@@ -98,6 +98,7 @@ class FinanceOrderLinksApiTests(TestCase):
                                 "date": "2026-06-01",
                                 "amount": "90.00",
                                 "account_name": "BOG",
+                                "account_currency": "GEL",
                                 "income_type": "transfer",
                             }
                         ],

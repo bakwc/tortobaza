@@ -819,6 +819,7 @@ class FinanceOrderLinksView(APIView):
                             "date": tx.date,
                             "amount": tx.amount,
                             "account_name": tx.account.name,
+                            "account_currency": tx.account.currency,
                             "income_type": tx.income_type,
                         }
                         for tx in linked

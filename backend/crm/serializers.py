@@ -1249,6 +1249,7 @@ class FinanceOrderLinkTransactionSerializer(serializers.Serializer):
     date = serializers.DateField()
     amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     account_name = serializers.CharField()
+    account_currency = serializers.CharField()
     income_type = serializers.CharField()
 
 

@@ -8,7 +8,7 @@ import { useFinanceOrderLinks } from "@/hooks/useFinanceTransactions";
 import { useFinanceScope } from "@/hooks/useFinanceScope";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import type { FinanceOrderLink } from "@/lib/api/types";
-import { crmOrderTotal, formatAed, formatCrmCompactDate, formatTimeSlot } from "@/lib/format";
+import { crmOrderTotal, formatAed, formatCrmCompactDate, formatMoney, formatTimeSlot } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const PAYMENT_TYPES = [
@@ -361,7 +361,7 @@ function OrderRow({
               href={`/finance?month=${tx.date.slice(0, 7)}&transaction=${tx.id}&scope=${scope}`}
               className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[var(--ink)] underline-offset-2 hover:underline"
             >
-              {formatCrmCompactDate(tx.date, locale)} · {formatAed(tx.amount)} · {tx.account_name}
+              {formatCrmCompactDate(tx.date, locale)} · {formatMoney(tx.amount, tx.account_currency)} · {tx.account_name}
             </Link>
           ))}
         </div>
