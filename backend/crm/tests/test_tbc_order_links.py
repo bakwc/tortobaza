@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from django.core.management import call_command
 from django.test import TestCase
 
-from crm.models import CrmOrder, FinancialAccount, FinancialTransaction
+from crm.models import CrmOrder, CrmOrderEvent, FinancialAccount, FinancialTransaction
 from crm.tbc_order_links import sync_tbc_order_links
 from crm.tbc_statement import BANK_NAME
 
@@ -36,6 +36,26 @@ def _order(**kwargs) -> CrmOrder:
 
 def _created(order: CrmOrder, day: date) -> None:
     CrmOrder.objects.filter(pk=order.pk).update(created_at=_at(day))
+
+
+def _prepayment(order: CrmOrder, day: date, amount: Decimal) -> None:
+    CrmOrderEvent.objects.create(
+        order=order,
+        action=CrmOrderEvent.ACTION_UPDATED,
+        source=CrmOrderEvent.SOURCE_CRM,
+        changes={"prepayment": {"old": "0.00", "new": str(amount)}},
+        created_at=_at(day),
+    )
+
+
+def _paid(order: CrmOrder, day: date) -> None:
+    CrmOrderEvent.objects.create(
+        order=order,
+        action=CrmOrderEvent.ACTION_UPDATED,
+        source=CrmOrderEvent.SOURCE_CRM,
+        changes={"is_paid": {"old": False, "new": True}},
+        created_at=_at(day),
+    )
 
 
 def _account(**kwargs) -> FinancialAccount:
@@ -234,6 +254,106 @@ class SyncTbcOrderLinksTests(TestCase):
         self.assertEqual(kept_tx.crm_orders.get().pk, kept.pk)
         self.assertEqual(other_type_tx.crm_orders.count(), 0)
         self.assertEqual(other_account_tx.crm_orders.count(), 0)
+
+    def test_links_prepayment_and_remainder(self):
+        account = _account()
+        order = _order(
+            date=date(2026, 11, 1),
+            cake_price=Decimal("100.00"),
+            prepayment=Decimal("50.00"),
+        )
+        _prepayment(order, date(2026, 10, 15), Decimal("50.00"))
+        _paid(order, date(2026, 11, 1))
+        first = _income(account, Decimal("50.00"), date(2026, 10, 15))
+        second = _income(account, Decimal("50.00"), date(2026, 11, 1))
+
+        sync_tbc_order_links()
+
+        self.assertEqual(
+            set(order.financial_transactions.values_list("pk", flat=True)),
+            {first.pk, second.pk},
+        )
+
+    def test_links_prepayment_and_remainder_from_different_ibans(self):
+        account = _account()
+        order = _order(
+            date=date(2026, 11, 1),
+            cake_price=Decimal("100.00"),
+            prepayment=Decimal("50.00"),
+        )
+        _prepayment(order, date(2026, 10, 15), Decimal("50.00"))
+        _paid(order, date(2026, 11, 1))
+        first = _income(
+            account,
+            Decimal("50.00"),
+            date(2026, 10, 15),
+            counterparty_iban=_SENDER_IBAN,
+        )
+        second = _income(
+            account,
+            Decimal("50.00"),
+            date(2026, 11, 1),
+            counterparty_iban=_OTHER_IBAN,
+        )
+
+        sync_tbc_order_links()
+
+        self.assertEqual(
+            set(order.financial_transactions.values_list("pk", flat=True)),
+            {first.pk, second.pk},
+        )
+
+    def test_prepayment_without_event_uses_created_date(self):
+        account = _account()
+        order = _order(
+            date=date(2026, 11, 1),
+            cake_price=Decimal("100.00"),
+            prepayment=Decimal("50.00"),
+        )
+        _created(order, date(2026, 10, 20))
+        first = _income(account, Decimal("50.00"), date(2026, 10, 20))
+        second = _income(account, Decimal("50.00"), date(2026, 11, 1))
+
+        sync_tbc_order_links()
+
+        self.assertEqual(
+            set(order.financial_transactions.values_list("pk", flat=True)),
+            {first.pk, second.pk},
+        )
+
+    def test_prepayment_without_remainder_stays_unlinked(self):
+        account = _account()
+        order = _order(
+            date=date(2026, 11, 1),
+            cake_price=Decimal("100.00"),
+            prepayment=Decimal("50.00"),
+        )
+        _prepayment(order, date(2026, 10, 15), Decimal("50.00"))
+        _paid(order, date(2026, 11, 1))
+        transaction = _income(account, Decimal("50.00"), date(2026, 10, 15))
+
+        sync_tbc_order_links()
+
+        self.assertEqual(transaction.crm_orders.count(), 0)
+        self.assertEqual(order.financial_transactions.count(), 0)
+
+    def test_remainder_outside_payment_window_stays_unlinked(self):
+        account = _account()
+        order = _order(
+            date=date(2026, 11, 1),
+            cake_price=Decimal("100.00"),
+            prepayment=Decimal("50.00"),
+        )
+        _prepayment(order, date(2026, 10, 15), Decimal("50.00"))
+        _paid(order, date(2026, 11, 1))
+        first = _income(account, Decimal("50.00"), date(2026, 10, 15))
+        second = _income(account, Decimal("50.00"), date(2026, 11, 4))
+
+        sync_tbc_order_links()
+
+        self.assertEqual(first.crm_orders.count(), 0)
+        self.assertEqual(second.crm_orders.count(), 0)
+        self.assertEqual(order.financial_transactions.count(), 0)
 
     def test_second_run_does_not_duplicate_links(self):
         account = _account()

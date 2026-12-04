@@ -2,6 +2,8 @@ from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 
+from django.utils import timezone
+
 from crm.bog_order_links import _created_date, _estimated_payment_date
 from crm.internal_transfers import normalize_iban
 from crm.models import CrmOrder, FinancialTransaction
@@ -33,8 +35,9 @@ def sync_tbc_order_links() -> None:
     first, orders, transactions = _assign_one(orders, transactions, _estimated_payment_date)
     second, orders, transactions = _assign_one(orders, transactions, _created_date)
     third, orders, transactions = _assign_sums(orders, transactions, _estimated_payment_date)
-    fourth, _orders, _transactions = _assign_sums(orders, transactions, _created_date)
-    links = _pair_links(first + second) + _group_links(third + fourth)
+    fourth, orders, transactions = _assign_sums(orders, transactions, _created_date)
+    fifth, _orders, _transactions = _assign_split(orders, transactions)
+    links = _pair_links(first + second) + _group_links(third + fourth + fifth)
     if links:
         FinancialTransaction.crm_orders.through.objects.bulk_create(links)
 
@@ -119,6 +122,82 @@ def _assign_sums(
     for proposals_for_order in by_order.values():
         proposals_for_order.sort(key=lambda item: (item[0], item[1]))
         _max_distance, _earliest, group, order = proposals_for_order[0]
+        linked.append((group, order))
+        used_orders.add(order.pk)
+        for transaction in group:
+            used_transactions.add(transaction.pk)
+    remaining_orders, remaining_transactions = _remaining(
+        orders,
+        transactions,
+        used_orders,
+        used_transactions,
+    )
+    return linked, remaining_orders, remaining_transactions
+
+
+def _prepayment_date(order: CrmOrder) -> date:
+    for event in order.events.all():
+        change = event.changes.get("prepayment")
+        if change is None:
+            continue
+        if Decimal(str(change["new"])) == order.prepayment:
+            return timezone.localtime(event.created_at).date()
+    return _created_date(order)
+
+
+def _assign_split(
+    orders: list[CrmOrder],
+    transactions: list[FinancialTransaction],
+) -> tuple[
+    list[tuple[list[FinancialTransaction], CrmOrder]],
+    list[CrmOrder],
+    list[FinancialTransaction],
+]:
+    pairs: list[
+        tuple[tuple[int, int, int, date, int, int], list[FinancialTransaction], CrmOrder]
+    ] = []
+    for order in orders:
+        if not (Decimal("0") < order.prepayment < order.total_price):
+            continue
+        remainder = order.total_price - order.prepayment
+        prep_center = _prepayment_date(order)
+        rest_center = _estimated_payment_date(order)
+        prep_candidates: list[tuple[int, FinancialTransaction]] = []
+        rest_candidates: list[tuple[int, FinancialTransaction]] = []
+        for transaction in transactions:
+            if transaction.amount == order.prepayment:
+                prep_distance = abs((transaction.date - prep_center).days)
+                if prep_distance <= WINDOW_DAYS:
+                    prep_candidates.append((prep_distance, transaction))
+            if transaction.amount == remainder:
+                rest_distance = abs((transaction.date - rest_center).days)
+                if rest_distance <= WINDOW_DAYS:
+                    rest_candidates.append((rest_distance, transaction))
+        for prep_distance, prep_tx in prep_candidates:
+            for rest_distance, rest_tx in rest_candidates:
+                if prep_tx.pk == rest_tx.pk:
+                    continue
+                same_iban = normalize_iban(prep_tx.counterparty_iban) == normalize_iban(
+                    rest_tx.counterparty_iban
+                )
+                key = (
+                    prep_distance + rest_distance,
+                    0 if same_iban else 1,
+                    order.pk,
+                    prep_tx.date,
+                    prep_tx.pk,
+                    rest_tx.pk,
+                )
+                pairs.append((key, [prep_tx, rest_tx], order))
+    pairs.sort(key=lambda item: item[0])
+    linked: list[tuple[list[FinancialTransaction], CrmOrder]] = []
+    used_transactions: set[int] = set()
+    used_orders: set[int] = set()
+    for _key, group, order in pairs:
+        if order.pk in used_orders:
+            continue
+        if any(transaction.pk in used_transactions for transaction in group):
+            continue
         linked.append((group, order))
         used_orders.add(order.pk)
         for transaction in group:
