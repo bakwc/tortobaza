@@ -7,17 +7,18 @@ import { SectionShell } from "@/components/menu/SectionShell";
 import { Spinner } from "@/components/ui/spinner";
 import { useVisibility, type SiteVisibility } from "@/hooks/useSite";
 
-export type SiteSection = "products" | "categories" | "landings" | "option-groups";
+export type SiteSection = "products" | "categories" | "landings" | "option-groups" | "flowwow";
 
 const TABS: {
   key: SiteSection;
   href: string;
-  labelKey: "products" | "categories" | "landings" | "optionGroups";
+  labelKey: "products" | "categories" | "landings" | "optionGroups" | "flowwow";
 }[] = [
   { key: "products", href: "/site", labelKey: "products" },
   { key: "categories", href: "/site/categories", labelKey: "categories" },
   { key: "landings", href: "/site/landings", labelKey: "landings" },
   { key: "option-groups", href: "/site/option-groups", labelKey: "optionGroups" },
+  { key: "flowwow", href: "/site/flowwow", labelKey: "flowwow" },
 ];
 
 export function SiteShell({ section, children }: { section: SiteSection; children: ReactNode }) {

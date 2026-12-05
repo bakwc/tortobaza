@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 from accounts.permissions import grant
 from catalog.models import (
     Category,
+    FlowwowSettings,
     Option,
     OptionGroup,
     Product,
@@ -22,7 +23,18 @@ from catalog.models import (
 )
 from crm.flowwow_publish import archive_flowwow_listings, publish_product
 from crm.models import FlowwowFilling, FlowwowProduct, FlowwowSubcategory
-from menu.models import Modifier, ModifierGroup, TechCard
+from menu.models import (
+    UNIT_GRAM,
+    UNIT_PIECE,
+    Ingredient,
+    Modifier,
+    ModifierGroup,
+    SemiProduct,
+    SemiProductLine,
+    TechCard,
+    TechCardLine,
+    TechCardModifierLine,
+)
 
 _TOKEN = "secret-token"
 _SHOP_ID = "395006"
@@ -55,7 +67,26 @@ class FlowwowPublishTests(TestCase):
             category_name="Confectionery",
             name="Bento",
         )
-        self.product_card = TechCard.objects.create(name="Cake card", kind=TechCard.KIND_PIECE)
+        self.product_card = TechCard.objects.create(
+            name="Cake card",
+            kind=TechCard.KIND_PIECE,
+            basis_quantity=1,
+        )
+        flour = Ingredient.objects.create(name="Мука", unit=UNIT_GRAM)
+        honey = Ingredient.objects.create(name="Мёд", unit=UNIT_GRAM)
+        TechCardLine.objects.create(
+            tech_card=self.product_card,
+            ingredient=flour,
+            quantity=Decimal("100"),
+            quantity_unit=UNIT_GRAM,
+        )
+        TechCardLine.objects.create(
+            tech_card=self.product_card,
+            ingredient=honey,
+            quantity=Decimal("50"),
+            quantity_unit=UNIT_GRAM,
+        )
+        self.honey = honey
         self.option_card = TechCard.objects.create(name="Weight card", kind=TechCard.KIND_PIECE)
         self.weight_group = OptionGroup.objects.create(
             slug="weight-flow",
@@ -104,7 +135,6 @@ class FlowwowPublishTests(TestCase):
             flowwow_production_minutes=240,
             flowwow_width_cm=16,
             flowwow_height_cm=8,
-            flowwow_composition="Мука, мёд",
             flowwow_stock=None,
             flowwow_min_order=1,
         )
@@ -173,7 +203,7 @@ class FlowwowPublishTests(TestCase):
         self.assertEqual(offer["width"], {"val": 16, "measure": 3})
         self.assertEqual(offer["height"], {"val": 8, "measure": 3})
         self.assertEqual(offer["volume"], {"val": 600, "measure": 2})
-        self.assertEqual(offer["composition"], "Мука, мёд")
+        self.assertEqual(offer["composition"], "Мука, Мёд")
         self.assertEqual(offer["filling"], ["Клубника"])
         self.assertEqual(len(offer["images"]), 1)
         self.assertIn("/api/img/", offer["images"][0])
@@ -330,6 +360,63 @@ class FlowwowPublishTests(TestCase):
         self.manual.refresh_from_db()
         self.assertEqual(self.manual.offer_id, "")
 
+    @patch("crm.flowwow_publish.requests.post")
+    def test_markup_rounds_price_up_and_composition_skips_excluded(self, mock_post):
+        settings_row = FlowwowSettings.load()
+        settings_row.markup_percent = Decimal("7.50")
+        settings_row.save()
+        self.weight.price_delta = Decimal("0")
+        self.weight.save(update_fields=["price_delta"])
+        cream = Ingredient.objects.create(name="Сливки", unit=UNIT_GRAM)
+        starch = Ingredient.objects.create(name="Крахмал", unit=UNIT_GRAM)
+        berry = Ingredient.objects.create(name="Ягода", unit=UNIT_GRAM)
+        semi = SemiProduct.objects.create(name="Крем", unit=UNIT_GRAM, yield_quantity=Decimal("100"))
+        SemiProductLine.objects.create(
+            parent=semi,
+            ingredient=cream,
+            quantity=Decimal("100"),
+            quantity_unit=UNIT_GRAM,
+        )
+        nested = TechCard.objects.create(name="Прослойка", kind=TechCard.KIND_PIECE, basis_quantity=1)
+        TechCardLine.objects.create(
+            tech_card=nested,
+            ingredient=starch,
+            quantity=Decimal("10"),
+            quantity_unit=UNIT_GRAM,
+        )
+        TechCardLine.objects.create(
+            tech_card=self.product_card,
+            semi_product=semi,
+            quantity=Decimal("50"),
+            quantity_unit=UNIT_GRAM,
+        )
+        TechCardLine.objects.create(
+            tech_card=self.option_card,
+            nested_tech_card=nested,
+            quantity=Decimal("1"),
+            quantity_unit=UNIT_PIECE,
+        )
+        TechCardModifierLine.objects.create(
+            tech_card=self.product_card,
+            modifier=self.modifier,
+            ingredient=berry,
+            quantity=Decimal("20"),
+            quantity_unit=UNIT_GRAM,
+        )
+        self.product.flowwow_excluded_ingredients.add(self.honey)
+        calls = []
+
+        def post(url, **kwargs):
+            calls.append((url, kwargs["json"]))
+            offer_id = kwargs["json"]["products"][0]["offerId"]
+            return _response({"data": [{"offerId": offer_id, "productId": 601}], "errors": []})
+
+        mock_post.side_effect = post
+        publish_product(self.product)
+        offer = self._offer(calls, "/products/create")["products"][0]
+        self.assertEqual(offer["price"], "108.00")
+        self.assertEqual(offer["composition"], "Мука, Сливки, Крахмал, Ягода")
+
 
 @override_settings(FLOWWOW_API_TOKEN=_TOKEN, FLOWWOW_SHOP_ID=_SHOP_ID)
 class FlowwowProductApiTests(TestCase):
@@ -345,6 +432,14 @@ class FlowwowProductApiTests(TestCase):
             category_name="Confectionery",
             name="Cakes",
         )
+        self.card = TechCard.objects.create(name="Api card", kind=TechCard.KIND_PIECE, basis_quantity=1)
+        flour = Ingredient.objects.create(name="Мука", unit=UNIT_GRAM)
+        TechCardLine.objects.create(
+            tech_card=self.card,
+            ingredient=flour,
+            quantity=Decimal("100"),
+            quantity_unit=UNIT_GRAM,
+        )
         self.product = Product.objects.create(
             category=self.category,
             name="Honey",
@@ -353,6 +448,7 @@ class FlowwowProductApiTests(TestCase):
             description_ru="Вкусный",
             base_price=Decimal("100.00"),
             weight_kg=Decimal("1.000"),
+            tech_card=self.card,
         )
 
     def _body(self, **extra):
@@ -368,7 +464,7 @@ class FlowwowProductApiTests(TestCase):
             "weight_kg": "1.000",
             "category": self.category.pk,
             "delivery_schedule_tier": None,
-            "tech_card": None,
+            "tech_card": self.card.pk,
             "position": 0,
             "is_active": True,
             "option_groups": [],
@@ -377,7 +473,7 @@ class FlowwowProductApiTests(TestCase):
             "flowwow_production_minutes": 120,
             "flowwow_width_cm": 18,
             "flowwow_height_cm": 8,
-            "flowwow_composition": "Мука",
+            "flowwow_excluded_ingredients": [],
             "flowwow_stock": None,
             "flowwow_min_order": 1,
             "flowwow_listings": [{"option": None, "enabled": True}],
@@ -388,7 +484,7 @@ class FlowwowProductApiTests(TestCase):
     def test_publish_requires_flowwow_fields(self):
         response = self.client.put(
             f"/api/site/products/{self.product.pk}/",
-            self._body(flowwow_composition="", description_ru=""),
+            self._body(description_ru=""),
             format="json",
         )
         self.assertEqual(response.status_code, 400)

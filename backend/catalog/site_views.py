@@ -14,6 +14,7 @@ from catalog.auto_translate import schedule_translation, translate_now
 from catalog.models import (
     Category,
     CategoryLanding,
+    FlowwowSettings,
     Option,
     OptionGroup,
     Product,
@@ -28,6 +29,7 @@ from catalog.site_serializers import (
     SiteProductImagePatchSerializer,
     SiteProductImageReorderSerializer,
     SiteProductImageSerializer,
+    SiteFlowwowSettingsSerializer,
     SiteFlowwowSubcategorySerializer,
     SiteProductImageUploadSerializer,
     SiteProductListSerializer,
@@ -299,6 +301,7 @@ def product_detail_queryset():
         "images",
         "product_option_groups__option_group",
         "flowwow_listings",
+        "flowwow_excluded_ingredients",
     )
 
 
@@ -366,6 +369,21 @@ class SiteProductFlowwowSyncView(APIView):
         publish_product(product)
         product = get_object_or_404(product_detail_queryset(), pk=pk)
         return Response(SiteProductSerializer(product, context=serializer_context(request)).data)
+
+
+class SiteFlowwowSettingsView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("catalog")]
+
+    def get(self, request):
+        return Response(SiteFlowwowSettingsSerializer(FlowwowSettings.load()).data)
+
+    def put(self, request):
+        row = FlowwowSettings.load()
+        serializer = SiteFlowwowSettingsSerializer(row, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
 
 class SiteFlowwowSubcategoryListView(APIView):

@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import type {
   SiteCategoryBody,
   SiteCategoryLandingBody,
+  SiteFlowwowSettings,
   SiteOptionGroupBody,
   SiteProductBody,
   SiteTranslationBody,
@@ -121,6 +122,19 @@ export function useSiteTechCards() {
     queryKey: ["site", "tech-cards"],
     queryFn: () => api.listSiteTechCards(),
   });
+}
+
+export function useSiteFlowwowSettings() {
+  const invalidate = useInvalidateSite();
+  const query = useQuery({
+    queryKey: ["site", "flowwow-settings"],
+    queryFn: () => api.getSiteFlowwowSettings(),
+  });
+  const save = useMutation({
+    mutationFn: (body: SiteFlowwowSettings) => api.updateSiteFlowwowSettings(body),
+    onSuccess: invalidate,
+  });
+  return { query, save };
 }
 
 export function useSiteFlowwowSubcategories() {

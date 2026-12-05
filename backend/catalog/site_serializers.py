@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -8,9 +10,11 @@ from django.conf import settings
 from rest_framework import serializers
 
 from catalog.crop import crop_tuple
+from catalog.flowwow import flowwow_ingredients
 from catalog.models import (
     Category,
     CategoryLanding,
+    FlowwowSettings,
     Option,
     OptionGroup,
     Product,
@@ -22,7 +26,7 @@ from catalog.models import (
 from crm.models import FlowwowSubcategory
 from catalog.auto_translate import KIND_FIELDS, LANGUAGES, schedule_translation
 from catalog.responsive_urls import detail_image, list_primary_image
-from menu.models import Modifier, ModifierGroup, TechCard
+from menu.models import Ingredient, Modifier, ModifierGroup, TechCard
 
 
 def public_base_url(context: dict) -> str:
@@ -422,6 +426,12 @@ class SiteProductSerializer(serializers.ModelSerializer):
     tech_card_name = serializers.CharField(source="tech_card.name", read_only=True, allow_null=True)
     flowwow_image = serializers.SerializerMethodField()
     flowwow_listings = SiteProductFlowwowListingSerializer(many=True, required=False)
+    flowwow_excluded_ingredients = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Ingredient.objects.all(),
+        required=False,
+    )
+    flowwow_ingredients = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -449,13 +459,21 @@ class SiteProductSerializer(serializers.ModelSerializer):
             "flowwow_production_minutes",
             "flowwow_width_cm",
             "flowwow_height_cm",
-            "flowwow_composition",
+            "flowwow_excluded_ingredients",
+            "flowwow_ingredients",
             "flowwow_stock",
             "flowwow_min_order",
             "flowwow_listings",
             "created_at",
             "option_groups",
             "images",
+        ]
+
+    def get_flowwow_ingredients(self, obj: Product) -> list[dict]:
+        group_ids = [link.option_group_id for link in obj.product_option_groups.all()]
+        return [
+            {"id": row.pk, "name": row.name}
+            for row in flowwow_ingredients(obj.tech_card, group_ids)
         ]
 
     def get_flowwow_image(self, obj: Product) -> str | None:
@@ -543,9 +561,35 @@ class SiteProductSerializer(serializers.ModelSerializer):
             if option_id is not None:
                 raise serializers.ValidationError("Unknown Flowwow weight option.")
 
+    def _flowwow_composition_names(self, attrs: dict) -> list[str]:
+        if "tech_card" in attrs:
+            tech_card = attrs["tech_card"]
+        elif self.instance is not None:
+            tech_card = self.instance.tech_card
+        else:
+            tech_card = None
+        if "option_groups" in attrs:
+            group_ids = [row["option_group"] for row in attrs["option_groups"]]
+        elif self.instance is not None:
+            group_ids = list(
+                self.instance.product_option_groups.values_list("option_group_id", flat=True)
+            )
+        else:
+            group_ids = []
+        if "flowwow_excluded_ingredients" in attrs:
+            excluded = {row.pk for row in attrs["flowwow_excluded_ingredients"]}
+        elif self.instance is not None:
+            excluded = set(self.instance.flowwow_excluded_ingredients.values_list("pk", flat=True))
+        else:
+            excluded = set()
+        return [
+            row.name
+            for row in flowwow_ingredients(tech_card, group_ids)
+            if row.pk not in excluded
+        ]
+
     def _validate_flowwow_required(self, attrs: dict) -> None:
         description = (attrs.get("description_ru") or "").strip()
-        composition = (attrs.get("flowwow_composition") or "").strip()
         if attrs.get("flowwow_sub_category_id") is None:
             raise serializers.ValidationError("Flowwow subcategory is required.")
         production_minutes = attrs.get("flowwow_production_minutes")
@@ -558,7 +602,7 @@ class SiteProductSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Flowwow width is required.")
         if attrs.get("flowwow_height_cm") is None or attrs["flowwow_height_cm"] < 1:
             raise serializers.ValidationError("Flowwow height is required.")
-        if not composition:
+        if not self._flowwow_composition_names(attrs):
             raise serializers.ValidationError("Flowwow composition is required.")
         min_order = attrs.get("flowwow_min_order")
         if min_order is None or min_order < 1 or min_order > 15:
@@ -586,7 +630,9 @@ class SiteProductSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         option_groups = validated_data.pop("option_groups", [])
         listings = validated_data.pop("flowwow_listings", [])
+        excluded = validated_data.pop("flowwow_excluded_ingredients", [])
         instance = Product.objects.create(**validated_data)
+        instance.flowwow_excluded_ingredients.set(excluded)
         self._save_option_groups(instance, option_groups)
         self._save_listings(instance, listings)
         schedule_translation([instance, *instance.images.all()])
@@ -596,9 +642,12 @@ class SiteProductSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         option_groups = validated_data.pop("option_groups", [])
         listings = validated_data.pop("flowwow_listings", None)
+        excluded = validated_data.pop("flowwow_excluded_ingredients", None)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
+        if excluded is not None:
+            instance.flowwow_excluded_ingredients.set(excluded)
         self._save_option_groups(instance, option_groups)
         if listings is not None:
             self._save_listings(instance, listings)
@@ -629,6 +678,18 @@ class SiteProductSerializer(serializers.ModelSerializer):
                 continue
             listing.enabled = row["enabled"]
             listing.save(update_fields=["enabled"])
+
+
+class SiteFlowwowSettingsSerializer(serializers.ModelSerializer):
+    markup_percent = serializers.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        min_value=Decimal("0"),
+    )
+
+    class Meta:
+        model = FlowwowSettings
+        fields = ["markup_percent"]
 
 
 class SiteProductImageUploadSerializer(serializers.Serializer):

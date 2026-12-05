@@ -151,6 +151,15 @@ export const SiteFlowwowListingSchema = z.object({
   synced_at: z.string().nullable(),
 });
 
+export const SiteFlowwowIngredientSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+});
+
+export const SiteFlowwowSettingsSchema = z.object({
+  markup_percent: z.string(),
+});
+
 export const SiteFlowwowSubcategorySchema = z.object({
   sub_category_id: z.number(),
   category_id: z.number(),
@@ -196,7 +205,8 @@ export const SiteProductSchema = z.object({
   flowwow_production_minutes: z.number().nullable(),
   flowwow_width_cm: z.number().nullable(),
   flowwow_height_cm: z.number().nullable(),
-  flowwow_composition: z.string(),
+  flowwow_excluded_ingredients: z.array(z.number()),
+  flowwow_ingredients: z.array(SiteFlowwowIngredientSchema),
   flowwow_stock: z.number().nullable(),
   flowwow_min_order: z.number().nullable(),
   flowwow_listings: z.array(SiteFlowwowListingSchema),
@@ -250,6 +260,7 @@ export type SiteModifierChoice = z.infer<typeof SiteModifierChoiceSchema>;
 export type SiteProductListItem = z.infer<typeof SiteProductListItemSchema>;
 export type SiteProduct = z.infer<typeof SiteProductSchema>;
 export type SiteFlowwowListing = z.infer<typeof SiteFlowwowListingSchema>;
+export type SiteFlowwowSettings = z.infer<typeof SiteFlowwowSettingsSchema>;
 export type SiteFlowwowSubcategory = z.infer<typeof SiteFlowwowSubcategorySchema>;
 export type SiteProductImage = z.infer<typeof SiteProductImageSchema>;
 export type SiteCroppedImage = z.infer<typeof SiteCroppedImageSchema>;
@@ -277,6 +288,7 @@ export type SiteProductBody = Omit<
   | "images"
   | "option_groups"
   | "flowwow_image"
+  | "flowwow_ingredients"
   | "flowwow_listings"
 > & {
   option_groups: Array<{

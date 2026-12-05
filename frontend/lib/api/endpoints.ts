@@ -2,6 +2,7 @@ import { ApiError } from "./client";
 import {
   SiteCategoryLandingSchema,
   SiteCategorySchema,
+  SiteFlowwowSettingsSchema,
   SiteFlowwowSubcategorySchema,
   SiteModifierChoiceSchema,
   SiteOptionGroupSchema,
@@ -1433,6 +1434,19 @@ export function endpoints(fetcher: Fetcher) {
     async listSiteTechCards(): Promise<import("./site-schemas").SiteTechCardChoice[]> {
       const raw = await fetcher<unknown>("/api/site/tech-cards/");
       return parse(z.array(SiteTechCardChoiceSchema), raw);
+    },
+    async getSiteFlowwowSettings(): Promise<import("./site-schemas").SiteFlowwowSettings> {
+      const raw = await fetcher<unknown>("/api/site/flowwow/settings/");
+      return parse(SiteFlowwowSettingsSchema, raw);
+    },
+    async updateSiteFlowwowSettings(
+      body: import("./site-schemas").SiteFlowwowSettings,
+    ): Promise<import("./site-schemas").SiteFlowwowSettings> {
+      const raw = await fetcher<unknown>("/api/site/flowwow/settings/", {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+      return parse(SiteFlowwowSettingsSchema, raw);
     },
     async listSiteFlowwowSubcategories(): Promise<import("./site-schemas").SiteFlowwowSubcategory[]> {
       const raw = await fetcher<unknown>("/api/site/flowwow/subcategories/");

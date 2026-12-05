@@ -5,8 +5,9 @@ from django.conf import settings
 from django.utils import timezone
 
 from catalog.crop import crop_tuple
+from catalog.flowwow import flowwow_composition, flowwow_price
 from catalog.image_links import public_image_link
-from catalog.models import OptionGroup, Product, ProductFlowwowListing
+from catalog.models import FlowwowSettings, OptionGroup, Product, ProductFlowwowListing
 from crm.models import FlowwowFilling, FlowwowProduct, FlowwowSubcategory
 from menu.models import Modifier
 
@@ -22,14 +23,15 @@ _GRAMS_PER_KG = Decimal("1000")
 
 def publish_product(product: Product) -> None:
     product = _load(product.pk)
+    markup = FlowwowSettings.load().markup_percent
     listings = list(product.flowwow_listings.all())
     live_ids = _live_listing_ids(product, listings) if product.flowwow_publish and product.is_active else set()
     to_publish = [row for row in listings if row.pk in live_ids]
     to_hide = [row for row in listings if row.flowwow_product_id is not None and row.pk not in live_ids]
     to_create = [row for row in to_publish if row.flowwow_product_id is None]
     to_update = [row for row in to_publish if row.flowwow_product_id is not None]
-    created = _send_offers("/products/create", product, to_create)
-    updated = _send_offers("/products/update", product, to_update)
+    created = _send_offers("/products/create", product, to_create, markup)
+    updated = _send_offers("/products/update", product, to_update, markup)
     _unhide([row for row in to_update if row.pk in updated])
     _hide(to_hide)
     if created or updated:
@@ -87,13 +89,21 @@ def _live_listing_ids(product: Product, listings: list[ProductFlowwowListing]) -
     return {base.pk}
 
 
-def _send_offers(path: str, product: Product, listings: list[ProductFlowwowListing]) -> set[int]:
+def _send_offers(
+    path: str,
+    product: Product,
+    listings: list[ProductFlowwowListing],
+    markup: Decimal,
+) -> set[int]:
     if not listings:
         return set()
     titles = [title for title, _modifiers in _filling_rows(product)]
     images = _image_urls(product)
-    payload = _post(path, {"products": [_offer(product, row, titles, images) for row in listings]})
-    return _apply_offers(product, listings, payload, titles)
+    payload = _post(
+        path,
+        {"products": [_offer(product, row, titles, images, markup) for row in listings]},
+    )
+    return _apply_offers(product, listings, payload, titles, markup)
 
 
 def _offer(
@@ -101,6 +111,7 @@ def _offer(
     listing: ProductFlowwowListing,
     fillings: list[str],
     images: list[str],
+    markup: Decimal,
 ) -> dict:
     option = listing.option
     name = product.name_ru
@@ -113,13 +124,13 @@ def _offer(
         "productType": _PRODUCT_TYPE_REGULAR,
         "subCategoryId": product.flowwow_sub_category_id,
         "name": name,
-        "price": f"{price:.2f}",
+        "price": f"{flowwow_price(price, markup):.2f}",
         "description": product.description_ru,
         "minOrderCount": product.flowwow_min_order,
         "width": {"val": product.flowwow_width_cm, "measure": _MEASURE_CM},
         "height": {"val": product.flowwow_height_cm, "measure": _MEASURE_CM},
         "volume": {"val": _grams(product, listing), "measure": _MEASURE_GRAM},
-        "composition": product.flowwow_composition,
+        "composition": flowwow_composition(product),
         "manufacturerName": _MANUFACTURER_NAME,
         "manufacturerCountry": _MANUFACTURER_COUNTRY_GEORGIA,
         "images": images,
@@ -146,6 +157,7 @@ def _apply_offers(
     listings: list[ProductFlowwowListing],
     payload: dict,
     fillings: list[str],
+    markup: Decimal,
 ) -> set[int]:
     errors = {row["offerId"]: row["message"] for row in payload.get("errors") or []}
     saved = {row["offerId"]: row for row in payload.get("data") or []}
@@ -162,12 +174,17 @@ def _apply_offers(
         listing.last_error = ""
         listing.synced_at = now
         listing.save(update_fields=["flowwow_product_id", "last_error", "synced_at"])
-        _upsert_catalog(product, listing, fillings)
+        _upsert_catalog(product, listing, fillings, markup)
         done.add(listing.pk)
     return done
 
 
-def _upsert_catalog(product: Product, listing: ProductFlowwowListing, fillings: list[str]) -> None:
+def _upsert_catalog(
+    product: Product,
+    listing: ProductFlowwowListing,
+    fillings: list[str],
+    markup: Decimal,
+) -> None:
     subcategory = FlowwowSubcategory.objects.get(sub_category_id=product.flowwow_sub_category_id)
     option = listing.option
     tech_card = product.tech_card
@@ -177,7 +194,7 @@ def _upsert_catalog(product: Product, listing: ProductFlowwowListing, fillings: 
         product_id=listing.flowwow_product_id,
         defaults={
             "offer_id": listing.offer_id,
-            "name": _offer(product, listing, fillings, [])["name"],
+            "name": _offer(product, listing, fillings, [], markup)["name"],
             "type": _PRODUCT_TYPE_REGULAR,
             "category_id": subcategory.category_id,
             "sub_category_id": subcategory.sub_category_id,

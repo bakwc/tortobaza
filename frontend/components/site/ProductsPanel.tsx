@@ -26,6 +26,7 @@ import { useCan } from "@/hooks/useAuth";
 import {
   matchesVisibility,
   useSiteCategories,
+  useSiteFlowwowSettings,
   useSiteFlowwowSubcategories,
   useSiteOptionGroups,
   useSiteProductDetail,
@@ -75,6 +76,7 @@ function flowwowCards(draft: ProductDraft, groups: SiteOptionGroup[]) {
       {
         option: null,
         label: "",
+        priceDelta: "0",
         listing: byOption.get(null) ?? emptyFlowwowListing(null),
       },
     ];
@@ -82,8 +84,14 @@ function flowwowCards(draft: ProductDraft, groups: SiteOptionGroup[]) {
   return options.map((option) => ({
     option: option.id,
     label: option.name_ru || option.name_en,
+    priceDelta: option.price_delta,
     listing: byOption.get(option.id) ?? emptyFlowwowListing(option.id),
   }));
+}
+
+function flowwowPrice(basePrice: string, priceDelta: string, markupPercent: string): number {
+  const price = Number(basePrice) + Number(priceDelta);
+  return Math.ceil((price * (100 + Number(markupPercent))) / 100);
 }
 
 function optionalNumber(value: string): number | null {
@@ -123,7 +131,7 @@ function draftFrom(row: SiteProduct | null, categories: { id: number }[]): Produ
       flowwow_production_minutes: null,
       flowwow_width_cm: null,
       flowwow_height_cm: null,
-      flowwow_composition: "",
+      flowwow_excluded_ingredients: [],
       flowwow_stock: null,
       flowwow_min_order: null,
       flowwow_listings: [],
@@ -151,7 +159,7 @@ function draftFrom(row: SiteProduct | null, categories: { id: number }[]): Produ
     flowwow_production_minutes: row.flowwow_production_minutes,
     flowwow_width_cm: row.flowwow_width_cm,
     flowwow_height_cm: row.flowwow_height_cm,
-    flowwow_composition: row.flowwow_composition,
+    flowwow_excluded_ingredients: row.flowwow_excluded_ingredients,
     flowwow_stock: row.flowwow_stock,
     flowwow_min_order: row.flowwow_min_order,
     flowwow_listings: row.flowwow_listings,
@@ -233,6 +241,7 @@ export function ProductsPanel() {
   const optionGroups = useSiteOptionGroups();
   const techCards = useSiteTechCards();
   const flowwowSubcategories = useSiteFlowwowSubcategories();
+  const flowwowSettings = useSiteFlowwowSettings();
   const [flowwowFile, setFlowwowFile] = useState<File | null>(null);
   const [flowwowRemove, setFlowwowRemove] = useState(false);
   const [flowwowPreview, setFlowwowPreview] = useState<string | null>(null);
@@ -439,7 +448,7 @@ export function ProductsPanel() {
               flowwow_production_minutes: activeDraft.flowwow_production_minutes,
               flowwow_width_cm: activeDraft.flowwow_width_cm,
               flowwow_height_cm: activeDraft.flowwow_height_cm,
-              flowwow_composition: activeDraft.flowwow_composition,
+              flowwow_excluded_ingredients: activeDraft.flowwow_excluded_ingredients,
               flowwow_stock: activeDraft.flowwow_stock,
               flowwow_min_order: activeDraft.flowwow_min_order,
               option_groups: activeDraft.option_groups,
@@ -889,16 +898,40 @@ export function ProductsPanel() {
               </Field>
             </div>
             <Field label={t("flowwowComposition")}>
-              <Textarea
-                rows={3}
-                value={activeDraft.flowwow_composition}
-                onChange={(event) =>
-                  setDraft((row) => ({
-                    ...(row ?? activeDraft),
-                    flowwow_composition: event.target.value,
-                  }))
-                }
-              />
+              <p className="mb-2 text-sm text-[var(--muted-2)]">{t("flowwowCompositionHint")}</p>
+              <div className="flex flex-wrap gap-2">
+                {(productDetail?.flowwow_ingredients ?? []).map((ingredient) => {
+                  const excluded = activeDraft.flowwow_excluded_ingredients.includes(ingredient.id);
+                  return (
+                    <button
+                      key={ingredient.id}
+                      type="button"
+                      onClick={() =>
+                        setDraft((row) => {
+                          const base = row ?? activeDraft;
+                          const ids = base.flowwow_excluded_ingredients.includes(ingredient.id)
+                            ? base.flowwow_excluded_ingredients.filter((id) => id !== ingredient.id)
+                            : [...base.flowwow_excluded_ingredients, ingredient.id];
+                          return { ...base, flowwow_excluded_ingredients: ids };
+                        })
+                      }
+                      className={
+                        excluded
+                          ? "rounded-full bg-[var(--cream)] px-2.5 py-1 text-sm text-[var(--muted-2)] line-through"
+                          : "rounded-full bg-[var(--cream)] px-2.5 py-1 text-sm text-[var(--ink)]"
+                      }
+                    >
+                      {ingredient.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-sm text-[var(--ink)]">
+                {(productDetail?.flowwow_ingredients ?? [])
+                  .filter((ingredient) => !activeDraft.flowwow_excluded_ingredients.includes(ingredient.id))
+                  .map((ingredient) => ingredient.name)
+                  .join(", ")}
+              </p>
             </Field>
             <div className="grid gap-3">
               {flowwowCards(activeDraft, optionGroups.list.data ?? []).map((card) => (
@@ -924,6 +957,15 @@ export function ProductsPanel() {
                       })
                     }
                   />
+                  <p className="text-sm text-[var(--ink)]">
+                    {t("flowwowPrice", {
+                      price: flowwowPrice(
+                        activeDraft.base_price,
+                        card.priceDelta,
+                        flowwowSettings.query.data?.markup_percent ?? "0",
+                      ),
+                    })}
+                  </p>
                   {card.listing.flowwow_product_id !== null ? (
                     <p className="text-sm text-[var(--muted-2)]">#{card.listing.flowwow_product_id}</p>
                   ) : null}

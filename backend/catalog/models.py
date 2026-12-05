@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -320,7 +322,12 @@ class Product(models.Model):
         blank=True,
         verbose_name=_("Flowwow height, cm"),
     )
-    flowwow_composition = models.TextField(blank=True, default="", verbose_name=_("Flowwow composition"))
+    flowwow_excluded_ingredients = models.ManyToManyField(
+        "menu.Ingredient",
+        blank=True,
+        related_name="+",
+        verbose_name=_("Flowwow excluded ingredients"),
+    )
     flowwow_stock = models.PositiveIntegerField(
         null=True,
         blank=True,
@@ -426,6 +433,34 @@ class ProductOptionGroup(models.Model):
         if group.selection_type == OptionGroup.SELECTION_SINGLE:
             return 1
         return group.max_selections
+
+
+class FlowwowSettings(models.Model):
+    markup_percent = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        default=Decimal("0"),
+        verbose_name=_("Flowwow markup, percent"),
+    )
+
+    class Meta:
+        verbose_name = _("Flowwow settings")
+        verbose_name_plural = _("Flowwow settings")
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        return
+
+    @classmethod
+    def load(cls):
+        obj, _created = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def __str__(self) -> str:
+        return "Flowwow settings"
 
 
 def flowwow_offer_id(product_id: int, option_id: int | None) -> str:
