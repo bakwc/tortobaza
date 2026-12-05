@@ -151,6 +151,9 @@ msgstr "Каталог"
 msgid "All day"
 msgstr "Весь день"
 
+msgid "Within 1.5 hours"
+msgstr "Через 1,5 часа"
+
 msgid "Same day or later"
 msgstr "В тот же день или позже"
 

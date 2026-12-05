@@ -9,6 +9,7 @@ const blankString = z
 
 export const DeliveryScheduleTierSchema = z.enum([
   "all_day",
+  "express",
   "same_day",
   "next_day",
   "plus_2",

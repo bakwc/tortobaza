@@ -65,6 +65,7 @@
     "viewOrder": "К заказу",
     "deliveryTier": {
       "all_day": "Доставка сегодня",
+      "express": "Доставка за 1,5 часа",
       "same_day": "Доставка сегодня",
       "next_day": "Доставка завтра",
       "plus_2": "Доставка в течение 2 дней",
@@ -1602,6 +1603,7 @@
     "deliveryTier": "Срок изготовления",
     "deliveryTierInherit": "Как у категории",
     "deliveryTierAllDay": "В любой день",
+    "deliveryTierExpress": "Через 1,5 часа",
     "deliveryTierSameDay": "Сегодня или позже",
     "deliveryTierNextDay": "Завтра или позже",
     "deliveryTierPlus2": "Через 2 дня или позже",

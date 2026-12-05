@@ -25,6 +25,7 @@ export function DeliveryTierSelect({
     >
       {allowEmpty ? <option value="">{t("deliveryTierInherit")}</option> : null}
       <option value="all_day">{t("deliveryTierAllDay")}</option>
+      <option value="express">{t("deliveryTierExpress")}</option>
       <option value="same_day">{t("deliveryTierSameDay")}</option>
       <option value="next_day">{t("deliveryTierNextDay")}</option>
       <option value="plus_2">{t("deliveryTierPlus2")}</option>

@@ -65,6 +65,7 @@
     "viewOrder": "View order",
     "deliveryTier": {
       "all_day": "Today delivery",
+      "express": "Delivery in 1.5 hours",
       "same_day": "Same-day delivery",
       "next_day": "Delivery tomorrow",
       "plus_2": "Delivery in 2 days",
@@ -1602,6 +1603,7 @@
     "deliveryTier": "Lead time",
     "deliveryTierInherit": "Same as category",
     "deliveryTierAllDay": "Any day",
+    "deliveryTierExpress": "Within 1.5 hours",
     "deliveryTierSameDay": "Same day or later",
     "deliveryTierNextDay": "Next day or later",
     "deliveryTierPlus2": "Two days or later",

@@ -27,6 +27,7 @@ export const CategorySchema = z.object({
   position: z.number(),
   delivery_schedule_tier: z.enum([
     "all_day",
+    "express",
     "same_day",
     "next_day",
     "plus_2",

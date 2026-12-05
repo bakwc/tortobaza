@@ -40,6 +40,14 @@ class ScheduleRulesTests(TestCase):
             base_price=Decimal("10.00"),
             delivery_schedule_tier=Product.DELIVERY_SCHEDULE_ALL_DAY,
         )
+        self.prod_express = Product.objects.create(
+            category=self.cat,
+            name="Express",
+            slug="express-p",
+            description="",
+            base_price=Decimal("10.00"),
+            delivery_schedule_tier=Product.DELIVERY_SCHEDULE_EXPRESS,
+        )
         self.cart = Cart.objects.create()
 
     def _add_item(self, product: Product) -> None:
@@ -315,3 +323,82 @@ class ScheduleRulesTests(TestCase):
         self._add_weighted_item(self.prod_same, "light-option", [Decimal("1.000")])
         opts = build_fulfillment_options(self.cart)
         self.assertEqual(opts["dates"][0]["slots"][0]["start_time"], "11:00")
+
+    @patch("django.utils.timezone.now")
+    def test_express_before_window_starts_at_twelve_thirty(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 10, 0)
+        self._add_item(self.prod_express)
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["date"], "2026-05-21")
+        self.assertEqual(
+            opts["dates"][0]["slots"][0],
+            {"start_time": "12:30", "end_time": "13:30"},
+        )
+
+    @patch("django.utils.timezone.now")
+    def test_express_lead_rounds_up_to_half_hour(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 14, 10)
+        self._add_item(self.prod_express)
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(
+            opts["dates"][0]["slots"][0],
+            {"start_time": "16:00", "end_time": "17:00"},
+        )
+
+    @patch("django.utils.timezone.now")
+    def test_express_near_cutoff_clamps_to_last_window(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 20, 10)
+        self._add_item(self.prod_express)
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["date"], "2026-05-21")
+        self.assertEqual(
+            opts["dates"][0]["slots"],
+            [{"start_time": "21:30", "end_time": "22:30"}],
+        )
+
+    @patch("django.utils.timezone.now")
+    def test_express_after_cutoff_starts_tomorrow(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 20, 20)
+        self.prod_express.weight_kg = Decimal("1.000")
+        self.prod_express.save(update_fields=["weight_kg"])
+        self._add_item(self.prod_express)
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["date"], "2026-05-22")
+        slots = opts["dates"][0]["slots"]
+        self.assertEqual(slots[0], {"start_time": "12:30", "end_time": "13:30"})
+        self.assertEqual(slots[-1], {"start_time": "21:30", "end_time": "22:30"})
+
+    @patch("django.utils.timezone.now")
+    def test_express_with_same_day_uses_hourly_slots(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 10, 0)
+        self._add_item(self.prod_express)
+        self._add_item(self.prod_same)
+        opts = build_fulfillment_options(self.cart)
+        slots = opts["dates"][0]["slots"]
+        self.assertEqual(opts["dates"][0]["date"], "2026-05-21")
+        self.assertEqual(slots[0], {"start_time": "13:00", "end_time": "14:00"})
+        self.assertFalse(any(slot["start_time"].endswith(":30") for slot in slots))
+
+    @patch("django.utils.timezone.now")
+    def test_express_with_all_day_uses_express_windows(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 10, 0)
+        self._add_item(self.prod_express)
+        self._add_item(self.prod_all_day)
+        opts = build_fulfillment_options(self.cart)
+        slots = opts["dates"][0]["slots"]
+        self.assertEqual(slots[0], {"start_time": "12:30", "end_time": "13:30"})
+        self.assertTrue(any(slot["start_time"] == "16:30" for slot in slots))
+
+    @patch("django.utils.timezone.now")
+    def test_express_half_hour_slot_resolves(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 5, 21, 14, 10)
+        self._add_item(self.prod_express)
+        start, end = resolve_schedule_selection(
+            self.cart,
+            "slot",
+            date(2026, 5, 21),
+            time(16, 30),
+            time(17, 30),
+        )
+        self.assertEqual(start.astimezone(_TB).time(), time(16, 30))
+        self.assertEqual(end.astimezone(_TB).time(), time(17, 30))

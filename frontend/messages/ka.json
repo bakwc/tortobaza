@@ -65,6 +65,7 @@
     "viewOrder": "შეკვეთის ნახვა",
     "deliveryTier": {
       "all_day": "მიწოდება დღეს",
+      "express": "მიწოდება 1,5 საათში",
       "same_day": "მიწოდება იმავე დღეს",
       "next_day": "მიწოდება ხვალ",
       "plus_2": "მიწოდება 2 დღეში",
@@ -1603,6 +1604,7 @@
     "deliveryTier": "მომზადების ვადა",
     "deliveryTierInherit": "როგორც კატეგორიაში",
     "deliveryTierAllDay": "ნებისმიერ დღეს",
+    "deliveryTierExpress": "1,5 საათში",
     "deliveryTierSameDay": "დღეს ან მოგვიანებით",
     "deliveryTierNextDay": "ხვალ ან მოგვიანებით",
     "deliveryTierPlus2": "2 დღეში ან მოგვიანებით",

@@ -19,6 +19,11 @@ SLOT_START_HOUR = 11
 SCHEDULE_LAST_HOUR = 23
 SLOT_LEAD_HOURS = 3
 ALL_DAY_SLOT_LEAD_HOURS = 1
+EXPRESS_LEAD = timedelta(minutes=90)
+EXPRESS_ORDER_CUTOFF = time(20, 15)
+EXPRESS_FIRST_SLOT_START = time(12, 30)
+EXPRESS_LAST_SLOT_START = time(21, 30)
+EXPRESS_SLOT_STEP = timedelta(minutes=30)
 SCHEDULE_MAX_DAYS_AHEAD = 60
 HEAVY_CAKE_KG = Decimal("1.5")
 HEAVY_LATE_CUTOFF = time(18, 0)
@@ -27,6 +32,7 @@ TIMEZONE_LABEL = "Asia/Tbilisi"
 _TB = ZoneInfo(TIMEZONE_LABEL)
 
 TIER_ALL_DAY = Product.DELIVERY_SCHEDULE_ALL_DAY
+TIER_EXPRESS = Product.DELIVERY_SCHEDULE_EXPRESS
 TIER_SAME_DAY = Product.DELIVERY_SCHEDULE_SAME_DAY
 TIER_NEXT_DAY = Product.DELIVERY_SCHEDULE_NEXT_DAY
 TIER_PLUS_2 = Product.DELIVERY_SCHEDULE_PLUS_2
@@ -34,10 +40,11 @@ TIER_PLUS_3 = Product.DELIVERY_SCHEDULE_PLUS_3
 
 _DELIVERY_RANK: dict[str, int] = {
     TIER_ALL_DAY: 0,
-    TIER_SAME_DAY: 1,
-    TIER_NEXT_DAY: 2,
-    TIER_PLUS_2: 3,
-    TIER_PLUS_3: 4,
+    TIER_EXPRESS: 1,
+    TIER_SAME_DAY: 2,
+    TIER_NEXT_DAY: 3,
+    TIER_PLUS_2: 4,
+    TIER_PLUS_3: 5,
 }
 
 ScheduleMode = Literal["slot"]
@@ -99,6 +106,8 @@ def _slot_lead_hours(tier: str) -> int:
 def _min_booking_date(tier: str, today_tb: date, local_now: datetime) -> date:
     if tier == TIER_ALL_DAY:
         return today_tb
+    if tier == TIER_EXPRESS:
+        return today_tb
     if tier == TIER_SAME_DAY:
         if local_now < cutoff_dt_on_date(today_tb):
             return today_tb
@@ -125,6 +134,56 @@ def _cart_requires_late_next_day(cart: Cart) -> bool:
         if not weights or max(weights) >= HEAVY_CAKE_KG:
             return True
     return False
+
+
+def _ceiling_to_half_hour(local_dt: datetime) -> datetime:
+    floored_minute = (local_dt.minute // 30) * 30
+    floored = local_dt.replace(minute=floored_minute, second=0, microsecond=0)
+    if local_dt <= floored:
+        return floored
+    return floored + timedelta(minutes=30)
+
+
+def _time_plus_hour(start: time) -> time:
+    return (datetime.combine(date.min, start) + timedelta(hours=1)).time()
+
+
+def express_slots_for_date(
+    day: date,
+    local_now: datetime,
+    late_heavy: bool,
+) -> list[TimeSlotRepr]:
+    today_d = local_now.date()
+    if day < today_d:
+        return []
+
+    if day == today_d:
+        if local_now.time() > EXPRESS_ORDER_CUTOFF:
+            return []
+        first = _ceiling_to_half_hour(local_now + EXPRESS_LEAD)
+        if first.date() != today_d:
+            return []
+        earliest = datetime.combine(today_d, EXPRESS_FIRST_SLOT_START, tzinfo=_TB)
+        latest = datetime.combine(today_d, EXPRESS_LAST_SLOT_START, tzinfo=_TB)
+        if first < earliest:
+            first = earliest
+        if first > latest:
+            first = latest
+        first_start = first.time()
+    else:
+        first_start = EXPRESS_FIRST_SLOT_START
+        if late_heavy and day == today_d + timedelta(days=1):
+            first_start = time(HEAVY_NEXT_DAY_START_HOUR, 0)
+
+    slots: list[TimeSlotRepr] = []
+    cursor = datetime.combine(day, EXPRESS_FIRST_SLOT_START)
+    last = datetime.combine(day, EXPRESS_LAST_SLOT_START)
+    while cursor <= last:
+        start = cursor.time()
+        if start >= first_start:
+            slots.append(TimeSlotRepr(start_time=start, end_time=_time_plus_hour(start)))
+        cursor += EXPRESS_SLOT_STEP
+    return slots
 
 
 def hourly_slots_for_date(
@@ -166,7 +225,10 @@ def build_fulfillment_options(cart: Cart) -> dict:
     date_entries: list[dict] = []
     for delta in range(0, SCHEDULE_MAX_DAYS_AHEAD + 1):
         target = min_d + timedelta(days=delta)
-        slots_repr = hourly_slots_for_date(target, local_now, tier, late_heavy)
+        if tier == TIER_EXPRESS:
+            slots_repr = express_slots_for_date(target, local_now, late_heavy)
+        else:
+            slots_repr = hourly_slots_for_date(target, local_now, tier, late_heavy)
         if not slots_repr:
             continue
         date_entries.append(
