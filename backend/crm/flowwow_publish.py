@@ -47,7 +47,7 @@ def archive_flowwow_listings(product: Product) -> None:
 
 
 def _load(product_id: int) -> Product:
-    return Product.objects.select_related("tech_card").prefetch_related(
+    return Product.objects.select_related("tech_card", "category").prefetch_related(
         "images",
         "flowwow_listings__option__tech_card",
         "flowwow_listings__option__modifiers",
@@ -122,7 +122,7 @@ def _offer(
     body = {
         "offerId": listing.offer_id,
         "productType": _PRODUCT_TYPE_REGULAR,
-        "subCategoryId": product.flowwow_sub_category_id,
+        "subCategoryId": product.category.flowwow_sub_category_id,
         "name": name,
         "price": f"{flowwow_price(price, markup):.2f}",
         "description": product.description_ru,
@@ -185,7 +185,7 @@ def _upsert_catalog(
     fillings: list[str],
     markup: Decimal,
 ) -> None:
-    subcategory = FlowwowSubcategory.objects.get(sub_category_id=product.flowwow_sub_category_id)
+    subcategory = FlowwowSubcategory.objects.get(sub_category_id=product.category.flowwow_sub_category_id)
     option = listing.option
     tech_card = product.tech_card
     if option is not None and option.tech_card_id is not None:

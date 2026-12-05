@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { EditorDialog } from "@/components/menu/EditorDialog";
+import { SearchSelect } from "@/components/menu/SearchSelect";
 import { Card, CardTitle, CheckboxField, Field, QueryState } from "@/components/menu/ui";
 import { DeliveryTierSelect } from "@/components/site/DeliveryTierSelect";
 import {
@@ -24,6 +25,7 @@ import {
   matchesVisibility,
   useSiteCategories,
   useSiteCategoryImageDelete,
+  useSiteFlowwowSubcategories,
   useSiteCategoryImageUpload,
   useSiteTranslation,
   useVisibility,
@@ -67,6 +69,7 @@ function draftFrom(row: SiteCategory | null, position: number): CategoryDraft {
       position,
       is_active: true,
       delivery_schedule_tier: "same_day",
+      flowwow_sub_category_id: null,
     };
   }
   const { id, image: _image, updated_at: _updated, ...body } = row;
@@ -78,6 +81,7 @@ export function CategoriesPanel() {
   const canEdit = useCan("edit_catalog");
   const visibility = useVisibility();
   const categories = useSiteCategories();
+  const flowwowSubcategories = useSiteFlowwowSubcategories();
   const visibleCategories = (categories.list.data ?? []).filter((row) =>
     matchesVisibility(row.is_active, visibility),
   );
@@ -275,6 +279,30 @@ export function CategoriesPanel() {
                 onChange={(event) =>
                   setDraft({ ...draft, [`seo_description_${locale}`]: event.target.value })
                 }
+              />
+            </Field>
+            <Field label={t("flowwowSubcategory")}>
+              <SearchSelect
+                options={(flowwowSubcategories.data ?? []).map((row) => ({
+                  value: String(row.sub_category_id),
+                  label: `${row.category_name} / ${row.name}`,
+                }))}
+                value={
+                  draft.flowwow_sub_category_id === null ? "" : String(draft.flowwow_sub_category_id)
+                }
+                onChange={(value) =>
+                  setDraft({
+                    ...draft,
+                    flowwow_sub_category_id: value === "" ? null : Number(value),
+                  })
+                }
+                placeholder={t("flowwowSubcategory")}
+                required={false}
+                name={null}
+                className=""
+                onCreate={null}
+                createPending={false}
+                keepSelectedOnDigit={false}
               />
             </Field>
             <Field label={t("deliveryTier")}>

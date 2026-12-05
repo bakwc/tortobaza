@@ -45,6 +45,7 @@ export const SiteCategorySchema = z.object({
   position: z.number(),
   is_active: z.boolean(),
   delivery_schedule_tier: DeliveryScheduleTierSchema,
+  flowwow_sub_category_id: z.number().nullable(),
   updated_at: z.string(),
 });
 
@@ -201,7 +202,6 @@ export const SiteProductSchema = z.object({
   is_active: z.boolean(),
   flowwow_publish: z.boolean(),
   flowwow_image: z.string().nullable(),
-  flowwow_sub_category_id: z.number().nullable(),
   flowwow_production_minutes: z.number().nullable(),
   flowwow_width_cm: z.number().nullable(),
   flowwow_height_cm: z.number().nullable(),

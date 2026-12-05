@@ -37,6 +37,11 @@ class Category(models.Model):
         default=DELIVERY_SCHEDULE_SAME_DAY,
         verbose_name=_("Delivery schedule tier"),
     )
+    flowwow_sub_category_id = models.IntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("Flowwow subcategory"),
+    )
     updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Updated at"))
 
     class Meta:
@@ -301,11 +306,6 @@ class Product(models.Model):
         upload_to="products/flowwow/",
         blank=True,
         verbose_name=_("Flowwow image"),
-    )
-    flowwow_sub_category_id = models.IntegerField(
-        null=True,
-        blank=True,
-        verbose_name=_("Flowwow subcategory"),
     )
     flowwow_production_minutes = models.PositiveIntegerField(
         null=True,

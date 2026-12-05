@@ -60,7 +60,12 @@ def _jpeg(name: str) -> SimpleUploadedFile:
 )
 class FlowwowPublishTests(TestCase):
     def setUp(self):
-        self.category = Category.objects.create(name="Cakes", slug="cakes-flow", name_ru="Торты")
+        self.category = Category.objects.create(
+            name="Cakes",
+            slug="cakes-flow",
+            name_ru="Торты",
+            flowwow_sub_category_id=385,
+        )
         self.subcategory = FlowwowSubcategory.objects.create(
             sub_category_id=385,
             category_id=5,
@@ -131,7 +136,6 @@ class FlowwowPublishTests(TestCase):
             weight_kg=Decimal("1.500"),
             tech_card=self.product_card,
             flowwow_publish=True,
-            flowwow_sub_category_id=385,
             flowwow_production_minutes=240,
             flowwow_width_cm=16,
             flowwow_height_cm=8,
@@ -425,7 +429,12 @@ class FlowwowProductApiTests(TestCase):
         self.editor = User.objects.create_user(username="flow-edit", password="password")
         grant(self.editor, "edit_catalog")
         self.client.force_authenticate(user=self.editor)
-        self.category = Category.objects.create(name="Cakes", slug="cakes-api", name_ru="Торты")
+        self.category = Category.objects.create(
+            name="Cakes",
+            slug="cakes-api",
+            name_ru="Торты",
+            flowwow_sub_category_id=28,
+        )
         FlowwowSubcategory.objects.create(
             sub_category_id=28,
             category_id=5,
@@ -469,7 +478,6 @@ class FlowwowProductApiTests(TestCase):
             "is_active": True,
             "option_groups": [],
             "flowwow_publish": True,
-            "flowwow_sub_category_id": 28,
             "flowwow_production_minutes": 120,
             "flowwow_width_cm": 18,
             "flowwow_height_cm": 8,
@@ -480,6 +488,83 @@ class FlowwowProductApiTests(TestCase):
         }
         body.update(extra)
         return body
+
+    def _category_body(self, **extra):
+        body = {
+            "slug": self.category.slug,
+            "name_en": "Cakes",
+            "name_ka": "",
+            "name_ru": "Торты",
+            "page_slug_en": "",
+            "page_slug_ka": "",
+            "page_slug_ru": "",
+            "page_heading_en": "",
+            "page_heading_ka": "",
+            "page_heading_ru": "",
+            "page_description_en": "",
+            "page_description_ka": "",
+            "page_description_ru": "",
+            "seo_title_en": "",
+            "seo_title_ka": "",
+            "seo_title_ru": "",
+            "seo_description_en": "",
+            "seo_description_ka": "",
+            "seo_description_ru": "",
+            "position": 0,
+            "is_active": True,
+            "delivery_schedule_tier": "same_day",
+            "flowwow_sub_category_id": 28,
+        }
+        body.update(extra)
+        return body
+
+    def test_category_subcategory_locked_after_card_created(self):
+        ProductFlowwowListing.objects.create(
+            product=self.product,
+            option=None,
+            enabled=True,
+            offer_id=flowwow_offer_id(self.product.pk, None),
+            flowwow_product_id=501,
+        )
+        FlowwowSubcategory.objects.create(
+            sub_category_id=29,
+            category_id=5,
+            category_name="Confectionery",
+            name="Pies",
+        )
+        response = self.client.put(
+            f"/api/site/categories/{self.category.pk}/",
+            self._category_body(flowwow_sub_category_id=29),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_product_category_change_locked_after_card_created(self):
+        ProductFlowwowListing.objects.create(
+            product=self.product,
+            option=None,
+            enabled=True,
+            offer_id=flowwow_offer_id(self.product.pk, None),
+            flowwow_product_id=501,
+        )
+        FlowwowSubcategory.objects.create(
+            sub_category_id=29,
+            category_id=5,
+            category_name="Confectionery",
+            name="Pies",
+        )
+        other = Category.objects.create(
+            name="Pies",
+            slug="pies-api",
+            name_ru="Пироги",
+            flowwow_sub_category_id=29,
+        )
+        response = self.client.put(
+            f"/api/site/products/{self.product.pk}/",
+            self._body(category=other.pk),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
 
     def test_publish_requires_flowwow_fields(self):
         response = self.client.put(

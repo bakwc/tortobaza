@@ -27,7 +27,6 @@ import {
   matchesVisibility,
   useSiteCategories,
   useSiteFlowwowSettings,
-  useSiteFlowwowSubcategories,
   useSiteOptionGroups,
   useSiteProductDetail,
   useSiteProducts,
@@ -127,7 +126,6 @@ function draftFrom(row: SiteProduct | null, categories: { id: number }[]): Produ
       position: 0,
       is_active: true,
       flowwow_publish: false,
-      flowwow_sub_category_id: null,
       flowwow_production_minutes: null,
       flowwow_width_cm: null,
       flowwow_height_cm: null,
@@ -155,7 +153,6 @@ function draftFrom(row: SiteProduct | null, categories: { id: number }[]): Produ
     position: row.position,
     is_active: row.is_active,
     flowwow_publish: row.flowwow_publish,
-    flowwow_sub_category_id: row.flowwow_sub_category_id,
     flowwow_production_minutes: row.flowwow_production_minutes,
     flowwow_width_cm: row.flowwow_width_cm,
     flowwow_height_cm: row.flowwow_height_cm,
@@ -240,7 +237,6 @@ export function ProductsPanel() {
   const categories = useSiteCategories();
   const optionGroups = useSiteOptionGroups();
   const techCards = useSiteTechCards();
-  const flowwowSubcategories = useSiteFlowwowSubcategories();
   const flowwowSettings = useSiteFlowwowSettings();
   const [flowwowFile, setFlowwowFile] = useState<File | null>(null);
   const [flowwowRemove, setFlowwowRemove] = useState(false);
@@ -326,9 +322,6 @@ export function ProductsPanel() {
   const flowwowShown = flowwowRemove
     ? null
     : (flowwowPreview ?? productDetail?.flowwow_image ?? null);
-  const flowwowSubcategoryLocked = (productDetail?.flowwow_listings ?? []).some(
-    (row) => row.flowwow_product_id !== null,
-  );
 
   return (
     <div className="grid gap-6">
@@ -444,7 +437,6 @@ export function ProductsPanel() {
               position: activeDraft.position,
               is_active: activeDraft.is_active,
               flowwow_publish: activeDraft.flowwow_publish,
-              flowwow_sub_category_id: activeDraft.flowwow_sub_category_id,
               flowwow_production_minutes: activeDraft.flowwow_production_minutes,
               flowwow_width_cm: activeDraft.flowwow_width_cm,
               flowwow_height_cm: activeDraft.flowwow_height_cm,
@@ -806,34 +798,6 @@ export function ProductsPanel() {
                   </Button>
                 ) : null}
               </div>
-            </Field>
-            <Field label={t("flowwowSubcategory")}>
-              <fieldset disabled={flowwowSubcategoryLocked} className="min-w-0 border-0 p-0">
-                <SearchSelect
-                  options={(flowwowSubcategories.data ?? []).map((row) => ({
-                    value: String(row.sub_category_id),
-                    label: `${row.category_name} / ${row.name}`,
-                  }))}
-                  value={
-                    activeDraft.flowwow_sub_category_id === null
-                      ? ""
-                      : String(activeDraft.flowwow_sub_category_id)
-                  }
-                  onChange={(value) =>
-                    setDraft((row) => ({
-                      ...(row ?? activeDraft),
-                      flowwow_sub_category_id: value === "" ? null : Number(value),
-                    }))
-                  }
-                  placeholder={t("flowwowSubcategory")}
-                  required={false}
-                  name={null}
-                  className=""
-                  onCreate={null}
-                  createPending={false}
-                  keepSelectedOnDigit={false}
-                />
-              </fieldset>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t("flowwowProductionMinutes")}>

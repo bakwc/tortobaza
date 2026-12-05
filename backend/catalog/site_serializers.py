@@ -112,6 +112,7 @@ class SiteCategorySerializer(serializers.ModelSerializer):
             "position",
             "is_active",
             "delivery_schedule_tier",
+            "flowwow_sub_category_id",
             "updated_at",
         ]
 
@@ -120,7 +121,25 @@ class SiteCategorySerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         require_filled(attrs, "name", "Name is required in at least one language.")
+        self._validate_subcategory(attrs)
         return attrs
+
+    def _validate_subcategory(self, attrs: dict) -> None:
+        if "flowwow_sub_category_id" not in attrs:
+            return
+        sub_category_id = attrs["flowwow_sub_category_id"]
+        if (
+            sub_category_id is not None
+            and not FlowwowSubcategory.objects.filter(sub_category_id=sub_category_id).exists()
+        ):
+            raise serializers.ValidationError("Unknown Flowwow subcategory.")
+        if self.instance is None or sub_category_id == self.instance.flowwow_sub_category_id:
+            return
+        if ProductFlowwowListing.objects.filter(
+            product__category=self.instance,
+            flowwow_product_id__isnull=False,
+        ).exists():
+            raise serializers.ValidationError("Flowwow subcategory cannot be changed after a card is created.")
 
     def create(self, validated_data):
         instance = Category(**validated_data)
@@ -455,7 +474,6 @@ class SiteProductSerializer(serializers.ModelSerializer):
             "is_active",
             "flowwow_publish",
             "flowwow_image",
-            "flowwow_sub_category_id",
             "flowwow_production_minutes",
             "flowwow_width_cm",
             "flowwow_height_cm",
@@ -499,26 +517,18 @@ class SiteProductSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         require_filled(attrs, "name", "Name is required in at least one language.")
-        self._validate_subcategory(attrs)
+        self._validate_category_subcategory(attrs)
         self._validate_listings(attrs)
         if attrs.get("flowwow_publish"):
             self._validate_flowwow_required(attrs)
         return attrs
 
-    def _validate_subcategory(self, attrs: dict) -> None:
-        if "flowwow_sub_category_id" not in attrs:
-            return
-        sub_category_id = attrs["flowwow_sub_category_id"]
-        if (
-            sub_category_id is not None
-            and not FlowwowSubcategory.objects.filter(sub_category_id=sub_category_id).exists()
-        ):
-            raise serializers.ValidationError("Unknown Flowwow subcategory.")
-        if self.instance is None:
+    def _validate_category_subcategory(self, attrs: dict) -> None:
+        if self.instance is None or "category" not in attrs:
             return
         if not self.instance.flowwow_listings.filter(flowwow_product_id__isnull=False).exists():
             return
-        if sub_category_id != self.instance.flowwow_sub_category_id:
+        if attrs["category"].flowwow_sub_category_id != self.instance.category.flowwow_sub_category_id:
             raise serializers.ValidationError("Flowwow subcategory cannot be changed after a card is created.")
 
     def _weight_option_ids(self, attrs: dict) -> set[int]:
@@ -588,9 +598,17 @@ class SiteProductSerializer(serializers.ModelSerializer):
             if row.pk not in excluded
         ]
 
+    def _flowwow_category(self, attrs: dict) -> Category | None:
+        if "category" in attrs:
+            return attrs["category"]
+        if self.instance is not None:
+            return self.instance.category
+        return None
+
     def _validate_flowwow_required(self, attrs: dict) -> None:
         description = (attrs.get("description_ru") or "").strip()
-        if attrs.get("flowwow_sub_category_id") is None:
+        category = self._flowwow_category(attrs)
+        if category is None or category.flowwow_sub_category_id is None:
             raise serializers.ValidationError("Flowwow subcategory is required.")
         production_minutes = attrs.get("flowwow_production_minutes")
         stock = attrs.get("flowwow_stock")
