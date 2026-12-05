@@ -105,7 +105,7 @@ class FlowwowPublishTests(TestCase):
             flowwow_width_cm=16,
             flowwow_height_cm=8,
             flowwow_composition="Мука, мёд",
-            flowwow_stock=5,
+            flowwow_stock=None,
             flowwow_min_order=1,
         )
         ProductOptionGroup.objects.create(product=self.product, option_group=self.weight_group, position=0)
@@ -167,7 +167,7 @@ class FlowwowPublishTests(TestCase):
         self.assertEqual(offer["name"], "Медовик 600 г")
         self.assertEqual(offer["price"], "115.00")
         self.assertEqual(offer["description"], "Вкусный торт")
-        self.assertEqual(offer["stock"], 5)
+        self.assertNotIn("stock", offer)
         self.assertEqual(offer["minOrderCount"], 1)
         self.assertEqual(offer["productionTime"], {"val": 240, "measure": 7})
         self.assertEqual(offer["width"], {"val": 16, "measure": 3})
@@ -208,6 +208,24 @@ class FlowwowPublishTests(TestCase):
         self.assertEqual(len(images), 1)
         self.assertIn("/media/", images[0])
         self.assertNotIn("/api/img/", images[0])
+
+    @patch("crm.flowwow_publish.requests.post")
+    def test_stock_replaces_production_time(self, mock_post):
+        self.product.flowwow_production_minutes = None
+        self.product.flowwow_stock = 5
+        self.product.save(update_fields=["flowwow_production_minutes", "flowwow_stock"])
+        calls = []
+
+        def post(url, **kwargs):
+            calls.append((url, kwargs["json"]))
+            offer_id = kwargs["json"]["products"][0]["offerId"]
+            return _response({"data": [{"offerId": offer_id, "productId": 503}], "errors": []})
+
+        mock_post.side_effect = post
+        publish_product(self.product)
+        offer = self._offer(calls, "/products/create")["products"][0]
+        self.assertEqual(offer["stock"], 5)
+        self.assertNotIn("productionTime", offer)
 
     @patch("crm.flowwow_publish.requests.post")
     def test_update_sends_full_payload_then_unhides(self, mock_post):
@@ -360,7 +378,7 @@ class FlowwowProductApiTests(TestCase):
             "flowwow_width_cm": 18,
             "flowwow_height_cm": 8,
             "flowwow_composition": "Мука",
-            "flowwow_stock": 3,
+            "flowwow_stock": None,
             "flowwow_min_order": 1,
             "flowwow_listings": [{"option": None, "enabled": True}],
         }
@@ -371,6 +389,14 @@ class FlowwowProductApiTests(TestCase):
         response = self.client.put(
             f"/api/site/products/{self.product.pk}/",
             self._body(flowwow_composition="", description_ru=""),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_publish_rejects_both_stock_and_production_time(self):
+        response = self.client.put(
+            f"/api/site/products/{self.product.pk}/",
+            self._body(flowwow_stock=3),
             format="json",
         )
         self.assertEqual(response.status_code, 400)

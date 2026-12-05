@@ -116,8 +116,6 @@ def _offer(
         "price": f"{price:.2f}",
         "description": product.description_ru,
         "minOrderCount": product.flowwow_min_order,
-        "stock": product.flowwow_stock,
-        "productionTime": {"val": product.flowwow_production_minutes, "measure": _MEASURE_MINUTE},
         "width": {"val": product.flowwow_width_cm, "measure": _MEASURE_CM},
         "height": {"val": product.flowwow_height_cm, "measure": _MEASURE_CM},
         "volume": {"val": _grams(product, listing), "measure": _MEASURE_GRAM},
@@ -126,6 +124,10 @@ def _offer(
         "manufacturerCountry": _MANUFACTURER_COUNTRY_GEORGIA,
         "images": images,
     }
+    if product.flowwow_stock is None:
+        body["productionTime"] = {"val": product.flowwow_production_minutes, "measure": _MEASURE_MINUTE}
+    else:
+        body["stock"] = product.flowwow_stock
     if fillings:
         body["filling"] = fillings
     return body

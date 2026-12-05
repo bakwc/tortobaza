@@ -548,16 +548,18 @@ class SiteProductSerializer(serializers.ModelSerializer):
         composition = (attrs.get("flowwow_composition") or "").strip()
         if attrs.get("flowwow_sub_category_id") is None:
             raise serializers.ValidationError("Flowwow subcategory is required.")
-        if attrs.get("flowwow_production_minutes") is None:
-            raise serializers.ValidationError("Flowwow production time is required.")
+        production_minutes = attrs.get("flowwow_production_minutes")
+        stock = attrs.get("flowwow_stock")
+        if (production_minutes is None) == (stock is None):
+            raise serializers.ValidationError("Fill exactly one of Flowwow production time or Flowwow stock.")
+        if stock is not None and stock < 1:
+            raise serializers.ValidationError("Flowwow stock must be at least 1.")
         if attrs.get("flowwow_width_cm") is None or attrs["flowwow_width_cm"] < 1:
             raise serializers.ValidationError("Flowwow width is required.")
         if attrs.get("flowwow_height_cm") is None or attrs["flowwow_height_cm"] < 1:
             raise serializers.ValidationError("Flowwow height is required.")
         if not composition:
             raise serializers.ValidationError("Flowwow composition is required.")
-        if attrs.get("flowwow_stock") is None or attrs["flowwow_stock"] < 1:
-            raise serializers.ValidationError("Flowwow stock is required.")
         min_order = attrs.get("flowwow_min_order")
         if min_order is None or min_order < 1 or min_order > 15:
             raise serializers.ValidationError("Flowwow minimum order must be from 1 to 15.")
