@@ -1,0 +1,15 @@
+---
+description: After any frontend change, run the local TypeScript check before finishing
+globs: frontend/**/*
+alwaysApply: false
+---
+
+# Frontend typecheck
+
+Deploy builds skip `tsc`. After every change under `frontend/`, run this from `frontend/` before finishing and do not finish until it exits 0:
+
+```
+npm run typecheck
+```
+
+Run it even when the change looks type-safe. Do not replace it with `npm run build` or `npm run build:deploy`.

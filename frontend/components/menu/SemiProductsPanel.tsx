@@ -20,6 +20,7 @@ import {
 } from "@/components/menu/ComponentLinesEditor";
 import { CloneNameDialog } from "@/components/menu/CloneNameDialog";
 import { EditorDialog } from "@/components/menu/EditorDialog";
+import { SearchSelect } from "@/components/menu/SearchSelect";
 import { useCan } from "@/hooks/useAuth";
 import {
   Card,
@@ -536,22 +537,24 @@ export function SemiProductsPanel() {
           <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
             <p className="text-sm font-semibold text-[var(--ink)]">{t("selectedCount", { count: selected.length })}</p>
             <div className="min-w-[12rem] flex-1">
-              <NativeSelect
+              <SearchSelect
+                options={[
+                  { value: "none", label: t("noCategory") },
+                  ...(categories.list.data ?? []).map((row) => ({ value: String(row.id), label: row.name })),
+                ]}
                 value={assignCategory}
-                onChange={(event) => {
-                  setAssignCategory(event.target.value);
+                onChange={(value) => {
+                  setAssignCategory(value);
                   setAssignError(false);
                 }}
-                className={assignError ? "border-[var(--danger)] bg-red-50" : undefined}
-              >
-                <option value="">{t("chooseCategory")}</option>
-                <option value="none">{t("noCategory")}</option>
-                {(categories.list.data ?? []).map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </NativeSelect>
+                placeholder={t("chooseCategory")}
+                required={false}
+                name={null}
+                className={assignError ? "rounded-full ring-2 ring-[var(--danger)]" : ""}
+                onCreate={null}
+                createPending={false}
+                keepSelectedOnDigit={false}
+              />
             </div>
             {assignError ? (
               <p className="text-sm font-medium text-[var(--danger)]">{t("chooseCategory")}</p>
@@ -685,19 +688,21 @@ export function SemiProductsPanel() {
               <Input required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </Field>
             <Field label={t("category")}>
-              <NativeSelect
-                value={draft.category ?? ""}
-                onChange={(event) =>
-                  setDraft({ ...draft, category: event.target.value === "" ? null : Number(event.target.value) })
-                }
-              >
-                <option value="">—</option>
-                {(categories.list.data ?? []).map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </NativeSelect>
+              <SearchSelect
+                options={[
+                  { value: "", label: "—" },
+                  ...(categories.list.data ?? []).map((row) => ({ value: String(row.id), label: row.name })),
+                ]}
+                value={draft.category === null ? "" : String(draft.category)}
+                onChange={(value) => setDraft({ ...draft, category: value === "" ? null : Number(value) })}
+                placeholder="—"
+                required={false}
+                name={null}
+                className=""
+                onCreate={null}
+                createPending={false}
+                keepSelectedOnDigit={false}
+              />
             </Field>
             <Field label={t("yield")}>
               <div className="flex items-center gap-2">

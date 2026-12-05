@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { EditorDialog } from "@/components/menu/EditorDialog";
-import { Card, CardTitle, CheckboxField, Field, NativeSelect, QueryState } from "@/components/menu/ui";
+import { SearchSelect } from "@/components/menu/SearchSelect";
+import { Card, CardTitle, CheckboxField, Field, QueryState } from "@/components/menu/ui";
 import {
   LocaleTabs,
   TranslateFieldsButton,
@@ -206,19 +207,21 @@ export function LandingsPanel() {
               />
             </Field>
             <Field label={t("sourceCategory")}>
-              <NativeSelect
-                name="source"
-                required
+              <SearchSelect
+                options={(categories.list.data ?? []).map((row) => ({
+                  value: String(row.id),
+                  label: row.name_ru || row.name_en,
+                }))}
                 value={draft.source === 0 ? "" : String(draft.source)}
-                onChange={(event) => setDraft({ ...draft, source: Number(event.target.value) })}
-              >
-                <option value="">{t("sourceCategory")}</option>
-                {(categories.list.data ?? []).map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name_ru || row.name_en}
-                  </option>
-                ))}
-              </NativeSelect>
+                onChange={(value) => setDraft({ ...draft, source: Number(value) })}
+                placeholder={t("sourceCategory")}
+                required={true}
+                name="source"
+                className=""
+                onCreate={null}
+                createPending={false}
+                keepSelectedOnDigit={false}
+              />
             </Field>
             <Field label={t("pageSlug")}>
               <Input

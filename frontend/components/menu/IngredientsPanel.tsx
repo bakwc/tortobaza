@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MovementsTable } from "@/components/inventory/MovementsTable";
 import { EditorDialog } from "@/components/menu/EditorDialog";
+import { SearchSelect } from "@/components/menu/SearchSelect";
 import { IngredientHistoryMenu } from "@/components/menu/IngredientHistoryMenu";
 import {
   Card,
@@ -630,15 +631,21 @@ export function IngredientsPanel() {
           <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
             <p className="text-sm font-semibold text-[var(--ink)]">{t("selectedCount", { count: selected.length })}</p>
             <div className="min-w-[12rem] flex-1">
-              <NativeSelect value={assignCategory} onChange={(event) => setAssignCategory(event.target.value)}>
-                <option value="">{t("chooseCategory")}</option>
-                <option value="none">{t("noCategory")}</option>
-                {(categories.list.data ?? []).map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </NativeSelect>
+              <SearchSelect
+                options={[
+                  { value: "none", label: t("noCategory") },
+                  ...(categories.list.data ?? []).map((row) => ({ value: String(row.id), label: row.name })),
+                ]}
+                value={assignCategory}
+                onChange={setAssignCategory}
+                placeholder={t("chooseCategory")}
+                required={false}
+                name={null}
+                className=""
+                onCreate={null}
+                createPending={false}
+                keepSelectedOnDigit={false}
+              />
             </div>
             <Button
               type="button"
@@ -711,19 +718,21 @@ export function IngredientsPanel() {
               <Input required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </Field>
             <Field label={t("category")}>
-              <NativeSelect
-                value={draft.category ?? ""}
-                onChange={(event) =>
-                  setDraft({ ...draft, category: event.target.value === "" ? null : Number(event.target.value) })
-                }
-              >
-                <option value="">—</option>
-                {(categories.list.data ?? []).map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </NativeSelect>
+              <SearchSelect
+                options={[
+                  { value: "", label: "—" },
+                  ...(categories.list.data ?? []).map((row) => ({ value: String(row.id), label: row.name })),
+                ]}
+                value={draft.category === null ? "" : String(draft.category)}
+                onChange={(value) => setDraft({ ...draft, category: value === "" ? null : Number(value) })}
+                placeholder="—"
+                required={false}
+                name={null}
+                className=""
+                onCreate={null}
+                createPending={false}
+                keepSelectedOnDigit={false}
+              />
             </Field>
             <Field label={t("unit")}>
               <NativeSelect

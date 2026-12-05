@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { EditorDialog } from "@/components/menu/EditorDialog";
-import { Card, CardTitle, CheckboxField, Field, NativeSelect, QueryState } from "@/components/menu/ui";
+import { SearchSelect } from "@/components/menu/SearchSelect";
+import { Card, CardTitle, CheckboxField, Field, QueryState } from "@/components/menu/ui";
 import { DeliveryTierSelect } from "@/components/site/DeliveryTierSelect";
 import {
   LocaleTabs,
@@ -253,20 +254,24 @@ export function ProductsPanel() {
             <Input value={search} onChange={(event) => setSearch(event.target.value)} />
           </Field>
           <Field label={t("category")}>
-            <NativeSelect
-              value={categoryFilter ?? ""}
-              onChange={(event) => {
-                const raw = event.target.value;
-                setCategoryFilter(raw === "" ? undefined : Number(raw));
-              }}
-            >
-              <option value="">{t("allCategories")}</option>
-              {allCategories.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.name_ru || row.name_en}
-                </option>
-              ))}
-            </NativeSelect>
+            <SearchSelect
+              options={[
+                { value: "", label: t("allCategories") },
+                ...allCategories.map((row) => ({
+                  value: String(row.id),
+                  label: row.name_ru || row.name_en,
+                })),
+              ]}
+              value={categoryFilter === undefined ? "" : String(categoryFilter)}
+              onChange={(value) => setCategoryFilter(value === "" ? undefined : Number(value))}
+              placeholder={t("allCategories")}
+              required={false}
+              name={null}
+              className=""
+              onCreate={null}
+              createPending={false}
+              keepSelectedOnDigit={false}
+            />
           </Field>
           <VisibilitySelect />
         </div>
@@ -458,24 +463,26 @@ export function ProductsPanel() {
               />
             </Field>
             <Field label={t("category")} className="sm:col-span-2">
-              <NativeSelect
-                name="category"
-                required
+              <SearchSelect
+                options={(categories.list.data ?? []).map((row) => ({
+                  value: String(row.id),
+                  label: row.name_ru || row.name_en,
+                }))}
                 value={activeDraft.category === 0 ? "" : String(activeDraft.category)}
-                onChange={(event) =>
+                onChange={(value) =>
                   setDraft((row) => ({
                     ...(row ?? activeDraft),
-                    category: Number(event.target.value),
+                    category: Number(value),
                   }))
                 }
-              >
-                <option value="">{t("category")}</option>
-                {(categories.list.data ?? []).map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name_ru || row.name_en}
-                  </option>
-                ))}
-              </NativeSelect>
+                placeholder={t("category")}
+                required={true}
+                name="category"
+                className=""
+                onCreate={null}
+                createPending={false}
+                keepSelectedOnDigit={false}
+              />
             </Field>
             <Field label={t("description")} className="sm:col-span-2">
               <Textarea
@@ -537,22 +544,26 @@ export function ProductsPanel() {
               />
             </Field>
             <Field label={t("techCard")}>
-              <NativeSelect
-                value={activeDraft.tech_card ?? ""}
-                onChange={(event) =>
+              <SearchSelect
+                options={[
+                  { value: "", label: t("noTechCard") },
+                  ...(techCards.data ?? []).map((row) => ({ value: String(row.id), label: row.name })),
+                ]}
+                value={activeDraft.tech_card === null ? "" : String(activeDraft.tech_card)}
+                onChange={(value) =>
                   setDraft((row) => ({
                     ...(row ?? activeDraft),
-                    tech_card: event.target.value === "" ? null : Number(event.target.value),
+                    tech_card: value === "" ? null : Number(value),
                   }))
                 }
-              >
-                <option value="">{t("noTechCard")}</option>
-                {(techCards.data ?? []).map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </NativeSelect>
+                placeholder={t("noTechCard")}
+                required={false}
+                name={null}
+                className=""
+                onCreate={null}
+                createPending={false}
+                keepSelectedOnDigit={false}
+              />
             </Field>
             <CheckboxField
               label={t("active")}
