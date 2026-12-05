@@ -1,0 +1,21 @@
+---
+description: For data questions, query the AWS deployed instance via SSH, not the local DB
+alwaysApply: true
+---
+
+# Production data
+
+When the user asks about real data (orders, clients, payments, inventory, analytics, counts, lookups in the DB, etc.), use the AWS deployed instance. Do not use the local database (`db.sqlite3`, `personal.sqlite3`, or any local Django/shell against this machine).
+
+SSH host: `aws`  
+Project on the host: `/home/ubuntu/koding/tortobaza`
+
+Typical approach:
+
+```bash
+ssh aws 'cd /home/ubuntu/koding/tortobaza/backend && poetry run python manage.py shell -c "..."'
+```
+
+Or inspect SQLite on the host under `backend/` if that is enough for the question.
+
+Local DB is for development only and does not reflect production state.
