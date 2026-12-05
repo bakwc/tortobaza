@@ -63,6 +63,7 @@ type GroupDraft = {
   selection_type: "single" | "multi";
   is_required_default: boolean;
   affects_production: boolean;
+  flowwow_role: "none" | "weight" | "filling";
   min_selections: string;
   max_selections: string;
   options: OptionDraft[];
@@ -78,6 +79,7 @@ function draftFrom(row: SiteOptionGroup | null): GroupDraft {
       selection_type: "single",
       is_required_default: true,
       affects_production: true,
+      flowwow_role: "none",
       min_selections: "0",
       max_selections: "1",
       options: [],
@@ -91,6 +93,7 @@ function draftFrom(row: SiteOptionGroup | null): GroupDraft {
     selection_type: row.selection_type,
     is_required_default: row.is_required_default,
     affects_production: row.affects_production,
+    flowwow_role: row.flowwow_role,
     min_selections: String(row.min_selections),
     max_selections: row.max_selections === null ? "" : String(row.max_selections),
     options: row.options.map((option) => ({
@@ -250,6 +253,7 @@ export function OptionGroupsPanel() {
                   selection_type: draft.selection_type,
                   is_required_default: draft.is_required_default,
                   affects_production: draft.affects_production,
+                  flowwow_role: draft.flowwow_role,
                   min_selections: Number(draft.min_selections || "0"),
                   max_selections: draft.max_selections === "" ? null : Number(draft.max_selections),
                   options: draft.options.map((row) => ({
@@ -380,6 +384,21 @@ export function OptionGroupsPanel() {
               checked={draft.affects_production}
               onChange={(checked) => setDraft({ ...draft, affects_production: checked })}
             />
+            <Field label={t("flowwowRole")}>
+              <NativeSelect
+                value={draft.flowwow_role}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    flowwow_role: event.target.value as "none" | "weight" | "filling",
+                  })
+                }
+              >
+                <option value="none">{t("flowwowRoleNone")}</option>
+                <option value="weight">{t("flowwowRoleWeight")}</option>
+                <option value="filling">{t("flowwowRoleFilling")}</option>
+              </NativeSelect>
+            </Field>
             <Field label={t("minSelections")}>
               <Input
                 value={draft.min_selections}

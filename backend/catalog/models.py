@@ -159,6 +159,14 @@ class OptionGroup(models.Model):
         (SELECTION_SINGLE, _("Single")),
         (SELECTION_MULTI, _("Multi")),
     ]
+    FLOWWOW_ROLE_NONE = "none"
+    FLOWWOW_ROLE_WEIGHT = "weight"
+    FLOWWOW_ROLE_FILLING = "filling"
+    FLOWWOW_ROLE_CHOICES = [
+        (FLOWWOW_ROLE_NONE, _("None")),
+        (FLOWWOW_ROLE_WEIGHT, _("Weight")),
+        (FLOWWOW_ROLE_FILLING, _("Filling")),
+    ]
 
     name = models.CharField(max_length=120, verbose_name=_("Name"))
     slug = models.SlugField(max_length=140, unique=True, verbose_name=_("Slug"))
@@ -170,6 +178,12 @@ class OptionGroup(models.Model):
     )
     is_required_default = models.BooleanField(default=True, verbose_name=_("Required by default"))
     affects_production = models.BooleanField(default=True, verbose_name=_("Affects production"))
+    flowwow_role = models.CharField(
+        max_length=10,
+        choices=FLOWWOW_ROLE_CHOICES,
+        default=FLOWWOW_ROLE_NONE,
+        verbose_name=_("Flowwow role"),
+    )
     min_selections = models.PositiveIntegerField(default=0, verbose_name=_("Minimum selections"))
     max_selections = models.PositiveIntegerField(
         null=True,
@@ -280,6 +294,43 @@ class Product(models.Model):
     )
     position = models.PositiveIntegerField(default=0, verbose_name=_("Position"))
     is_active = models.BooleanField(default=True, verbose_name=_("Is active"))
+    flowwow_publish = models.BooleanField(default=False, verbose_name=_("Publish on Flowwow"))
+    flowwow_image = models.ImageField(
+        upload_to="products/flowwow/",
+        blank=True,
+        verbose_name=_("Flowwow image"),
+    )
+    flowwow_sub_category_id = models.IntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("Flowwow subcategory"),
+    )
+    flowwow_production_minutes = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("Flowwow production time, minutes"),
+    )
+    flowwow_width_cm = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("Flowwow width, cm"),
+    )
+    flowwow_height_cm = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("Flowwow height, cm"),
+    )
+    flowwow_composition = models.TextField(blank=True, default="", verbose_name=_("Flowwow composition"))
+    flowwow_stock = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("Flowwow stock"),
+    )
+    flowwow_min_order = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("Flowwow minimum order"),
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Created at"))
 
     option_groups = models.ManyToManyField(
@@ -375,3 +426,53 @@ class ProductOptionGroup(models.Model):
         if group.selection_type == OptionGroup.SELECTION_SINGLE:
             return 1
         return group.max_selections
+
+
+def flowwow_offer_id(product_id: int, option_id: int | None) -> str:
+    if option_id is None:
+        return f"site-{product_id}"
+    return f"site-{product_id}-{option_id}"
+
+
+class ProductFlowwowListing(models.Model):
+    product = models.ForeignKey(
+        Product,
+        related_name="flowwow_listings",
+        on_delete=models.CASCADE,
+        verbose_name=_("Product"),
+    )
+    option = models.ForeignKey(
+        Option,
+        related_name="flowwow_listings",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        verbose_name=_("Option"),
+    )
+    enabled = models.BooleanField(default=False, verbose_name=_("Enabled"))
+    offer_id = models.CharField(max_length=50, unique=True, verbose_name=_("Offer id"))
+    flowwow_product_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("Flowwow product id"),
+    )
+    last_error = models.TextField(blank=True, default="", verbose_name=_("Last error"))
+    synced_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Synced at"))
+
+    class Meta:
+        verbose_name = _("Flowwow listing")
+        verbose_name_plural = _("Flowwow listings")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "option"],
+                name="uniq_catalog_flowwow_listing_option",
+            ),
+            models.UniqueConstraint(
+                fields=["product"],
+                condition=models.Q(option__isnull=True),
+                name="uniq_catalog_flowwow_listing_base",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.offer_id

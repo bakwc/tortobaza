@@ -14,9 +14,12 @@ from catalog.models import (
     Option,
     OptionGroup,
     Product,
+    ProductFlowwowListing,
     ProductImage,
     ProductOptionGroup,
+    flowwow_offer_id,
 )
+from crm.models import FlowwowSubcategory
 from catalog.auto_translate import KIND_FIELDS, LANGUAGES, schedule_translation
 from catalog.responsive_urls import detail_image, list_primary_image
 from menu.models import Modifier, ModifierGroup, TechCard
@@ -232,6 +235,7 @@ class SiteOptionGroupSerializer(serializers.ModelSerializer):
             "selection_type",
             "is_required_default",
             "affects_production",
+            "flowwow_role",
             "min_selections",
             "max_selections",
             "options",
@@ -395,12 +399,29 @@ class SiteProductListSerializer(serializers.ModelSerializer):
         return list_primary_image(first.image.name, base, crop)
 
 
+class SiteProductFlowwowListingSerializer(serializers.Serializer):
+    option = serializers.IntegerField(source="option_id", allow_null=True)
+    enabled = serializers.BooleanField()
+    offer_id = serializers.CharField(read_only=True)
+    flowwow_product_id = serializers.IntegerField(read_only=True, allow_null=True)
+    last_error = serializers.CharField(read_only=True)
+    synced_at = serializers.DateTimeField(read_only=True, allow_null=True)
+
+
+class SiteFlowwowSubcategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FlowwowSubcategory
+        fields = ["sub_category_id", "category_id", "category_name", "name"]
+
+
 class SiteProductSerializer(serializers.ModelSerializer):
     base_price = serializers.DecimalField(max_digits=10, decimal_places=2)
     option_groups = SiteProductOptionGroupInputSerializer(many=True, write_only=True, required=False)
     images = SiteProductImageSerializer(many=True, read_only=True)
     category_name = serializers.CharField(source="category.name", read_only=True)
     tech_card_name = serializers.CharField(source="tech_card.name", read_only=True, allow_null=True)
+    flowwow_image = serializers.SerializerMethodField()
+    flowwow_listings = SiteProductFlowwowListingSerializer(many=True, required=False)
 
     class Meta:
         model = Product
@@ -422,10 +443,25 @@ class SiteProductSerializer(serializers.ModelSerializer):
             "tech_card_name",
             "position",
             "is_active",
+            "flowwow_publish",
+            "flowwow_image",
+            "flowwow_sub_category_id",
+            "flowwow_production_minutes",
+            "flowwow_width_cm",
+            "flowwow_height_cm",
+            "flowwow_composition",
+            "flowwow_stock",
+            "flowwow_min_order",
+            "flowwow_listings",
             "created_at",
             "option_groups",
             "images",
         ]
+
+    def get_flowwow_image(self, obj: Product) -> str | None:
+        if not obj.flowwow_image:
+            return None
+        return f"{public_base_url(self.context)}/{settings.MEDIA_URL}{obj.flowwow_image.name}"
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -445,23 +481,125 @@ class SiteProductSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         require_filled(attrs, "name", "Name is required in at least one language.")
+        self._validate_subcategory(attrs)
+        self._validate_listings(attrs)
+        if attrs.get("flowwow_publish"):
+            self._validate_flowwow_required(attrs)
         return attrs
+
+    def _validate_subcategory(self, attrs: dict) -> None:
+        if "flowwow_sub_category_id" not in attrs:
+            return
+        sub_category_id = attrs["flowwow_sub_category_id"]
+        if (
+            sub_category_id is not None
+            and not FlowwowSubcategory.objects.filter(sub_category_id=sub_category_id).exists()
+        ):
+            raise serializers.ValidationError("Unknown Flowwow subcategory.")
+        if self.instance is None:
+            return
+        if not self.instance.flowwow_listings.filter(flowwow_product_id__isnull=False).exists():
+            return
+        if sub_category_id != self.instance.flowwow_sub_category_id:
+            raise serializers.ValidationError("Flowwow subcategory cannot be changed after a card is created.")
+
+    def _weight_option_ids(self, attrs: dict) -> set[int]:
+        if "option_groups" in attrs:
+            group_ids = [row["option_group"] for row in attrs["option_groups"]]
+        elif self.instance is not None:
+            group_ids = list(
+                self.instance.product_option_groups.values_list("option_group_id", flat=True)
+            )
+        else:
+            group_ids = []
+        return set(
+            Option.objects.filter(
+                group_id__in=group_ids,
+                group__flowwow_role=OptionGroup.FLOWWOW_ROLE_WEIGHT,
+                is_active=True,
+            ).values_list("pk", flat=True)
+        )
+
+    def _listing_rows(self, attrs: dict) -> list[dict]:
+        if "flowwow_listings" in attrs:
+            return attrs["flowwow_listings"]
+        if self.instance is None:
+            return []
+        return [
+            {"option_id": row.option_id, "enabled": row.enabled}
+            for row in self.instance.flowwow_listings.all()
+        ]
+
+    def _validate_listings(self, attrs: dict) -> None:
+        if "flowwow_listings" not in attrs:
+            return
+        option_ids = self._weight_option_ids(attrs)
+        for row in attrs["flowwow_listings"]:
+            option_id = row["option_id"]
+            if option_ids:
+                if option_id not in option_ids:
+                    raise serializers.ValidationError("Unknown Flowwow weight option.")
+                continue
+            if option_id is not None:
+                raise serializers.ValidationError("Unknown Flowwow weight option.")
+
+    def _validate_flowwow_required(self, attrs: dict) -> None:
+        description = (attrs.get("description_ru") or "").strip()
+        composition = (attrs.get("flowwow_composition") or "").strip()
+        if attrs.get("flowwow_sub_category_id") is None:
+            raise serializers.ValidationError("Flowwow subcategory is required.")
+        if attrs.get("flowwow_production_minutes") is None:
+            raise serializers.ValidationError("Flowwow production time is required.")
+        if attrs.get("flowwow_width_cm") is None or attrs["flowwow_width_cm"] < 1:
+            raise serializers.ValidationError("Flowwow width is required.")
+        if attrs.get("flowwow_height_cm") is None or attrs["flowwow_height_cm"] < 1:
+            raise serializers.ValidationError("Flowwow height is required.")
+        if not composition:
+            raise serializers.ValidationError("Flowwow composition is required.")
+        if attrs.get("flowwow_stock") is None or attrs["flowwow_stock"] < 1:
+            raise serializers.ValidationError("Flowwow stock is required.")
+        min_order = attrs.get("flowwow_min_order")
+        if min_order is None or min_order < 1 or min_order > 15:
+            raise serializers.ValidationError("Flowwow minimum order must be from 1 to 15.")
+        if not description:
+            raise serializers.ValidationError("Russian description is required for Flowwow.")
+        option_ids = self._weight_option_ids(attrs)
+        enabled = [row for row in self._listing_rows(attrs) if row["enabled"]]
+        if not enabled:
+            raise serializers.ValidationError("Select at least one Flowwow card.")
+        for row in enabled:
+            option_id = row["option_id"]
+            if option_id is None:
+                weight = attrs.get("weight_kg")
+                if weight is None and self.instance is not None and "weight_kg" not in attrs:
+                    weight = self.instance.weight_kg
+            else:
+                weight = Option.objects.get(pk=option_id).weight_kg
+            if weight is None:
+                raise serializers.ValidationError("Flowwow listing weight is required.")
+            if option_ids and option_id not in option_ids:
+                raise serializers.ValidationError("Unknown Flowwow weight option.")
 
     @transaction.atomic
     def create(self, validated_data):
         option_groups = validated_data.pop("option_groups", [])
+        listings = validated_data.pop("flowwow_listings", [])
         instance = Product.objects.create(**validated_data)
         self._save_option_groups(instance, option_groups)
+        self._save_listings(instance, listings)
         schedule_translation([instance, *instance.images.all()])
         return instance
 
     @transaction.atomic
     def update(self, instance, validated_data):
         option_groups = validated_data.pop("option_groups", [])
+        listings = validated_data.pop("flowwow_listings", None)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
         self._save_option_groups(instance, option_groups)
+        if listings is not None:
+            self._save_listings(instance, listings)
         schedule_translation([instance, *instance.images.all()])
         return instance
 
@@ -474,6 +612,21 @@ class SiteProductSerializer(serializers.ModelSerializer):
                 position=row["position"],
                 is_required=row.get("is_required"),
             )
+
+    def _save_listings(self, product: Product, rows: list[dict]) -> None:
+        for row in rows:
+            option_id = row["option_id"]
+            listing = ProductFlowwowListing.objects.filter(product=product, option_id=option_id).first()
+            if listing is None:
+                ProductFlowwowListing.objects.create(
+                    product=product,
+                    option_id=option_id,
+                    enabled=row["enabled"],
+                    offer_id=flowwow_offer_id(product.pk, option_id),
+                )
+                continue
+            listing.enabled = row["enabled"]
+            listing.save(update_fields=["enabled"])
 
 
 class SiteProductImageUploadSerializer(serializers.Serializer):

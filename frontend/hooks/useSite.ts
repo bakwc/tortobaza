@@ -123,6 +123,13 @@ export function useSiteTechCards() {
   });
 }
 
+export function useSiteFlowwowSubcategories() {
+  return useQuery({
+    queryKey: ["site", "flowwow-subcategories"],
+    queryFn: () => api.listSiteFlowwowSubcategories(),
+  });
+}
+
 export function useSiteTranslation() {
   return useMutation({
     mutationFn: (body: SiteTranslationBody) => api.translateSite(body),

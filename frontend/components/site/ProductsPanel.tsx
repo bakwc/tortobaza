@@ -26,6 +26,7 @@ import { useCan } from "@/hooks/useAuth";
 import {
   matchesVisibility,
   useSiteCategories,
+  useSiteFlowwowSubcategories,
   useSiteOptionGroups,
   useSiteProductDetail,
   useSiteProducts,
@@ -34,13 +35,61 @@ import {
   useVisibility,
 } from "@/hooks/useSite";
 import { Link } from "@/i18n/navigation";
+import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api/client";
-import type { SiteProduct, SiteProductBody, SiteProductListItem } from "@/lib/api/site-schemas";
+import type {
+  SiteFlowwowListing,
+  SiteOptionGroup,
+  SiteProduct,
+  SiteProductBody,
+  SiteProductListItem,
+} from "@/lib/api/site-schemas";
 import { isWeightOptionGroup } from "@/lib/weightGroup";
 
 const PRODUCT_FIELDS = ["name", "description"] as const;
 
-type ProductDraft = SiteProductBody & { id: number | null };
+type ProductDraft = Omit<SiteProductBody, "flowwow_listings"> & {
+  id: number | null;
+  flowwow_listings: SiteFlowwowListing[];
+};
+
+function emptyFlowwowListing(option: number | null): SiteFlowwowListing {
+  return {
+    option,
+    enabled: false,
+    offer_id: "",
+    flowwow_product_id: null,
+    last_error: "",
+    synced_at: null,
+  };
+}
+
+function flowwowCards(draft: ProductDraft, groups: SiteOptionGroup[]) {
+  const linked = new Set(draft.option_groups.map((row) => row.option_group));
+  const options = groups
+    .filter((group) => linked.has(group.id) && group.flowwow_role === "weight")
+    .flatMap((group) => group.options.filter((option) => option.is_active));
+  const byOption = new Map(draft.flowwow_listings.map((row) => [row.option, row]));
+  if (options.length === 0) {
+    return [
+      {
+        option: null,
+        label: "",
+        listing: byOption.get(null) ?? emptyFlowwowListing(null),
+      },
+    ];
+  }
+  return options.map((option) => ({
+    option: option.id,
+    label: option.name_ru || option.name_en,
+    listing: byOption.get(option.id) ?? emptyFlowwowListing(option.id),
+  }));
+}
+
+function optionalNumber(value: string): number | null {
+  if (value.trim() === "") return null;
+  return Number(value);
+}
 
 function slugify(value: string): string {
   return value
@@ -69,6 +118,15 @@ function draftFrom(row: SiteProduct | null, categories: { id: number }[]): Produ
       tech_card: null,
       position: 0,
       is_active: true,
+      flowwow_publish: false,
+      flowwow_sub_category_id: null,
+      flowwow_production_minutes: null,
+      flowwow_width_cm: null,
+      flowwow_height_cm: null,
+      flowwow_composition: "",
+      flowwow_stock: null,
+      flowwow_min_order: null,
+      flowwow_listings: [],
       option_groups: [],
     };
   }
@@ -88,6 +146,15 @@ function draftFrom(row: SiteProduct | null, categories: { id: number }[]): Produ
     tech_card: row.tech_card,
     position: row.position,
     is_active: row.is_active,
+    flowwow_publish: row.flowwow_publish,
+    flowwow_sub_category_id: row.flowwow_sub_category_id,
+    flowwow_production_minutes: row.flowwow_production_minutes,
+    flowwow_width_cm: row.flowwow_width_cm,
+    flowwow_height_cm: row.flowwow_height_cm,
+    flowwow_composition: row.flowwow_composition,
+    flowwow_stock: row.flowwow_stock,
+    flowwow_min_order: row.flowwow_min_order,
+    flowwow_listings: row.flowwow_listings,
     option_groups: row.option_groups.map((link) => ({
       option_group: link.option_group,
       position: link.position,
@@ -165,6 +232,11 @@ export function ProductsPanel() {
   const categories = useSiteCategories();
   const optionGroups = useSiteOptionGroups();
   const techCards = useSiteTechCards();
+  const flowwowSubcategories = useSiteFlowwowSubcategories();
+  const [flowwowFile, setFlowwowFile] = useState<File | null>(null);
+  const [flowwowRemove, setFlowwowRemove] = useState(false);
+  const [flowwowPreview, setFlowwowPreview] = useState<string | null>(null);
+  const flowwowFileRef = useRef<HTMLInputElement>(null);
   const translate = useSiteTranslation();
   const products = useSiteProducts({ category: categoryFilter, search });
   const allCategories = categories.list.data ?? [];
@@ -192,6 +264,9 @@ export function ProductsPanel() {
     products.remove.reset();
     translate.reset();
     setDeletePrompt(null);
+    setFlowwowFile(null);
+    setFlowwowRemove(false);
+    setFlowwowPreview(null);
     if (row === null) {
       setEditingId(null);
       setDraft(draftFrom(null, categories.list.data ?? []));
@@ -205,6 +280,9 @@ export function ProductsPanel() {
     setEditingId(null);
     setDraft(null);
     setDeletePrompt(null);
+    setFlowwowFile(null);
+    setFlowwowRemove(false);
+    setFlowwowPreview(null);
   };
 
   const activeDraft = useMemo(() => {
@@ -236,6 +314,12 @@ export function ProductsPanel() {
   }, [optionGroups.list.data, activeDraft]);
 
   const productDetail = detail.data;
+  const flowwowShown = flowwowRemove
+    ? null
+    : (flowwowPreview ?? productDetail?.flowwow_image ?? null);
+  const flowwowSubcategoryLocked = (productDetail?.flowwow_listings ?? []).some(
+    (row) => row.flowwow_product_id !== null,
+  );
 
   return (
     <div className="grid gap-6">
@@ -334,6 +418,7 @@ export function ProductsPanel() {
           submitLabel={canEdit && activeDraft ? t("save") : null}
           onSubmit={() => {
             if (!activeDraft) return;
+            const cards = flowwowCards(activeDraft, optionGroups.list.data ?? []);
             const body: SiteProductBody = {
               slug: activeDraft.slug,
               name_en: activeDraft.name_en,
@@ -349,12 +434,41 @@ export function ProductsPanel() {
               tech_card: activeDraft.tech_card,
               position: activeDraft.position,
               is_active: activeDraft.is_active,
+              flowwow_publish: activeDraft.flowwow_publish,
+              flowwow_sub_category_id: activeDraft.flowwow_sub_category_id,
+              flowwow_production_minutes: activeDraft.flowwow_production_minutes,
+              flowwow_width_cm: activeDraft.flowwow_width_cm,
+              flowwow_height_cm: activeDraft.flowwow_height_cm,
+              flowwow_composition: activeDraft.flowwow_composition,
+              flowwow_stock: activeDraft.flowwow_stock,
+              flowwow_min_order: activeDraft.flowwow_min_order,
               option_groups: activeDraft.option_groups,
+              flowwow_listings: cards.map((card) => ({
+                option: card.option,
+                enabled: card.listing.enabled,
+              })),
             };
+            const flowwowFileToUpload = flowwowFile;
+            const removeFlowwowImage = flowwowRemove;
             setImageError(null);
             void (async () => {
               const saved = await products.save.mutateAsync({ id: activeDraft.id, body });
               await flushImagesRef.current?.(saved.id);
+              if (removeFlowwowImage && saved.flowwow_image) {
+                await api.deleteSiteProductFlowwowImage(saved.id);
+              }
+              if (flowwowFileToUpload) {
+                await api.uploadSiteProductFlowwowImage(saved.id, flowwowFileToUpload);
+              }
+              const shouldSync =
+                body.flowwow_publish ||
+                saved.flowwow_listings.some((row) => row.flowwow_product_id !== null);
+              if (shouldSync) {
+                await api.syncSiteProductFlowwow(saved.id);
+              }
+              setFlowwowFile(null);
+              setFlowwowRemove(false);
+              setFlowwowPreview(null);
               if (activeDraft.id === null) {
                 setEditingId(saved.id);
                 setDraft(null);
@@ -636,6 +750,192 @@ export function ProductsPanel() {
                 </div>
               );
             })}
+          </div>
+          <div className="mt-8 grid gap-4 border-t border-[var(--line)] pt-6">
+            <p className="font-medium text-[var(--ink)]">{t("flowwow")}</p>
+            <CheckboxField
+              label={t("flowwowPublish")}
+              checked={activeDraft.flowwow_publish}
+              onChange={(checked) =>
+                setDraft((row) => ({ ...(row ?? activeDraft), flowwow_publish: checked }))
+              }
+            />
+            <Field label={t("flowwowImage")}>
+              <p className="mb-2 text-sm text-[var(--muted-2)]">{t("flowwowImageHint")}</p>
+              {flowwowShown ? (
+                <img src={flowwowShown} alt="" className="mb-2 h-32 w-32 rounded-xl object-cover" />
+              ) : null}
+              <input
+                ref={flowwowFileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  setFlowwowFile(file);
+                  setFlowwowRemove(false);
+                  setFlowwowPreview(file ? URL.createObjectURL(file) : null);
+                  event.target.value = "";
+                }}
+              />
+              <div className="flex gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => flowwowFileRef.current?.click()}>
+                  {t("uploadImage")}
+                </Button>
+                {flowwowShown ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setFlowwowFile(null);
+                      setFlowwowPreview(null);
+                      setFlowwowRemove(true);
+                    }}
+                  >
+                    {t("removeImage")}
+                  </Button>
+                ) : null}
+              </div>
+            </Field>
+            <Field label={t("flowwowSubcategory")}>
+              <fieldset disabled={flowwowSubcategoryLocked} className="min-w-0 border-0 p-0">
+                <SearchSelect
+                  options={(flowwowSubcategories.data ?? []).map((row) => ({
+                    value: String(row.sub_category_id),
+                    label: `${row.category_name} / ${row.name}`,
+                  }))}
+                  value={
+                    activeDraft.flowwow_sub_category_id === null
+                      ? ""
+                      : String(activeDraft.flowwow_sub_category_id)
+                  }
+                  onChange={(value) =>
+                    setDraft((row) => ({
+                      ...(row ?? activeDraft),
+                      flowwow_sub_category_id: value === "" ? null : Number(value),
+                    }))
+                  }
+                  placeholder={t("flowwowSubcategory")}
+                  required={false}
+                  name={null}
+                  className=""
+                  onCreate={null}
+                  createPending={false}
+                  keepSelectedOnDigit={false}
+                />
+              </fieldset>
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t("flowwowProductionMinutes")}>
+                <Input
+                  inputMode="numeric"
+                  value={activeDraft.flowwow_production_minutes ?? ""}
+                  onChange={(event) =>
+                    setDraft((row) => ({
+                      ...(row ?? activeDraft),
+                      flowwow_production_minutes: optionalNumber(event.target.value),
+                    }))
+                  }
+                />
+              </Field>
+              <Field label={t("flowwowStock")}>
+                <Input
+                  inputMode="numeric"
+                  value={activeDraft.flowwow_stock ?? ""}
+                  onChange={(event) =>
+                    setDraft((row) => ({
+                      ...(row ?? activeDraft),
+                      flowwow_stock: optionalNumber(event.target.value),
+                    }))
+                  }
+                />
+              </Field>
+              <Field label={t("flowwowWidth")}>
+                <Input
+                  inputMode="numeric"
+                  value={activeDraft.flowwow_width_cm ?? ""}
+                  onChange={(event) =>
+                    setDraft((row) => ({
+                      ...(row ?? activeDraft),
+                      flowwow_width_cm: optionalNumber(event.target.value),
+                    }))
+                  }
+                />
+              </Field>
+              <Field label={t("flowwowHeight")}>
+                <Input
+                  inputMode="numeric"
+                  value={activeDraft.flowwow_height_cm ?? ""}
+                  onChange={(event) =>
+                    setDraft((row) => ({
+                      ...(row ?? activeDraft),
+                      flowwow_height_cm: optionalNumber(event.target.value),
+                    }))
+                  }
+                />
+              </Field>
+              <Field label={t("flowwowMinOrder")}>
+                <Input
+                  inputMode="numeric"
+                  value={activeDraft.flowwow_min_order ?? ""}
+                  onChange={(event) =>
+                    setDraft((row) => ({
+                      ...(row ?? activeDraft),
+                      flowwow_min_order: optionalNumber(event.target.value),
+                    }))
+                  }
+                />
+              </Field>
+            </div>
+            <Field label={t("flowwowComposition")}>
+              <Textarea
+                rows={3}
+                value={activeDraft.flowwow_composition}
+                onChange={(event) =>
+                  setDraft((row) => ({
+                    ...(row ?? activeDraft),
+                    flowwow_composition: event.target.value,
+                  }))
+                }
+              />
+            </Field>
+            <div className="grid gap-3">
+              {flowwowCards(activeDraft, optionGroups.list.data ?? []).map((card) => (
+                <div
+                  key={card.option ?? "base"}
+                  className="grid gap-1 rounded-2xl border border-[var(--line)] px-3 py-2"
+                >
+                  <CheckboxField
+                    label={card.label || t("flowwowCard")}
+                    checked={card.listing.enabled}
+                    onChange={(checked) =>
+                      setDraft((row) => {
+                        const base = row ?? activeDraft;
+                        const cards = flowwowCards(base, optionGroups.list.data ?? []);
+                        return {
+                          ...base,
+                          flowwow_listings: cards.map((item) =>
+                            item.option === card.option
+                              ? { ...item.listing, option: item.option, enabled: checked }
+                              : item.listing,
+                          ),
+                        };
+                      })
+                    }
+                  />
+                  {card.listing.flowwow_product_id !== null ? (
+                    <p className="text-sm text-[var(--muted-2)]">#{card.listing.flowwow_product_id}</p>
+                  ) : null}
+                  {card.listing.synced_at ? (
+                    <p className="text-sm text-[var(--muted-2)]">{card.listing.synced_at}</p>
+                  ) : null}
+                  {card.listing.last_error ? (
+                    <p className="text-sm text-red-700">{card.listing.last_error}</p>
+                  ) : null}
+                </div>
+              ))}
+            </div>
           </div>
           <div className="mt-8 border-t border-[var(--line)] pt-6">
             <ProductImagesEditor

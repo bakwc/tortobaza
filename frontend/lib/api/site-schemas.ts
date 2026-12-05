@@ -117,6 +117,7 @@ export const SiteOptionGroupSchema = z.object({
   selection_type: z.enum(["single", "multi"]),
   is_required_default: z.boolean(),
   affects_production: z.boolean(),
+  flowwow_role: z.enum(["none", "weight", "filling"]),
   min_selections: z.number(),
   max_selections: z.number().nullable(),
   options: z.array(SiteOptionSchema),
@@ -139,6 +140,22 @@ export const SiteProductOptionGroupSchema = z.object({
   option_group_name: blankString,
   position: z.number(),
   is_required: z.boolean().nullable(),
+});
+
+export const SiteFlowwowListingSchema = z.object({
+  option: z.number().nullable(),
+  enabled: z.boolean(),
+  offer_id: z.string(),
+  flowwow_product_id: z.number().nullable(),
+  last_error: z.string(),
+  synced_at: z.string().nullable(),
+});
+
+export const SiteFlowwowSubcategorySchema = z.object({
+  sub_category_id: z.number(),
+  category_id: z.number(),
+  category_name: z.string(),
+  name: z.string(),
 });
 
 export const SiteProductListItemSchema = z.object({
@@ -173,6 +190,16 @@ export const SiteProductSchema = z.object({
   tech_card_name: z.string().nullable(),
   position: z.number(),
   is_active: z.boolean(),
+  flowwow_publish: z.boolean(),
+  flowwow_image: z.string().nullable(),
+  flowwow_sub_category_id: z.number().nullable(),
+  flowwow_production_minutes: z.number().nullable(),
+  flowwow_width_cm: z.number().nullable(),
+  flowwow_height_cm: z.number().nullable(),
+  flowwow_composition: z.string(),
+  flowwow_stock: z.number().nullable(),
+  flowwow_min_order: z.number().nullable(),
+  flowwow_listings: z.array(SiteFlowwowListingSchema),
   created_at: z.string(),
   option_groups: z.array(SiteProductOptionGroupSchema),
   images: z.array(SiteProductImageSchema),
@@ -222,6 +249,8 @@ export type SiteOption = z.infer<typeof SiteOptionSchema>;
 export type SiteModifierChoice = z.infer<typeof SiteModifierChoiceSchema>;
 export type SiteProductListItem = z.infer<typeof SiteProductListItemSchema>;
 export type SiteProduct = z.infer<typeof SiteProductSchema>;
+export type SiteFlowwowListing = z.infer<typeof SiteFlowwowListingSchema>;
+export type SiteFlowwowSubcategory = z.infer<typeof SiteFlowwowSubcategorySchema>;
 export type SiteProductImage = z.infer<typeof SiteProductImageSchema>;
 export type SiteCroppedImage = z.infer<typeof SiteCroppedImageSchema>;
 export type SiteTechCardChoice = z.infer<typeof SiteTechCardChoiceSchema>;
@@ -241,11 +270,22 @@ export type SiteOptionGroupBody = Omit<SiteOptionGroup, "id" | "options"> & {
 };
 export type SiteProductBody = Omit<
   SiteProduct,
-  "id" | "category_name" | "tech_card_name" | "created_at" | "images" | "option_groups"
+  | "id"
+  | "category_name"
+  | "tech_card_name"
+  | "created_at"
+  | "images"
+  | "option_groups"
+  | "flowwow_image"
+  | "flowwow_listings"
 > & {
   option_groups: Array<{
     option_group: number;
     position: number;
     is_required: boolean | null;
+  }>;
+  flowwow_listings: Array<{
+    option: number | null;
+    enabled: boolean;
   }>;
 };

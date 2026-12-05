@@ -28,12 +28,15 @@ from catalog.site_serializers import (
     SiteProductImagePatchSerializer,
     SiteProductImageReorderSerializer,
     SiteProductImageSerializer,
+    SiteFlowwowSubcategorySerializer,
     SiteProductImageUploadSerializer,
     SiteProductListSerializer,
     SiteProductSerializer,
     SiteTechCardChoiceSerializer,
     SiteTranslationRequestSerializer,
 )
+from crm.flowwow_publish import archive_flowwow_listings, publish_product
+from crm.models import FlowwowSubcategory
 from menu.models import Modifier, TechCard
 
 
@@ -291,13 +294,19 @@ class SiteProductListView(SiteListView):
         return qs.order_by("category__position", "category__name", "position", "-created_at")
 
 
+def product_detail_queryset():
+    return Product.objects.select_related("category", "tech_card").prefetch_related(
+        "images",
+        "product_option_groups__option_group",
+        "flowwow_listings",
+    )
+
+
 class SiteProductDetailView(SiteDetailView):
     serializer_class = SiteProductSerializer
 
     def get_queryset(self):
-        return Product.objects.select_related("category", "tech_card").prefetch_related(
-            "images", "product_option_groups__option_group"
-        )
+        return product_detail_queryset()
 
     @transaction.atomic
     def delete(self, request, pk: int):
@@ -320,8 +329,52 @@ class SiteProductDetailView(SiteDetailView):
             )
         if cart_items:
             CartItem.objects.filter(pk__in=[item.pk for item in cart_items]).delete()
+        archive_flowwow_listings(product)
         product.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SiteProductFlowwowImageView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("catalog")]
+
+    def post(self, request, pk: int):
+        product = get_object_or_404(product_detail_queryset(), pk=pk)
+        serializer = SiteImageUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if product.flowwow_image:
+            product.flowwow_image.delete(save=False)
+        product.flowwow_image = serializer.validated_data["image"]
+        product.save(update_fields=["flowwow_image"])
+        return Response(SiteProductSerializer(product, context=serializer_context(request)).data)
+
+    def delete(self, request, pk: int):
+        product = get_object_or_404(Product, pk=pk)
+        if product.flowwow_image:
+            product.flowwow_image.delete(save=False)
+            product.flowwow_image = ""
+            product.save(update_fields=["flowwow_image"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SiteProductFlowwowSyncView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("catalog")]
+
+    def post(self, request, pk: int):
+        product = get_object_or_404(Product, pk=pk)
+        publish_product(product)
+        product = get_object_or_404(product_detail_queryset(), pk=pk)
+        return Response(SiteProductSerializer(product, context=serializer_context(request)).data)
+
+
+class SiteFlowwowSubcategoryListView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("catalog")]
+
+    def get(self, request):
+        rows = FlowwowSubcategory.objects.all()
+        return Response(SiteFlowwowSubcategorySerializer(rows, many=True).data)
 
 
 class SiteProductImageCreateView(APIView):

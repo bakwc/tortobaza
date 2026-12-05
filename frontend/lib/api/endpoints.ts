@@ -2,6 +2,7 @@ import { ApiError } from "./client";
 import {
   SiteCategoryLandingSchema,
   SiteCategorySchema,
+  SiteFlowwowSubcategorySchema,
   SiteModifierChoiceSchema,
   SiteOptionGroupSchema,
   SiteProductImageSchema,
@@ -1432,6 +1433,29 @@ export function endpoints(fetcher: Fetcher) {
     async listSiteTechCards(): Promise<import("./site-schemas").SiteTechCardChoice[]> {
       const raw = await fetcher<unknown>("/api/site/tech-cards/");
       return parse(z.array(SiteTechCardChoiceSchema), raw);
+    },
+    async listSiteFlowwowSubcategories(): Promise<import("./site-schemas").SiteFlowwowSubcategory[]> {
+      const raw = await fetcher<unknown>("/api/site/flowwow/subcategories/");
+      return parse(z.array(SiteFlowwowSubcategorySchema), raw);
+    },
+    async uploadSiteProductFlowwowImage(
+      id: number,
+      file: File,
+    ): Promise<import("./site-schemas").SiteProduct> {
+      const body = new FormData();
+      body.append("image", file);
+      const raw = await fetcher<unknown>(`/api/site/products/${id}/flowwow-image/`, {
+        method: "POST",
+        body,
+      });
+      return parse(SiteProductSchema, raw);
+    },
+    async deleteSiteProductFlowwowImage(id: number): Promise<void> {
+      await fetcher<void>(`/api/site/products/${id}/flowwow-image/`, { method: "DELETE" });
+    },
+    async syncSiteProductFlowwow(id: number): Promise<import("./site-schemas").SiteProduct> {
+      const raw = await fetcher<unknown>(`/api/site/products/${id}/flowwow-sync/`, { method: "POST" });
+      return parse(SiteProductSchema, raw);
     },
     async translateSite(body: SiteTranslationBody): Promise<SiteTranslation> {
       const raw = await fetcher<unknown>("/api/site/translate/", {
