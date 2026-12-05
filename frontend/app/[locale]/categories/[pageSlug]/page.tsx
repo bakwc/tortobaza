@@ -169,6 +169,11 @@ export default async function CategoryPage({
                 {tCatalog("deliveryTierSameDayCutoff")}
               </p>
             ) : null}
+            {tier === "express" ? (
+              <p className="mt-2 text-sm text-[var(--muted-2)]">
+                {tCatalog("deliveryTierExpressHours")}
+              </p>
+            ) : null}
             {description ? (
               <p className="mt-4 max-w-3xl text-base leading-relaxed text-[var(--ink)]/75">
                 {description}

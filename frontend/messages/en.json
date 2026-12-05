@@ -72,6 +72,7 @@
       "plus_3": "Delivery in 3 days"
     },
     "deliveryTierSameDayCutoff": "* when ordered before 15:00",
+    "deliveryTierExpressHours": "* orders accepted from 11:00 to 20:15",
     "allCategories": "All categories",
     "breadcrumbsAria": "Breadcrumb",
     "viewCategory": "View category",

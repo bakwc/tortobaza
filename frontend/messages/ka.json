@@ -72,6 +72,7 @@
       "plus_3": "მიწოდება 3 დღეში"
     },
     "deliveryTierSameDayCutoff": "* შეკვეთისას 15:00-მდე",
+    "deliveryTierExpressHours": "* შეკვეთები მიიღება 11:00-დან 20:15-მდე",
     "allCategories": "ყველა კატეგორია",
     "breadcrumbsAria": "ნავიგაცია",
     "viewCategory": "კატეგორიის ნახვა",

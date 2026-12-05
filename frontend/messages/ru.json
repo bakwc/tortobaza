@@ -72,6 +72,7 @@
       "plus_3": "Доставка в течение 3 дней"
     },
     "deliveryTierSameDayCutoff": "* при заказе до 15.00",
+    "deliveryTierExpressHours": "* заказы принимаются с 11:00 до 20:15",
     "allCategories": "Все категории",
     "breadcrumbsAria": "Хлебные крошки",
     "viewCategory": "Смотреть категорию",
