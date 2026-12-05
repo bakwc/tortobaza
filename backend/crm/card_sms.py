@@ -142,7 +142,7 @@ def fetch_recent_test_messages(now: datetime) -> list[InboxMessage]:
     since = now - WINDOW
     client = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT)
     client.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
-    client.select("INBOX")
+    client.select("Spends")
     typ, data = client.search(None, "SINCE", _imap_date(since), "SUBJECT", SUBJECT)
     if typ != "OK":
         raise RuntimeError(typ)
