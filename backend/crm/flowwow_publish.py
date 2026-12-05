@@ -92,7 +92,7 @@ def _send_offers(path: str, product: Product, listings: list[ProductFlowwowListi
         return set()
     titles = [title for title, _modifiers in _filling_rows(product)]
     images = _image_urls(product)
-    payload = _post(path, [_offer(product, row, titles, images) for row in listings])
+    payload = _post(path, {"products": [_offer(product, row, titles, images) for row in listings]})
     return _apply_offers(product, listings, payload, titles)
 
 
@@ -265,5 +265,9 @@ def _post(path: str, body) -> dict:
         },
         timeout=60,
     )
-    response.raise_for_status()
+    if not response.ok:
+        raise requests.HTTPError(
+            f"Flowwow {path} {response.status_code}: {response.text}",
+            response=response,
+        )
     return response.json()

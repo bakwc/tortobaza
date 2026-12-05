@@ -31,7 +31,7 @@ _SHOP_ID = "395006"
 def _response(payload: dict) -> MagicMock:
     response = MagicMock()
     response.json.return_value = payload
-    response.raise_for_status = MagicMock()
+    response.ok = True
     return response
 
 
@@ -154,13 +154,13 @@ class FlowwowPublishTests(TestCase):
             self.assertNotIn("offersMappings", url)
             calls.append((url, kwargs["json"]))
             if url.endswith("/products/create"):
-                offer_id = kwargs["json"][0]["offerId"]
+                offer_id = kwargs["json"]["products"][0]["offerId"]
                 return _response({"data": [{"offerId": offer_id, "productId": 501}], "errors": []})
             raise AssertionError(url)
 
         mock_post.side_effect = post
         publish_product(self.product)
-        offer = self._offer(calls, "/products/create")[0]
+        offer = self._offer(calls, "/products/create")["products"][0]
         self.assertEqual(offer["offerId"], self.listing.offer_id)
         self.assertEqual(offer["productType"], 1)
         self.assertEqual(offer["subCategoryId"], 385)
@@ -199,12 +199,12 @@ class FlowwowPublishTests(TestCase):
 
         def post(url, **kwargs):
             calls.append((url, kwargs["json"]))
-            offer_id = kwargs["json"][0]["offerId"]
+            offer_id = kwargs["json"]["products"][0]["offerId"]
             return _response({"data": [{"offerId": offer_id, "productId": 502}], "errors": []})
 
         mock_post.side_effect = post
         publish_product(self.product)
-        images = self._offer(calls, "/products/create")[0]["images"]
+        images = self._offer(calls, "/products/create")["products"][0]["images"]
         self.assertEqual(len(images), 1)
         self.assertIn("/media/", images[0])
         self.assertNotIn("/api/img/", images[0])
@@ -226,7 +226,7 @@ class FlowwowPublishTests(TestCase):
 
         mock_post.side_effect = post
         publish_product(self.product)
-        offer = self._offer(calls, "/products/update")[0]
+        offer = self._offer(calls, "/products/update")["products"][0]
         self.assertEqual(offer["offerId"], self.listing.offer_id)
         self.assertEqual(offer["price"], "115.00")
         self.assertEqual(offer["volume"]["val"], 600)
