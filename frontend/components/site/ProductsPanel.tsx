@@ -934,7 +934,7 @@ export function ProductsPanel() {
               </p>
             </Field>
             <div className="grid gap-3">
-              {flowwowCards(activeDraft, optionGroups.list.data ?? []).map((card) => (
+              {flowwowCards(activeDraft, optionGroups.list.data ?? []).map((card, _index, allCards) => (
                 <div
                   key={card.option ?? "base"}
                   className="grid gap-1 rounded-2xl border border-[var(--line)] px-3 py-2"
@@ -942,6 +942,10 @@ export function ProductsPanel() {
                   <CheckboxField
                     label={card.label || t("flowwowCard")}
                     checked={card.listing.enabled}
+                    disabled={
+                      card.listing.enabled &&
+                      allCards.filter((item) => item.listing.enabled).length === 1
+                    }
                     onChange={(checked) =>
                       setDraft((row) => {
                         const base = row ?? activeDraft;
