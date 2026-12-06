@@ -42,6 +42,8 @@ from attendance.salary import (
     compute_month_salaries,
     compute_salary,
 )
+from catalog.crop import crop_tuple
+from catalog.models import Product
 from catalog.responsive_urls import detail_image, gallery_image
 from crm.analytics import client_order_counts, client_orders
 from crm.analytics import clients as analytics_clients
@@ -348,6 +350,43 @@ class CrmOrderMapView(APIView):
         serializer = CrmMapOrderSerializer(payloads, many=True)
         response_range = range_key if range_key is not None else "today"
         return Response({"range": response_range, "orders": serializer.data})
+
+
+def fallback_order_images(order: CrmOrder, public_base_url: str) -> list[dict[str, str]]:
+    images: list[dict[str, str]] = []
+    seen: set[int] = set()
+    tech_card_ids = (
+        order.items.exclude(tech_card_id=None)
+        .order_by("position", "id")
+        .values_list("tech_card_id", flat=True)
+    )
+    for tech_card_id in tech_card_ids:
+        if tech_card_id in seen:
+            continue
+        seen.add(tech_card_id)
+        product = (
+            Product.objects.filter(tech_card_id=tech_card_id)
+            .order_by("-is_active", "position", "id")
+            .first()
+        )
+        if product is None:
+            continue
+        image = product.images.order_by("position", "id").first()
+        if image is None:
+            continue
+        crop = crop_tuple(image.crop_left, image.crop_top, image.crop_size)
+        images.append(detail_image(image.image.name, public_base_url, crop))
+    return images
+
+
+class CrmOrderFallbackImageView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, CrmOrderWritePermission]
+
+    def get(self, request, pk: int):
+        order = get_object_or_404(live_orders(), pk=pk)
+        public_base_url = request.build_absolute_uri("/").rstrip("/")
+        return Response({"images": fallback_order_images(order, public_base_url)})
 
 
 class CrmOrderDetailView(APIView):

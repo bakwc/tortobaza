@@ -38,6 +38,7 @@ from crm.views import (
     CrmGalleryView,
     CrmOrderDetailView,
     CrmOrderEventsView,
+    CrmOrderFallbackImageView,
     CrmOrderItemCostView,
     CrmOrderListView,
     CrmOrderPaymentLinkView,
@@ -163,6 +164,11 @@ urlpatterns = [
         name="crm-order-client",
     ),
     path("crm/orders/<int:pk>/", CrmOrderDetailView.as_view(), name="crm-order-detail"),
+    path(
+        "crm/orders/<int:pk>/fallback-image/",
+        CrmOrderFallbackImageView.as_view(),
+        name="crm-order-fallback-image",
+    ),
     path(
         "crm/orders/<int:pk>/payment-link/",
         CrmOrderPaymentLinkView.as_view(),
