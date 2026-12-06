@@ -144,10 +144,6 @@ def _ceiling_to_half_hour(local_dt: datetime) -> datetime:
     return floored + timedelta(minutes=30)
 
 
-def _time_plus_hour(start: time) -> time:
-    return (datetime.combine(date.min, start) + timedelta(hours=1)).time()
-
-
 def express_slots_for_date(
     day: date,
     local_now: datetime,
@@ -181,7 +177,8 @@ def express_slots_for_date(
     while cursor <= last:
         start = cursor.time()
         if start >= first_start:
-            slots.append(TimeSlotRepr(start_time=start, end_time=_time_plus_hour(start)))
+            end = (cursor + EXPRESS_SLOT_STEP).time()
+            slots.append(TimeSlotRepr(start_time=start, end_time=end))
         cursor += EXPRESS_SLOT_STEP
     return slots
 

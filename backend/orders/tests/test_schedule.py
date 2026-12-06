@@ -332,7 +332,7 @@ class ScheduleRulesTests(TestCase):
         self.assertEqual(opts["dates"][0]["date"], "2026-05-21")
         self.assertEqual(
             opts["dates"][0]["slots"][0],
-            {"start_time": "12:30", "end_time": "13:30"},
+            {"start_time": "12:30", "end_time": "13:00"},
         )
 
     @patch("django.utils.timezone.now")
@@ -342,7 +342,7 @@ class ScheduleRulesTests(TestCase):
         opts = build_fulfillment_options(self.cart)
         self.assertEqual(
             opts["dates"][0]["slots"][0],
-            {"start_time": "16:00", "end_time": "17:00"},
+            {"start_time": "16:00", "end_time": "16:30"},
         )
 
     @patch("django.utils.timezone.now")
@@ -353,7 +353,7 @@ class ScheduleRulesTests(TestCase):
         self.assertEqual(opts["dates"][0]["date"], "2026-05-21")
         self.assertEqual(
             opts["dates"][0]["slots"],
-            [{"start_time": "21:30", "end_time": "22:30"}],
+            [{"start_time": "21:30", "end_time": "22:00"}],
         )
 
     @patch("django.utils.timezone.now")
@@ -365,8 +365,8 @@ class ScheduleRulesTests(TestCase):
         opts = build_fulfillment_options(self.cart)
         self.assertEqual(opts["dates"][0]["date"], "2026-05-22")
         slots = opts["dates"][0]["slots"]
-        self.assertEqual(slots[0], {"start_time": "12:30", "end_time": "13:30"})
-        self.assertEqual(slots[-1], {"start_time": "21:30", "end_time": "22:30"})
+        self.assertEqual(slots[0], {"start_time": "12:30", "end_time": "13:00"})
+        self.assertEqual(slots[-1], {"start_time": "21:30", "end_time": "22:00"})
 
     @patch("django.utils.timezone.now")
     def test_express_with_same_day_uses_hourly_slots(self, mock_now):
@@ -386,7 +386,7 @@ class ScheduleRulesTests(TestCase):
         self._add_item(self.prod_all_day)
         opts = build_fulfillment_options(self.cart)
         slots = opts["dates"][0]["slots"]
-        self.assertEqual(slots[0], {"start_time": "12:30", "end_time": "13:30"})
+        self.assertEqual(slots[0], {"start_time": "12:30", "end_time": "13:00"})
         self.assertTrue(any(slot["start_time"] == "16:30" for slot in slots))
 
     @patch("django.utils.timezone.now")
@@ -398,7 +398,7 @@ class ScheduleRulesTests(TestCase):
             "slot",
             date(2026, 5, 21),
             time(16, 30),
-            time(17, 30),
+            time(17, 0),
         )
         self.assertEqual(start.astimezone(_TB).time(), time(16, 30))
-        self.assertEqual(end.astimezone(_TB).time(), time(17, 30))
+        self.assertEqual(end.astimezone(_TB).time(), time(17, 0))
