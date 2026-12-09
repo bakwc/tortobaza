@@ -56,6 +56,11 @@ class FlowwowOrderStatus(IntEnum):
     POST_WAITING_PICKUP = 12
 
 
+_COURIER_ALREADY_LEFT = frozenset({
+    FlowwowOrderStatus.HANDED_TO_DELIVERY,
+    FlowwowOrderStatus.POST_DELIVERING,
+    FlowwowOrderStatus.FINISHED,
+})
 _DELIVERY_TYPE_PICKUP = 4
 _DELIVERY_TIME_ASAP = 1
 _DELIVERY_TIME_INTERVAL = 2
@@ -121,6 +126,14 @@ def sync_flowwow_order_status_from_crm(crm_order: CrmOrder, previous_status: str
     _post_order_action(_ORDERS_FINISH_URL, crm_order.flowwow_order_id)
 
 
+def _status_already_applied(url: str, order_id: int, status_code: int) -> bool:
+    if url == _ORDERS_FINISH_URL and status_code == 409:
+        return _fetch_order(order_id)["status"] == FlowwowOrderStatus.FINISHED
+    if url == _ORDERS_COURIER_LEFT_URL and status_code in (401, 409):
+        return _fetch_order(order_id)["status"] in _COURIER_ALREADY_LEFT
+    return False
+
+
 def _post_order_action(url: str, order_id: int) -> None:
     token = settings.FLOWWOW_API_TOKEN.strip('"')
     for attempt in range(3):
@@ -143,6 +156,14 @@ def _post_order_action(url: str, order_id: int) -> None:
             logger.warning(
                 "flowwow accept skipped order_id=%s body=%s",
                 order_id,
+                response.text,
+            )
+            return
+        if _status_already_applied(url, order_id, response.status_code):
+            logger.warning(
+                "flowwow status skipped order_id=%s url=%s body=%s",
+                order_id,
+                url,
                 response.text,
             )
             return

@@ -615,6 +615,14 @@ def _error_post_response(status_code: int) -> MagicMock:
     return response
 
 
+def _view_response(status: int) -> MagicMock:
+    response = MagicMock()
+    response.status_code = 200
+    response.json.return_value = {"status": status}
+    response.raise_for_status = MagicMock()
+    return response
+
+
 def _flowwow_crm_order(**overrides) -> CrmOrder:
     fields = {
         "date": date(2026, 8, 25),
@@ -756,6 +764,57 @@ class FlowwowCourierLeftSyncTests(TestCase):
         self.assertEqual(order.status, CrmOrder.STATUS_CLIENT_APPROVED)
         self.assertEqual(mock_post.call_count, 1)
 
+    @patch("crm.flowwow.requests.get")
+    @patch("crm.flowwow.requests.post", return_value=_error_post_response(401))
+    def test_courier_left_401_saves_when_already_left(self, mock_post, mock_get):
+        for status in (3, 4, 11):
+            with self.subTest(status=status):
+                mock_post.reset_mock()
+                mock_get.return_value = _view_response(status)
+                order = _flowwow_crm_order(flowwow_order_id=9977016 + status)
+                self.client.force_authenticate(user=self.user)
+                response = self.client.patch(
+                    f"/api/crm/orders/{order.id}/",
+                    {"status": CrmOrder.STATUS_IN_DELIVERY},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 200)
+                order.refresh_from_db()
+                self.assertEqual(order.status, CrmOrder.STATUS_IN_DELIVERY)
+                self.assertEqual(mock_post.call_count, 1)
+
+    @patch("crm.flowwow.requests.get")
+    @patch("crm.flowwow.requests.post", return_value=_error_post_response(409))
+    def test_courier_left_409_saves_when_already_left(self, mock_post, mock_get):
+        mock_get.return_value = _view_response(3)
+        order = _flowwow_crm_order()
+        self.client.force_authenticate(user=self.user)
+        response = self.client.patch(
+            f"/api/crm/orders/{order.id}/",
+            {"status": CrmOrder.STATUS_IN_DELIVERY},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.status, CrmOrder.STATUS_IN_DELIVERY)
+        self.assertEqual(mock_post.call_count, 1)
+
+    @patch("crm.flowwow.requests.get")
+    @patch("crm.flowwow.requests.post", return_value=_error_post_response(401))
+    def test_courier_left_401_keeps_status_when_not_left(self, mock_post, mock_get):
+        mock_get.return_value = _view_response(2)
+        order = _flowwow_crm_order()
+        self.client.force_authenticate(user=self.user)
+        with self.assertRaises(requests.HTTPError):
+            self.client.patch(
+                f"/api/crm/orders/{order.id}/",
+                {"status": CrmOrder.STATUS_IN_DELIVERY},
+                format="json",
+            )
+        order.refresh_from_db()
+        self.assertEqual(order.status, CrmOrder.STATUS_CLIENT_APPROVED)
+        self.assertEqual(mock_post.call_count, 1)
+
     @patch("crm.flowwow.requests.post")
     def test_timeout_then_success_retries_and_saves(self, mock_post):
         mock_post.side_effect = [requests.Timeout(), _ok_post_response()]
@@ -840,6 +899,38 @@ class FlowwowCourierLeftSyncTests(TestCase):
 
     @patch("crm.flowwow.requests.post", return_value=_error_post_response(400))
     def test_finish_http_400_does_not_retry_and_keeps_status(self, mock_post):
+        order = _flowwow_crm_order()
+        self.client.force_authenticate(user=self.user)
+        with self.assertRaises(requests.HTTPError):
+            self.client.patch(
+                f"/api/crm/orders/{order.id}/",
+                {"status": CrmOrder.STATUS_DELIVERED},
+                format="json",
+            )
+        order.refresh_from_db()
+        self.assertEqual(order.status, CrmOrder.STATUS_CLIENT_APPROVED)
+        self.assertEqual(mock_post.call_count, 1)
+
+    @patch("crm.flowwow.requests.get")
+    @patch("crm.flowwow.requests.post", return_value=_error_post_response(409))
+    def test_finish_409_saves_when_already_finished(self, mock_post, mock_get):
+        mock_get.return_value = _view_response(3)
+        order = _flowwow_crm_order()
+        self.client.force_authenticate(user=self.user)
+        response = self.client.patch(
+            f"/api/crm/orders/{order.id}/",
+            {"status": CrmOrder.STATUS_DELIVERED},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.status, CrmOrder.STATUS_DELIVERED)
+        self.assertEqual(mock_post.call_count, 1)
+
+    @patch("crm.flowwow.requests.get")
+    @patch("crm.flowwow.requests.post", return_value=_error_post_response(409))
+    def test_finish_409_keeps_status_when_not_finished(self, mock_post, mock_get):
+        mock_get.return_value = _view_response(2)
         order = _flowwow_crm_order()
         self.client.force_authenticate(user=self.user)
         with self.assertRaises(requests.HTTPError):
