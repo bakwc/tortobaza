@@ -113,7 +113,7 @@ def windows(month: str, today: date) -> tuple[date, date, date, date]:
 
 
 def overview(today: date) -> dict:
-    orders = _live_orders()
+    orders = _sold_orders()
     months = _month_span(orders)
     current_month = f"{today.year:04d}-{today.month:02d}"
     totals = _totals(orders)
@@ -130,7 +130,7 @@ def overview(today: date) -> dict:
 
 
 def pace(month: str, today: date) -> dict:
-    orders = _live_orders()
+    orders = _sold_orders()
     customers, _unknown = _link_customers(orders)
     repeat_ids = {
         order.id
@@ -222,7 +222,7 @@ def production(month: str, today: date) -> dict:
 
 
 def clients(today: date) -> dict:
-    orders = _live_orders()
+    orders = _sold_orders()
     customers, unknown = _link_customers(orders)
     known_orders = len(orders) - unknown
     repeat = _repeat(customers)
@@ -294,6 +294,15 @@ def _previous_month(month: str) -> str:
 
 def _live_orders() -> list[CrmOrder]:
     return list(CrmOrder.objects.filter(deleted=False).prefetch_related("items").order_by("date", "id"))
+
+
+def _sold_orders() -> list[CrmOrder]:
+    return list(
+        CrmOrder.objects.filter(deleted=False)
+        .exclude(cake_price=0)
+        .prefetch_related("items")
+        .order_by("date", "id")
+    )
 
 
 def _between(orders: list[CrmOrder], start: date, end: date) -> list[CrmOrder]:
@@ -929,6 +938,7 @@ def products(month: str, today: date) -> dict:
     start, end = windows(month, today)[:2]
     orders = list(
         CrmOrder.objects.filter(deleted=False, date__gte=start, date__lte=end)
+        .exclude(cake_price=0)
         .order_by("date", "id")
         .prefetch_related(
             "items__tech_card__category",

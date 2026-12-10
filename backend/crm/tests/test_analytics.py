@@ -11,7 +11,7 @@ from accounts.models import UserProfile
 from accounts.permissions import grant
 from attendance.models import AttendanceEvent
 from attendance.salary import daily_monthly_share
-from crm.analytics import clients, cogs, employees, overview, pace, production, weight_kg, windows
+from crm.analytics import clients, cogs, employees, overview, pace, production, products, weight_kg, windows
 from menu.models import UNIT_GRAM, Ingredient, IngredientCategory, TechCard, TechCardLine
 from menu.recipes import item_food_cost
 from crm.models import AnalyticsOrderComposition, AnalyticsOrderCompositionItem, CrmOrder, CrmOrderEvent, CrmOrderItem
@@ -184,6 +184,13 @@ class AnalyticsOverviewTests(TestCase):
         self.assertEqual(october["weight_unknown"], 1)
         self.assertEqual(october["price_per_kg"], "10.00")
 
+    def test_zero_cake_price_is_excluded(self):
+        _order(date=date(2026, 10, 5), cake_price=Decimal("10.00"))
+        _order(date=date(2026, 10, 6), cake_price=Decimal("0.00"), delivery_price=Decimal("5.00"))
+        report = overview(date(2026, 10, 25))
+        self.assertEqual(report["totals"]["orders"], 1)
+        self.assertEqual(report["totals"]["revenue"], "10.00")
+
 
 class AnalyticsLoadTests(TestCase):
     def test_slot_boundaries(self):
@@ -219,6 +226,13 @@ class AnalyticsLoadTests(TestCase):
         self.assertEqual(report["lead"]["median"], "0.5")
         self.assertEqual(report["horizon"]["tomorrow"]["date"], "2026-10-26")
         self.assertEqual(report["horizon"]["day_after"]["date"], "2026-10-27")
+
+    def test_zero_cake_price_stays_in_load(self):
+        _order(date=date(2026, 10, 5), cake_price=Decimal("0.00"), weight="1 кг")
+        report = production("2026-10", date(2026, 10, 25))
+        day = next(row for row in report["days"] if row["date"] == "2026-10-05")
+        self.assertEqual(day["orders"], 1)
+        self.assertEqual(day["kilograms"], "1")
 
 
 class AnalyticsClientTests(TestCase):
@@ -453,6 +467,21 @@ class AnalyticsClientTests(TestCase):
         cell = next(cell for cell in cohort["cells"] if cell["offset"] == 30)
         self.assertEqual(cell["count"], 1)
 
+    def test_zero_cake_price_is_excluded(self):
+        _order(date=date(2026, 6, 1), contact="555111111", cake_price=Decimal("10.00"))
+        _order(date=date(2026, 7, 1), contact="555111111", cake_price=Decimal("0.00"))
+        _order(
+            date=date(2026, 8, 1),
+            contact="555222222",
+            cake_price=Decimal("0.00"),
+            delivery_price=Decimal("4.00"),
+        )
+        report = clients(date(2026, 11, 25))
+        self.assertEqual(report["orders"], 1)
+        self.assertEqual(report["clients"], 1)
+        self.assertEqual(report["repeat_clients"], 0)
+        self.assertEqual(report["known_revenue"], "10.00")
+
 
 class AnalyticsApiTests(TestCase):
     def setUp(self):
@@ -604,6 +633,27 @@ class AnalyticsPaceTests(TestCase):
         self.assertEqual(december["days"][8]["created_orders"], 0)
         self.assertEqual(december["days"][9]["created_orders"], 1)
         self.assertEqual(december["days"][30]["created_orders"], 1)
+
+    def test_zero_cake_price_is_excluded(self):
+        paid = _order(date=date(2026, 1, 2), cake_price=Decimal("10.00"))
+        free = _order(date=date(2026, 1, 2), cake_price=Decimal("0.00"), delivery_price=Decimal("3.00"))
+        created = timezone.make_aware(datetime(2026, 1, 2, 12, 0), _TB)
+        CrmOrder.objects.filter(pk__in=[paid.pk, free.pk]).update(created_at=created)
+        report = pace("2026-01", date(2026, 1, 3))
+        january = report["months"][0]
+        self.assertEqual(january["days"][1]["orders"], 1)
+        self.assertEqual(january["days"][1]["revenue"], "10.00")
+        self.assertEqual(january["days"][2]["created_orders"], 1)
+
+
+class AnalyticsProductsTests(TestCase):
+    def test_zero_cake_price_is_excluded(self):
+        paid = _order(date=date(2026, 10, 5), cake_price=Decimal("10.00"))
+        CrmOrderItem.objects.create(order=paid, quantity=1, price=Decimal("10.00"))
+        free = _order(date=date(2026, 10, 6), cake_price=Decimal("0.00"))
+        CrmOrderItem.objects.create(order=free, quantity=3, price=Decimal("0.00"))
+        report = products("2026-10", date(2026, 10, 25))
+        self.assertEqual(report["coverage"], {"orders": 1, "with_items": 1})
 
 
 class AnalyticsEmployeesTests(TestCase):
@@ -806,3 +856,18 @@ class AnalyticsCogsTests(TestCase):
         self.assertEqual(report["tech_cards"][0]["name"], "Медовик")
         self.assertEqual(report["tech_cards"][0]["cost"], "12.00")
         self.assertEqual(report["tech_cards"][0]["share"], "0.3")
+
+    def test_zero_cake_price_stays_in_cogs(self):
+        flour = Ingredient.objects.create(name="Мука", unit=UNIT_GRAM, avg_cost=Decimal("0.010000"))
+        card = TechCard.objects.create(name="Торт", kind=TechCard.KIND_PIECE, basis_quantity=1)
+        TechCardLine.objects.create(
+            tech_card=card,
+            ingredient=flour,
+            quantity=Decimal("100"),
+            quantity_unit=UNIT_GRAM,
+        )
+        free = _order(date=date(2026, 10, 5), cake_price=Decimal("0.00"))
+        CrmOrderItem.objects.create(order=free, tech_card=card, quantity=1, price=Decimal("0.00"))
+        report = cogs("2026-10", date(2026, 10, 25))
+        self.assertEqual(report["coverage"], {"orders": 1, "with_cost": 1})
+        self.assertEqual(report["food_cost"], "1.00")
