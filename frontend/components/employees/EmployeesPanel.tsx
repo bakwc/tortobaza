@@ -25,6 +25,7 @@ function emptyDraft(): EmployeeBody {
     monthly_rate: "0.00",
     can_login: true,
     telegram_username: "",
+    phone: "",
     internal_name: "",
     gender: "female",
     groups: [],
@@ -49,6 +50,7 @@ function draftFrom(row: Employee): EmployeeBody {
     monthly_rate: row.monthly_rate,
     can_login: row.can_login,
     telegram_username: row.telegram_username,
+    phone: row.phone,
     internal_name: row.internal_name,
     gender: row.gender,
     groups: row.groups,
@@ -133,6 +135,7 @@ export function EmployeesPanel() {
                   <th className="py-2 pr-3">{t("name")}</th>
                   <th className="py-2 pr-3">{t("position")}</th>
                   <th className="py-2 pr-3">{t("username")}</th>
+                  <th className="py-2 pr-3">{t("phone")}</th>
                   <th className="py-2 pr-3">{t("hourlyRate")}</th>
                   <th className="py-2 pr-3">{t("monthlyRate")}</th>
                   <th className="py-2 pr-3">{t("canLogin")}</th>
@@ -166,6 +169,7 @@ export function EmployeesPanel() {
                     </td>
                     <td className="py-2 pr-3">{row.position}</td>
                     <td className="py-2 pr-3">{row.username}</td>
+                    <td className="py-2 pr-3">{row.phone}</td>
                     <td className="py-2 pr-3 tabular-nums">{row.hourly_rate}</td>
                     <td className="py-2 pr-3 tabular-nums">{row.monthly_rate}</td>
                     <td className="py-2 pr-3">{flag(row.can_login)}</td>
@@ -210,6 +214,7 @@ export function EmployeesPanel() {
                   monthly_rate: draft.monthly_rate.trim(),
                   can_login: draft.can_login,
                   telegram_username: draft.telegram_username.trim(),
+                  phone: draft.phone.trim(),
                   internal_name: draft.internal_name.trim(),
                   gender: draft.gender,
                   groups: draft.groups,
@@ -259,6 +264,9 @@ export function EmployeesPanel() {
             </Field>
             <Field label={t("telegram")}>
               <Input value={draft.telegram_username} onChange={(event) => setDraft({ ...draft, telegram_username: event.target.value })} />
+            </Field>
+            <Field label={t("phone")}>
+              <Input value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} />
             </Field>
             <Field label={t("hourlyRate")}>
               <Input required value={draft.hourly_rate} onChange={(event) => setDraft({ ...draft, hourly_rate: event.target.value })} />

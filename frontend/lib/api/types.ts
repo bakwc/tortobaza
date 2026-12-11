@@ -273,6 +273,7 @@ export const EmployeeSchema = z.object({
   monthly_rate: z.string(),
   can_login: z.boolean(),
   telegram_username: z.string(),
+  phone: z.string(),
   internal_name: z.string(),
   gender: z.enum(["male", "female"]),
   is_active_courier: z.boolean(),
@@ -1375,6 +1376,7 @@ export type EmployeeBody = {
   monthly_rate: string;
   can_login: boolean;
   telegram_username: string;
+  phone: string;
   internal_name: string;
   gender: "male" | "female";
   is_active_courier: boolean;

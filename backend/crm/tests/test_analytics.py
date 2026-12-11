@@ -546,6 +546,12 @@ class AnalyticsPaceTests(TestCase):
         )
         _order(date=date(2026, 1, 3), contact="-", nickname="Флао", cake_price=Decimal("8.00"))
         _order(date=date(2026, 1, 2), cake_price=Decimal("50.00"), deleted=True)
+        _order(
+            date=date(2026, 1, 2),
+            contact="маркетинг",
+            cake_price=Decimal("0.00"),
+            delivery_price=Decimal("5.00"),
+        )
         _order(date=date(2026, 1, 4), contact=client, cake_price=Decimal("100.00"))
         report = pace("2026-01", date(2026, 1, 3))
         self.assertEqual(report["month"], "2026-01")

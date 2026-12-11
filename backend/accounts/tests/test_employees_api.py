@@ -31,6 +31,7 @@ class EmployeesApiTests(TestCase):
             "monthly_rate": "0.00",
             "can_login": True,
             "telegram_username": "nino",
+            "phone": "555111222",
             "internal_name": "Нино",
             "gender": "female",
             "is_active_courier": True,
@@ -77,6 +78,7 @@ class EmployeesApiTests(TestCase):
                 "monthly_rate": "0.00",
                 "can_login": True,
                 "telegram_username": "nino",
+                "phone": "555111222",
                 "internal_name": "Нино",
                 "gender": "female",
                 "is_active_courier": True,
@@ -111,6 +113,7 @@ class EmployeesApiTests(TestCase):
         self.assertEqual(profile.hourly_rate, Decimal("15.00"))
         self.assertFalse(profile.can_login)
         self.assertEqual(profile.position, "Кондитер")
+        self.assertEqual(profile.phone, "555111222")
         self.assertTrue(profile.in_schedule)
 
     def test_blank_password_does_not_reset_user_without_profile(self):
@@ -124,6 +127,7 @@ class EmployeesApiTests(TestCase):
         self.assertEqual(row["groups"], [])
         self.assertEqual(row["gender"], "female")
         self.assertEqual(row["position"], "")
+        self.assertEqual(row["phone"], "")
         self.assertEqual(row["in_schedule"], False)
         self.assertEqual(row["skip_late_alerts"], False)
         self.assertNotIn("password", row)

@@ -14,6 +14,7 @@ PROFILE_FIELDS = (
     "monthly_rate",
     "can_login",
     "telegram_username",
+    "phone",
     "internal_name",
     "gender",
     "is_active_courier",
@@ -76,6 +77,7 @@ class EmployeeSerializer(serializers.Serializer):
     monthly_rate = serializers.DecimalField(max_digits=10, decimal_places=2)
     can_login = serializers.BooleanField()
     telegram_username = serializers.CharField(max_length=32, allow_blank=True)
+    phone = serializers.CharField(max_length=64, allow_blank=True)
     internal_name = serializers.CharField(max_length=64, allow_blank=True)
     gender = serializers.ChoiceField(choices=UserProfile.GENDER_CHOICES)
     is_active_courier = serializers.BooleanField()
@@ -144,6 +146,7 @@ class EmployeeSerializer(serializers.Serializer):
             monthly_rate = Decimal("0.00")
             can_login = True
             telegram_username = ""
+            phone = ""
             internal_name = ""
             gender = UserProfile.GENDER_FEMALE
             is_active_courier = False
@@ -156,6 +159,7 @@ class EmployeeSerializer(serializers.Serializer):
             monthly_rate = profile.monthly_rate
             can_login = profile.can_login
             telegram_username = profile.telegram_username
+            phone = profile.phone
             internal_name = profile.internal_name
             gender = profile.gender
             is_active_courier = profile.is_active_courier
@@ -175,6 +179,7 @@ class EmployeeSerializer(serializers.Serializer):
             "monthly_rate": self.fields["monthly_rate"].to_representation(monthly_rate),
             "can_login": can_login,
             "telegram_username": telegram_username,
+            "phone": phone,
             "internal_name": internal_name,
             "gender": gender,
             "is_active_courier": is_active_courier,

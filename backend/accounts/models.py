@@ -33,6 +33,7 @@ class UserProfile(models.Model):
     )
     can_login = models.BooleanField(default=True, verbose_name=_("Can log in"))
     telegram_username = models.CharField(max_length=32, blank=True, verbose_name=_("Telegram username"))
+    phone = models.CharField(max_length=64, blank=True, default="", verbose_name=_("Phone"))
     internal_name = models.CharField(max_length=64, blank=True, verbose_name=_("Internal name"))
     gender = models.CharField(
         max_length=6,
