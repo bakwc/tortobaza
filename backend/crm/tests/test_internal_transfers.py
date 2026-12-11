@@ -2,9 +2,10 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.test import TestCase
+from django.utils import timezone
 
 from crm.internal_transfers import BOG_BANK_NAME, sync_internal_transfers
-from crm.models import FinancialAccount, FinancialTransaction
+from crm.models import CardSmsMessage, FinancialAccount, FinancialTransaction
 
 BOG_IBAN = "GE94BG0000000612361573"
 TBC_IBAN = "GE07TB7154245068100036"
@@ -40,6 +41,21 @@ def _tx(
         counterparty_iban=counterparty_iban,
         description=description,
         external_id=external_id,
+    )
+
+
+def _sms(tx: FinancialTransaction, body: str, message_id: str) -> CardSmsMessage:
+    return CardSmsMessage.objects.create(
+        message_id=message_id,
+        received_at=timezone.now(),
+        raw_body=body,
+        status=CardSmsMessage.STATUS_INSERTED,
+        finance_db="default",
+        transaction_id=tx.pk,
+        kind=CardSmsMessage.KIND_EXPENSE if tx.amount < 0 else CardSmsMessage.KIND_INCOME,
+        amount=abs(tx.amount),
+        currency=tx.account.currency,
+        sms_date=tx.date,
     )
 
 
@@ -743,3 +759,327 @@ class SyncInternalTransfersTests(TestCase):
             ).count(),
             1,
         )
+
+    def test_pairs_liberty_statement_with_nameless_tbc_income(self):
+        liberty = _account("Liberty", LIBERTY_IBAN, "GEL", "Liberty Bank")
+        tbc = _account("TBC Daria", TBC_IBAN, "GEL", "TBC")
+        outgoing = _tx(
+            liberty,
+            DAY,
+            Decimal("-1300.00"),
+            FinancialTransaction.KIND_EXPENSE,
+            TBC_IBAN,
+            "liberty-1300",
+            "bonus",
+        )
+        incoming = _tx(
+            tbc,
+            DAY,
+            Decimal("1300.00"),
+            FinancialTransaction.KIND_INCOME,
+            "",
+            "tbc-1300",
+            "",
+        )
+        incoming.income_type = FinancialTransaction.INCOME_TRANSFER
+        incoming.save(update_fields=["income_type"])
+
+        sync_internal_transfers()
+
+        outgoing.refresh_from_db()
+        incoming.refresh_from_db()
+        self.assertEqual(outgoing.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(incoming.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(outgoing.matched_transaction_id, incoming.pk)
+        self.assertEqual(incoming.matched_transaction_id, outgoing.pk)
+        self.assertEqual(incoming.income_type, "")
+        self.assertEqual(incoming.counterparty_iban, "")
+        self.assertEqual(incoming.counterparty_name, "")
+        self.assertEqual(outgoing.counterparty_iban, TBC_IBAN)
+
+    def test_pairs_gasavali_with_nameless_deposit(self):
+        bog = _account("BOG business GEL", f"{BOG_IBAN}GEL", "GEL", BOG_BANK_NAME)
+        tbc = _account("TBC Daria", TBC_IBAN, "GEL", "TBC")
+        outgoing = _tx(
+            bog,
+            DAY,
+            Decimal("-750.00"),
+            FinancialTransaction.KIND_EXPENSE,
+            "",
+            "bog-750",
+            "SWEET CHILL",
+        )
+        outgoing.counterparty_name = "SWEET CHILL"
+        outgoing.expense_type = FinancialTransaction.EXPENSE_SALARY
+        outgoing.save(update_fields=["counterparty_name", "expense_type"])
+        incoming = _tx(
+            tbc,
+            DAY,
+            Decimal("750.00"),
+            FinancialTransaction.KIND_INCOME,
+            "",
+            "tbc-750",
+            "",
+        )
+        incoming.income_type = FinancialTransaction.INCOME_TRANSFER
+        incoming.save(update_fields=["income_type"])
+        _sms(
+            outgoing,
+            "\n".join(
+                [
+                    "gasavali",
+                    "individualuri mecarme pilipp bakanov",
+                    "GEL750.00",
+                    "SWEET CHILL",
+                    "nashti: GEL9.04",
+                    "10/12/2026",
+                ]
+            ),
+            "bog-sms-750",
+        )
+        _sms(
+            incoming,
+            "\n".join(
+                [
+                    "Deposit Money: 750.00 GEL",
+                    "MC GOLD",
+                    "10/12/2026",
+                ]
+            ),
+            "tbc-sms-750",
+        )
+
+        sync_internal_transfers()
+
+        outgoing.refresh_from_db()
+        incoming.refresh_from_db()
+        self.assertEqual(outgoing.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(incoming.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(outgoing.matched_transaction_id, incoming.pk)
+        self.assertEqual(incoming.matched_transaction_id, outgoing.pk)
+        self.assertEqual(outgoing.expense_type, "")
+        self.assertEqual(incoming.income_type, "")
+        self.assertEqual(outgoing.counterparty_name, "SWEET CHILL")
+        self.assertEqual(outgoing.counterparty_iban, "")
+        self.assertEqual(incoming.counterparty_iban, "")
+
+    def test_two_nameless_deposits_stay_unpaired(self):
+        bog = _account("BOG business GEL", f"{BOG_IBAN}GEL", "GEL", BOG_BANK_NAME)
+        tbc = _account("TBC Daria", TBC_IBAN, "GEL", "TBC")
+        outgoing = _tx(
+            bog,
+            DAY,
+            Decimal("-750.00"),
+            FinancialTransaction.KIND_EXPENSE,
+            "",
+            "bog-750",
+            "SWEET CHILL",
+        )
+        first = _tx(
+            tbc,
+            DAY,
+            Decimal("750.00"),
+            FinancialTransaction.KIND_INCOME,
+            "",
+            "tbc-750-a",
+            "",
+        )
+        second = _tx(
+            tbc,
+            DAY,
+            Decimal("750.00"),
+            FinancialTransaction.KIND_INCOME,
+            "",
+            "tbc-750-b",
+            "",
+        )
+        _sms(
+            outgoing,
+            "\n".join(
+                [
+                    "gasavali",
+                    "individualuri mecarme pilipp bakanov",
+                    "GEL750.00",
+                    "SWEET CHILL",
+                    "nashti: GEL9.04",
+                    "10/12/2026",
+                ]
+            ),
+            "bog-sms-dup",
+        )
+        _sms(
+            first,
+            "\n".join(["Deposit Money: 750.00 GEL", "MC GOLD", "10/12/2026"]),
+            "tbc-sms-a",
+        )
+        _sms(
+            second,
+            "\n".join(["Deposit Money: 750.00 GEL", "MC GOLD", "10/12/2026"]),
+            "tbc-sms-b",
+        )
+
+        sync_internal_transfers()
+
+        outgoing.refresh_from_db()
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(outgoing.kind, FinancialTransaction.KIND_EXPENSE)
+        self.assertIsNone(outgoing.matched_transaction_id)
+        self.assertEqual(first.kind, FinancialTransaction.KIND_INCOME)
+        self.assertIsNone(first.matched_transaction_id)
+        self.assertEqual(second.kind, FinancialTransaction.KIND_INCOME)
+        self.assertIsNone(second.matched_transaction_id)
+
+    def test_named_income_and_card_purchase_stay_unpaired(self):
+        bog = _account("BOG business GEL", f"{BOG_IBAN}GEL", "GEL", BOG_BANK_NAME)
+        tbc = _account("TBC Daria", TBC_IBAN, "GEL", "TBC")
+        named_out = _tx(
+            bog,
+            DAY,
+            Decimal("-160.00"),
+            FinancialTransaction.KIND_EXPENSE,
+            "",
+            "bog-160",
+            "SWEET CHILL",
+        )
+        named_in = _tx(
+            tbc,
+            DAY,
+            Decimal("160.00"),
+            FinancialTransaction.KIND_INCOME,
+            "",
+            "tbc-160",
+            "IVAN SHISHLIANNIKOV",
+        )
+        named_in.counterparty_name = "IVAN SHISHLIANNIKOV"
+        named_in.save(update_fields=["counterparty_name"])
+        _sms(
+            named_out,
+            "\n".join(
+                [
+                    "gasavali",
+                    "individualuri mecarme pilipp bakanov",
+                    "GEL160.00",
+                    "SWEET CHILL",
+                    "nashti: GEL9.04",
+                    "10/12/2026",
+                ]
+            ),
+            "bog-sms-160",
+        )
+        _sms(
+            named_in,
+            "\n".join(
+                [
+                    "Deposit Money: 160.00 GEL",
+                    "MC GOLD",
+                    "10/12/2026",
+                    "IVAN SHISHLIANNIKOV",
+                ]
+            ),
+            "tbc-sms-160",
+        )
+        purchase = _tx(
+            bog,
+            DAY,
+            Decimal("-37.00"),
+            FinancialTransaction.KIND_EXPENSE,
+            "",
+            "bog-wolt",
+            "Wolt",
+        )
+        purchase.counterparty_name = "Wolt"
+        purchase.save(update_fields=["counterparty_name"])
+        deposit = _tx(
+            tbc,
+            DAY,
+            Decimal("37.00"),
+            FinancialTransaction.KIND_INCOME,
+            "",
+            "tbc-37",
+            "",
+        )
+        _sms(
+            purchase,
+            "\n".join(
+                [
+                    "Purchase: GEL37.00",
+                    "Card:***3319",
+                    "Wolt",
+                    "10.12.2026",
+                ]
+            ),
+            "bog-sms-wolt",
+        )
+        _sms(
+            deposit,
+            "\n".join(["Deposit Money: 37.00 GEL", "MC GOLD", "10/12/2026"]),
+            "tbc-sms-37",
+        )
+
+        sync_internal_transfers()
+
+        named_out.refresh_from_db()
+        named_in.refresh_from_db()
+        purchase.refresh_from_db()
+        deposit.refresh_from_db()
+        self.assertEqual(named_out.kind, FinancialTransaction.KIND_EXPENSE)
+        self.assertIsNone(named_out.matched_transaction_id)
+        self.assertEqual(named_in.kind, FinancialTransaction.KIND_INCOME)
+        self.assertIsNone(named_in.matched_transaction_id)
+        self.assertEqual(purchase.kind, FinancialTransaction.KIND_EXPENSE)
+        self.assertIsNone(purchase.matched_transaction_id)
+        self.assertEqual(deposit.kind, FinancialTransaction.KIND_INCOME)
+        self.assertIsNone(deposit.matched_transaction_id)
+
+    def test_second_sync_keeps_open_pair(self):
+        bog = _account("BOG business GEL", f"{BOG_IBAN}GEL", "GEL", BOG_BANK_NAME)
+        tbc = _account("TBC Daria", TBC_IBAN, "GEL", "TBC")
+        outgoing = _tx(
+            bog,
+            DAY,
+            Decimal("-750.00"),
+            FinancialTransaction.KIND_EXPENSE,
+            "",
+            "bog-750-again",
+            "SWEET CHILL",
+        )
+        incoming = _tx(
+            tbc,
+            DAY,
+            Decimal("750.00"),
+            FinancialTransaction.KIND_INCOME,
+            "",
+            "tbc-750-again",
+            "",
+        )
+        _sms(
+            outgoing,
+            "\n".join(
+                [
+                    "gasavali",
+                    "individualuri mecarme pilipp bakanov",
+                    "GEL750.00",
+                    "SWEET CHILL",
+                    "nashti: GEL9.04",
+                    "10/12/2026",
+                ]
+            ),
+            "bog-sms-again",
+        )
+        _sms(
+            incoming,
+            "\n".join(["Deposit Money: 750.00 GEL", "MC GOLD", "10/12/2026"]),
+            "tbc-sms-again",
+        )
+
+        sync_internal_transfers()
+        sync_internal_transfers()
+
+        outgoing.refresh_from_db()
+        incoming.refresh_from_db()
+        self.assertEqual(FinancialTransaction.objects.count(), 2)
+        self.assertEqual(outgoing.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(incoming.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(outgoing.matched_transaction_id, incoming.pk)
+        self.assertEqual(incoming.matched_transaction_id, outgoing.pk)

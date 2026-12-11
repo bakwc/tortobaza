@@ -130,6 +130,25 @@ def parse_card_sms(body: str) -> ParsedCardSms | None:
     return _parse_tbc_deposit(lines)
 
 
+def is_gasavali_sms(body: str) -> bool:
+    lines = [line.strip() for line in body.splitlines() if line.strip() != ""]
+    if len(lines) == 0:
+        return False
+    return lines[0].lower() == "gasavali"
+
+
+def is_nameless_deposit_sms(body: str) -> bool:
+    lines = [line.strip() for line in body.splitlines() if line.strip() != ""]
+    if len(lines) == 0:
+        return False
+    if _TBC_DEPOSIT_RE.fullmatch(lines[0]) is None:
+        return False
+    parsed = parse_card_sms(body)
+    if parsed is None:
+        return False
+    return parsed.merchant == ""
+
+
 def import_card_sms() -> None:
     now = timezone.now()
     for item in fetch_recent_test_messages(now):

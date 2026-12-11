@@ -2,7 +2,9 @@ from decimal import Decimal
 
 from django.db import transaction
 
-from crm.models import FinancialAccount, FinancialTransaction
+from crm.card_sms import is_gasavali_sms, is_nameless_deposit_sms
+from crm.models import CardSmsMessage, FinancialAccount, FinancialTransaction
+from tortobaza.finance_db import current_finance_db
 
 BOG_BANK_NAME = "Bank Of Georgia"
 TBC_BANK_NAME = "TBC"
@@ -28,6 +30,7 @@ def sync_internal_transfers() -> None:
     with transaction.atomic():
         mark_transfers(candidates, fee_ids)
         pair_transfers(by_key)
+        pair_open_transfers(by_key)
         pair_tbc_atm_withdrawals()
 
 
@@ -144,6 +147,151 @@ def pair_transfers(by_key: dict[tuple[str, str], FinancialAccount]) -> None:
         incoming.matched_transaction = outgoing
         outgoing.save(update_fields=["matched_transaction", "updated_at"])
         incoming.save(update_fields=["matched_transaction", "updated_at"])
+
+
+def pair_open_transfers(by_key: dict[tuple[str, str], FinancialAccount]) -> None:
+    rows = list(
+        FinancialTransaction.objects.filter(
+            account__kind=FinancialAccount.KIND_BANK,
+            matched_transaction__isnull=True,
+            kind__in=(
+                FinancialTransaction.KIND_INCOME,
+                FinancialTransaction.KIND_EXPENSE,
+                FinancialTransaction.KIND_TRANSFER,
+            ),
+        )
+        .exclude(expense_type=FinancialTransaction.EXPENSE_FEES)
+        .select_related("account")
+    )
+    bodies = sms_bodies([tx.pk for tx in rows])
+    anchored = unique_open_pairs(anchor_candidates(rows, by_key))
+    used: set[int] = set()
+    for outgoing, incoming in anchored:
+        link_open_pair(outgoing, incoming)
+        used.add(outgoing.pk)
+        used.add(incoming.pk)
+    remaining = [tx for tx in rows if tx.pk not in used]
+    for outgoing, incoming in unique_open_pairs(sms_candidates(remaining, bodies)):
+        link_open_pair(outgoing, incoming)
+
+
+def anchor_candidates(
+    rows: list[FinancialTransaction],
+    by_key: dict[tuple[str, str], FinancialAccount],
+) -> list[tuple[FinancialTransaction, FinancialTransaction]]:
+    pairs: list[tuple[FinancialTransaction, FinancialTransaction]] = []
+    for outgoing in rows:
+        for incoming in rows:
+            if not open_amounts_match(outgoing, incoming):
+                continue
+            if anchor_hit(outgoing, incoming, by_key):
+                pairs.append((outgoing, incoming))
+    return pairs
+
+
+def anchor_hit(
+    outgoing: FinancialTransaction,
+    incoming: FinancialTransaction,
+    by_key: dict[tuple[str, str], FinancialAccount],
+) -> bool:
+    destination = counterparty_account(outgoing, by_key)
+    source = counterparty_account(incoming, by_key)
+    outgoing_points = destination is not None and destination.pk == incoming.account_id
+    incoming_points = source is not None and source.pk == outgoing.account_id
+    if outgoing_points and incoming_points:
+        return False
+    if outgoing_points and blank_counterparty(incoming):
+        return True
+    if incoming_points and blank_counterparty(outgoing):
+        return True
+    return False
+
+
+def sms_candidates(
+    rows: list[FinancialTransaction],
+    bodies: dict[int, str],
+) -> list[tuple[FinancialTransaction, FinancialTransaction]]:
+    pairs: list[tuple[FinancialTransaction, FinancialTransaction]] = []
+    for outgoing in rows:
+        if outgoing.counterparty_iban != "":
+            continue
+        outgoing_body = bodies.get(outgoing.pk)
+        if outgoing_body is None or not is_gasavali_sms(outgoing_body):
+            continue
+        for incoming in rows:
+            if not open_amounts_match(outgoing, incoming):
+                continue
+            if incoming.counterparty_iban != "" or incoming.counterparty_name != "":
+                continue
+            incoming_body = bodies.get(incoming.pk)
+            if incoming_body is None or not is_nameless_deposit_sms(incoming_body):
+                continue
+            pairs.append((outgoing, incoming))
+    return pairs
+
+
+def open_amounts_match(outgoing: FinancialTransaction, incoming: FinancialTransaction) -> bool:
+    if outgoing.amount >= 0 or incoming.amount <= 0:
+        return False
+    if incoming.account_id == outgoing.account_id:
+        return False
+    if incoming.account.currency != outgoing.account.currency:
+        return False
+    if incoming.amount != -outgoing.amount:
+        return False
+    delay = (incoming.date - outgoing.date).days
+    return delay >= 0 and delay <= WINDOW_DAYS
+
+
+def blank_counterparty(tx: FinancialTransaction) -> bool:
+    return tx.counterparty_iban == "" and tx.counterparty_name == ""
+
+
+def unique_open_pairs(
+    candidates: list[tuple[FinancialTransaction, FinancialTransaction]],
+) -> list[tuple[FinancialTransaction, FinancialTransaction]]:
+    outgoing_matches: dict[int, list[FinancialTransaction]] = {}
+    incoming_matches: dict[int, list[FinancialTransaction]] = {}
+    for outgoing, incoming in candidates:
+        outgoing_matches.setdefault(outgoing.pk, []).append(incoming)
+        incoming_matches.setdefault(incoming.pk, []).append(outgoing)
+    pairs: list[tuple[FinancialTransaction, FinancialTransaction]] = []
+    seen: set[int] = set()
+    for outgoing, incoming in candidates:
+        if outgoing.pk in seen:
+            continue
+        if len(outgoing_matches[outgoing.pk]) != 1:
+            continue
+        if len(incoming_matches[incoming.pk]) != 1:
+            continue
+        seen.add(outgoing.pk)
+        pairs.append((outgoing, incoming))
+    return pairs
+
+
+def sms_bodies(tx_ids: list[int]) -> dict[int, str]:
+    if len(tx_ids) == 0:
+        return {}
+    rows = CardSmsMessage.objects.filter(
+        status=CardSmsMessage.STATUS_INSERTED,
+        finance_db=current_finance_db(),
+        transaction_id__in=tx_ids,
+    )
+    return {row.transaction_id: row.raw_body for row in rows}
+
+
+def link_open_pair(outgoing: FinancialTransaction, incoming: FinancialTransaction) -> None:
+    outgoing.kind = FinancialTransaction.KIND_TRANSFER
+    incoming.kind = FinancialTransaction.KIND_TRANSFER
+    outgoing.income_type = ""
+    incoming.income_type = ""
+    outgoing.expense_type = ""
+    incoming.expense_type = ""
+    outgoing.matched_transaction = incoming
+    incoming.matched_transaction = outgoing
+    fields = ["kind", "income_type", "expense_type", "matched_transaction", "updated_at"]
+    outgoing.save(update_fields=fields)
+    incoming.save(update_fields=fields)
 
 
 def pair_tbc_atm_withdrawals() -> None:
