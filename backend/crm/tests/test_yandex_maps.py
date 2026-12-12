@@ -101,9 +101,137 @@ class ResolveYandexAddressApiTests(TestCase):
             model=YANDEX_MAPS_MODEL,
             instructions=YANDEX_MAPS_INSTRUCTIONS,
             tools=YANDEX_MAPS_TOOLS,
-            input=GOOGLE_CONTINUE_URL,
+            input="MM8M+5HP+Tamar+Mepe+1\n" + GOOGLE_CONTINUE_URL,
         )
         get.assert_called_once()
         self.assertEqual(get.call_args.args[0], GOOGLE_SHORT_URL)
         cached = ResolvedYandexAddress.objects.get(address=INSTAGRAM_URL)
         self.assertEqual(cached.yandex_url, "https://yandex.com/maps/?text=Tamar")
+
+    @patch("crm.google_maps.requests.get")
+    @patch("crm.yandex_maps.OpenAI")
+    def test_short_google_link_is_expanded_before_openai(self, openai_cls, get):
+        expanded = (
+            "https://www.google.com/maps/place/"
+            "Sunrise+Development,+Zhiuli+Shartava+Avenue+32,+Batumi"
+            "/data=!4m2!3m1!1s0x4067878247c2c517:0x7d751f78f29dabcc"
+        )
+        response = MagicMock()
+        response.url = expanded
+        response.raise_for_status = MagicMock()
+        get.return_value = response
+        fake_response = MagicMock()
+        fake_response.output_text = "https://yandex.com/maps/?text=Sunrise"
+        openai_cls.return_value.responses.create.return_value = fake_response
+        short_url = "https://maps.app.goo.gl/FWGhA97D6Gdbc7Kj7"
+        self.client.force_authenticate(user=self.user)
+        api_response = self.client.post(
+            "/api/crm/resolve-yandex-address/",
+            {"address": short_url},
+            format="json",
+        )
+        self.assertEqual(api_response.status_code, 200)
+        openai_cls.return_value.responses.create.assert_called_once_with(
+            model=YANDEX_MAPS_MODEL,
+            instructions=YANDEX_MAPS_INSTRUCTIONS,
+            tools=YANDEX_MAPS_TOOLS,
+            input=(
+                "Sunrise Development, Zhiuli Shartava Avenue 32, Batumi\n"
+                + expanded
+            ),
+        )
+        get.assert_called_once_with(
+            short_url,
+            headers={
+                "User-Agent": "curl/8.7.1",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+            timeout=20,
+            allow_redirects=True,
+        )
+
+    @patch("crm.google_maps.requests.get")
+    @patch("crm.yandex_maps.OpenAI")
+    def test_short_google_link_keeps_original_text_when_expanded(self, openai_cls, get):
+        expanded = (
+            "https://www.google.com/maps?q=Cartel+Place,+Griboedov+St+21,+Batumi"
+            "&ftid=0x406787151e6adb2f:0xd93dde69b4535b30"
+        )
+        response = MagicMock()
+        response.url = expanded
+        response.raise_for_status = MagicMock()
+        get.return_value = response
+        fake_response = MagicMock()
+        fake_response.output_text = "https://yandex.com/maps/?text=Cartel"
+        openai_cls.return_value.responses.create.return_value = fake_response
+        address = "вход в кальянную https://maps.app.goo.gl/XJd3d56fKvVFeD8k8"
+        self.client.force_authenticate(user=self.user)
+        self.client.post(
+            "/api/crm/resolve-yandex-address/",
+            {"address": address},
+            format="json",
+        )
+        openai_cls.return_value.responses.create.assert_called_once_with(
+            model=YANDEX_MAPS_MODEL,
+            instructions=YANDEX_MAPS_INSTRUCTIONS,
+            tools=YANDEX_MAPS_TOOLS,
+            input=(
+                address
+                + "\nCartel Place, Griboedov St 21, Batumi\n"
+                + expanded
+            ),
+        )
+
+    @patch("crm.google_maps.requests.get")
+    @patch("crm.yandex_maps.OpenAI")
+    def test_unexpanded_short_link_is_passed_as_is(self, openai_cls, get):
+        short_url = "https://maps.app.goo.gl/FWGhA97D6Gdbc7Kj7"
+        response = MagicMock()
+        response.url = short_url
+        response.raise_for_status = MagicMock()
+        get.return_value = response
+        fake_response = MagicMock()
+        fake_response.output_text = "https://yandex.com/maps/?text=Sunrise"
+        openai_cls.return_value.responses.create.return_value = fake_response
+        self.client.force_authenticate(user=self.user)
+        self.client.post(
+            "/api/crm/resolve-yandex-address/",
+            {"address": short_url},
+            format="json",
+        )
+        openai_cls.return_value.responses.create.assert_called_once_with(
+            model=YANDEX_MAPS_MODEL,
+            instructions=YANDEX_MAPS_INSTRUCTIONS,
+            tools=YANDEX_MAPS_TOOLS,
+            input=short_url,
+        )
+
+    @patch("crm.yandex_maps.OpenAI")
+    def test_cached_refusal_text_is_resolved_again(self, openai_cls):
+        ResolvedYandexAddress.objects.create(
+            address="https://maps.app.goo.gl/FWGhA97D6Gdbc7Kj7",
+            yandex_url="Не удалось раскрыть короткую ссылку Google Maps.",
+        )
+        fake_response = MagicMock()
+        fake_response.output_text = "https://yandex.com/maps/?text=Sunrise"
+        openai_cls.return_value.responses.create.return_value = fake_response
+        self.client.force_authenticate(user=self.user)
+        with patch("crm.google_maps.requests.get") as get:
+            response = MagicMock()
+            response.url = (
+                "https://www.google.com/maps/place/"
+                "Sunrise+Development,+Zhiuli+Shartava+Avenue+32,+Batumi"
+            )
+            response.raise_for_status = MagicMock()
+            get.return_value = response
+            api_response = self.client.post(
+                "/api/crm/resolve-yandex-address/",
+                {"address": "https://maps.app.goo.gl/FWGhA97D6Gdbc7Kj7"},
+                format="json",
+            )
+        self.assertEqual(api_response.status_code, 200)
+        openai_cls.return_value.responses.create.assert_called_once()
+        cached = ResolvedYandexAddress.objects.get(
+            address="https://maps.app.goo.gl/FWGhA97D6Gdbc7Kj7",
+        )
+        self.assertEqual(cached.yandex_url, "https://yandex.com/maps/?text=Sunrise")

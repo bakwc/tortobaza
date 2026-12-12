@@ -80,7 +80,9 @@ class Command(BaseCommand):
         blocked_addresses = YandexAddressResolveFailure.objects.filter(
             failure_count__gte=YANDEX_ADDRESS_RESOLVE_MAX_FAILURES,
         ).values("address")
-        cached_addresses = ResolvedYandexAddress.objects.values("address")
+        cached_addresses = ResolvedYandexAddress.objects.filter(
+            yandex_url__startswith="http",
+        ).values("address")
         addresses = list(
             CrmOrder.objects.filter(
                 deleted=False,
@@ -98,6 +100,7 @@ class Command(BaseCommand):
             try:
                 resolve_yandex_maps_url(address)
                 YandexAddressResolveFailure.objects.filter(address=address).delete()
+                GoogleAddressResolveFailure.objects.filter(address=address).delete()
             except Exception:
                 failure, created = YandexAddressResolveFailure.objects.get_or_create(
                     address=address,

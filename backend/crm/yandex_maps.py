@@ -22,8 +22,11 @@ YANDEX_MAPS_TOOLS = [{"type": "web_search"}]
 
 def cached_yandex_maps_url(address: str) -> str | None:
     cached = ResolvedYandexAddress.objects.filter(address=address).first()
-    if cached:
+    if cached is None:
+        return None
+    if cached.yandex_url.startswith("http://") or cached.yandex_url.startswith("https://"):
         return cached.yandex_url
+    cached.delete()
     return None
 
 

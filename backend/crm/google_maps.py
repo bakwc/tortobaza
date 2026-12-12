@@ -15,6 +15,11 @@ _YANDEX_FETCH_HEADERS = {
     "Accept-Language": "en-US,en;q=0.9",
 }
 
+_SHORT_MAPS_HEADERS = {
+    "User-Agent": "curl/8.7.1",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
 _COORDINATE_PATTERNS = [
     r'"coordinates"\s*:\s*\[\s*'
     r"(-?\d+(?:\.\d+)?)\s*,\s*"
@@ -61,18 +66,65 @@ def _unwrap_google_consent_url(url: str) -> str:
     return parse_qs(parsed_url.query)["continue"][0]
 
 
-def unwrap_maps_url(url: str) -> str:
-    maps_url = _unwrap_instagram_url(url)
-    if maps_url == url:
-        return url
+def _is_google_short_maps_url(url: str) -> bool:
+    parsed_url = urlparse(url)
+    hostname = parsed_url.hostname
+    if hostname == "maps.app.goo.gl":
+        return True
+    return hostname == "goo.gl" and parsed_url.path.startswith("/maps")
+
+
+def _is_expanded_google_maps_url(url: str) -> bool:
+    parsed_url = urlparse(url)
+    hostname = parsed_url.hostname or ""
+    if hostname in {"google.com", "maps.google.com"} or hostname.endswith(".google.com"):
+        return parsed_url.path.startswith("/maps")
+    if hostname.startswith("www.google.") or hostname.startswith("maps.google."):
+        return parsed_url.path.startswith("/maps")
+    return hostname.startswith("google.") and parsed_url.path.startswith("/maps")
+
+
+def google_maps_place_name(url: str) -> str | None:
+    parsed_url = urlparse(url)
+    place = re.search(r"/maps/place/([^/@]+)", parsed_url.path)
+    if place:
+        name = unquote(place.group(1).replace("+", " ")).strip()
+        if name:
+            return name
+    values = parse_qs(parsed_url.query).get("q")
+    if not values:
+        return None
+    name = values[0].strip()
+    if not name or _parse_lat_lng_csv(name):
+        return None
+    return name
+
+
+def unwrap_maps_url(address: str) -> str:
+    extracted = extract_address_url(address)
+    if extracted is None:
+        return address
+    maps_url = _unwrap_instagram_url(extracted)
+    if maps_url == extracted and not _is_google_short_maps_url(maps_url):
+        return address
     r = requests.get(
         maps_url,
-        headers=_YANDEX_FETCH_HEADERS,
+        headers=_SHORT_MAPS_HEADERS,
         timeout=20,
         allow_redirects=True,
     )
     r.raise_for_status()
-    return _unwrap_google_consent_url(r.url)
+    expanded = _unwrap_google_consent_url(r.url)
+    if not _is_expanded_google_maps_url(expanded):
+        return address
+    parts = []
+    if address != extracted:
+        parts.append(address)
+    place_name = google_maps_place_name(expanded)
+    if place_name:
+        parts.append(place_name)
+    parts.append(expanded)
+    return "\n".join(parts)
 
 
 def _is_google_maps_url(url: str) -> bool:
