@@ -1326,14 +1326,59 @@ class CrmTelegramTests(TestCase):
             fulfillment_type=CrmOrder.FULFILLMENT_PICKUP,
             delivery_address="Pickup Street",
         )
-        self._create_order(delta=timedelta(hours=2), when_ready=True)
-        self._create_order(delta=timedelta(hours=2), time_start=None)
         self._create_order(delta=timedelta(hours=2), delivery_address="самовывоз")
         self._create_order(
             delta=timedelta(0),
             date=now_tb.date() - timedelta(days=1),
             time_start=time(12, 0),
         )
+        call_command("sync_crm_orders_to_telegram")
+        self.routes_post.assert_not_called()
+
+    def test_command_computes_route_once_when_delivery_time_is_unknown(self):
+        self._cache_resolved_address("Rustaveli 1")
+        frozen = timezone.now()
+        order = self._create_order(delta=timedelta(hours=2), time_start=None)
+        with patch(
+            "crm.management.commands.sync_crm_orders_to_telegram.timezone.now",
+            return_value=frozen,
+        ):
+            call_command("sync_crm_orders_to_telegram")
+        order.refresh_from_db()
+        self.assertEqual(order.delivery_distance_meters, 4200)
+        self.assertEqual(order.delivery_duration_seconds, 165)
+        self.assertIsNotNone(order.delivery_route_computed_at)
+        body = self.routes_post.call_args.kwargs["json"]
+        self.assertEqual(
+            body["departureTime"],
+            frozen.astimezone(_TB).isoformat(),
+        )
+        self.routes_post.reset_mock()
+        call_command("sync_crm_orders_to_telegram")
+        self.routes_post.assert_not_called()
+
+    def test_command_computes_route_once_when_order_is_when_ready(self):
+        self._cache_resolved_address("Rustaveli 1")
+        frozen = timezone.now()
+        order = self._create_order(
+            delta=timedelta(hours=2),
+            time_start=None,
+            when_ready=True,
+        )
+        with patch(
+            "crm.management.commands.sync_crm_orders_to_telegram.timezone.now",
+            return_value=frozen,
+        ):
+            call_command("sync_crm_orders_to_telegram")
+        order.refresh_from_db()
+        self.assertEqual(order.delivery_distance_meters, 4200)
+        self.assertEqual(order.delivery_duration_seconds, 165)
+        body = self.routes_post.call_args.kwargs["json"]
+        self.assertEqual(
+            body["departureTime"],
+            frozen.astimezone(_TB).isoformat(),
+        )
+        self.routes_post.reset_mock()
         call_command("sync_crm_orders_to_telegram")
         self.routes_post.assert_not_called()
 

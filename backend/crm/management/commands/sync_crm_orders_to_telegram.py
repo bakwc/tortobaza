@@ -153,8 +153,6 @@ class Command(BaseCommand):
                 fulfillment_type=CrmOrder.FULFILLMENT_DELIVERY,
                 date__gte=start,
                 date__lte=end,
-                when_ready=False,
-                time_start__isnull=False,
             )
             .exclude(delivery_address="")
             .exclude(pk__in=blocked_route_order_ids)
@@ -168,23 +166,29 @@ class Command(BaseCommand):
             destination = coords_from_google_url(google_url)
             if destination is None:
                 continue
-            slot = crm_order_slot_datetime(order)
-            if slot <= now:
-                continue
-            refresh_at = slot - timedelta(hours=1)
+            untimed = order.when_ready or order.time_start is None
             first_compute = order.delivery_distance_meters is None
-            refresh = (
-                order.delivery_route_computed_at is not None
-                and now >= refresh_at
-                and order.delivery_route_computed_at < refresh_at
-            )
-            if not first_compute and not refresh:
-                continue
+            if untimed:
+                if order.date < now.date() or not first_compute:
+                    continue
+                departure = now
+            else:
+                departure = crm_order_slot_datetime(order)
+                if departure <= now:
+                    continue
+                refresh_at = departure - timedelta(hours=1)
+                refresh = (
+                    order.delivery_route_computed_at is not None
+                    and now >= refresh_at
+                    and order.delivery_route_computed_at < refresh_at
+                )
+                if not first_compute and not refresh:
+                    continue
             try:
                 distance_meters, duration_seconds = compute_delivery_route(
                     SWEET_CHILL_COORDS,
                     destination,
-                    slot,
+                    departure,
                 )
             except Exception:
                 failure, created = DeliveryRouteResolveFailure.objects.get_or_create(
