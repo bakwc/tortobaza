@@ -171,7 +171,7 @@ class Command(BaseCommand):
             if untimed:
                 if order.date < now.date() or not first_compute:
                     continue
-                departure = now
+                departure = now + timedelta(minutes=1)
             else:
                 departure = crm_order_slot_datetime(order)
                 if departure <= now:

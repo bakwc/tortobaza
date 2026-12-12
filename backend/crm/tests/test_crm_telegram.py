@@ -1351,7 +1351,7 @@ class CrmTelegramTests(TestCase):
         body = self.routes_post.call_args.kwargs["json"]
         self.assertEqual(
             body["departureTime"],
-            frozen.astimezone(_TB).isoformat(),
+            (frozen.astimezone(_TB) + timedelta(minutes=1)).isoformat(),
         )
         self.routes_post.reset_mock()
         call_command("sync_crm_orders_to_telegram")
@@ -1376,7 +1376,7 @@ class CrmTelegramTests(TestCase):
         body = self.routes_post.call_args.kwargs["json"]
         self.assertEqual(
             body["departureTime"],
-            frozen.astimezone(_TB).isoformat(),
+            (frozen.astimezone(_TB) + timedelta(minutes=1)).isoformat(),
         )
         self.routes_post.reset_mock()
         call_command("sync_crm_orders_to_telegram")
