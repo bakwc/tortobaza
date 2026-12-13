@@ -306,7 +306,6 @@
     "contact": "Recipient",
     "gift": "Gift",
     "nickname": "Sender",
-    "orderer": "Customer",
     "deliveryAddress": "Delivery address",
     "resolvingAddress": "Resolving...",
     "openYandexMaps": "Yandex Maps",

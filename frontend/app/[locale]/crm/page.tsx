@@ -498,7 +498,6 @@ function CrmOrderCard({
   );
   const canSeeOrderAddress = useCanSeeOrderAddress(order.fulfillment_type);
   const canSeeOrderContacts = useCanSeeOrderContacts(order.fulfillment_type);
-  const canViewClients = useCan("view_clients");
   const tone = crmOrderStatusTone(order.status);
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -941,33 +940,6 @@ function CrmOrderCard({
 
             {canSeeOrderContacts ? (
             <div className="flex flex-col gap-2.5 lg:gap-4">
-              {canViewClients && order.client_id !== null ? (
-                <div
-                  className={cn(
-                    "rounded-xl p-2.5 text-sm text-[var(--ink)] lg:rounded-2xl lg:p-4",
-                    tone.panelSoft,
-                  )}
-                >
-                  <div className="flex items-start gap-2">
-                    <User className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]" />
-                    <div className="min-w-0 flex-1">
-                      <span className="font-semibold text-[10px] uppercase tracking-wider text-[var(--ink)]/60 lg:text-xs">
-                        {t("orderer")}
-                      </span>
-                      <p className="mt-0.5 font-medium lg:mt-1">
-                        <Link
-                          href={`/clients/${order.client_id}`}
-                          className="text-[var(--brand)] underline-offset-2 hover:underline"
-                        >
-                          {order.client_name === null || order.client_name === ""
-                            ? t("orderer")
-                            : order.client_name}
-                        </Link>
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
               <div
                 className={cn(
                   "rounded-xl p-2.5 text-sm text-[var(--ink)] lg:rounded-2xl lg:p-4",
