@@ -27,6 +27,7 @@ RESTART_SLEEP_S = 60
 SSL_CONTEXT = ssl.create_default_context(cafile="/etc/ssl/cert.pem")
 PROFILE_POST_LIMIT = 20
 TIMEOUT_MS = 30000
+BRIDGE_TIMEOUT_S = 480
 SERVER_TIMEOUT_S = 30
 SERVER_RETRY_LIMIT = 30
 SERVER_RETRY_SLEEP_S = 20
@@ -608,6 +609,7 @@ def cycle_pause():
 
 def run_forever(token):
     conn = socket.create_connection((HOST, PORT))
+    conn.settimeout(BRIDGE_TIMEOUT_S)
     buffer = bytearray()
     counter = [1]
     while True:

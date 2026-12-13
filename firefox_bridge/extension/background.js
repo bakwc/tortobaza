@@ -1,5 +1,6 @@
 const NATIVE_LIMIT = 1024 * 1024;
 const NATIVE_HOST = "com.tortobaza.firefox_bridge";
+const EXECUTE_TIMEOUT_MS = 300000;
 
 function tabInfo(tab) {
   return {
@@ -64,6 +65,24 @@ function waitForTab(tabId, timeoutMs) {
   });
 }
 
+function withTimeout(promise, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("timeout"));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 function contentCode(format) {
   if (format === "html") {
     return "document.documentElement.outerHTML";
@@ -122,7 +141,10 @@ async function dispatch(message) {
     requireParam(params, "format");
     requireParam(params, "timeoutMs");
     await waitForTab(params.tabId, params.timeoutMs);
-    const results = await browser.tabs.executeScript(params.tabId, { code: contentCode(params.format) });
+    const results = await withTimeout(
+      browser.tabs.executeScript(params.tabId, { code: contentCode(params.format) }),
+      EXECUTE_TIMEOUT_MS,
+    );
     return { format: params.format, content: results[0] };
   }
   if (method === "tabs.evaluate") {
@@ -130,7 +152,10 @@ async function dispatch(message) {
     requireParam(params, "expression");
     requireParam(params, "timeoutMs");
     await waitForTab(params.tabId, params.timeoutMs);
-    const results = await browser.tabs.executeScript(params.tabId, { code: params.expression });
+    const results = await withTimeout(
+      browser.tabs.executeScript(params.tabId, { code: params.expression }),
+      EXECUTE_TIMEOUT_MS,
+    );
     return { value: results[0] };
   }
   throw new Error("unknown method");

@@ -6,11 +6,13 @@ import socket
 import struct
 import sys
 import threading
+import time
 import traceback
 
 HOST = "127.0.0.1"
 PORT = 47221
 NATIVE_LIMIT = 1024 * 1024
+RESPONSE_TIMEOUT_S = 420
 
 ready = threading.Event()
 commands = queue.Queue()
@@ -62,6 +64,30 @@ def stdin_loop():
         responses.put(message)
 
 
+def timeout_response(payload):
+    response = {"ok": False, "error": "timeout"}
+    if "id" in payload:
+        response["id"] = payload["id"]
+    return response
+
+
+def wait_response(payload):
+    deadline = time.monotonic() + RESPONSE_TIMEOUT_S
+    request_id = payload["id"] if "id" in payload else None
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return timeout_response(payload)
+        try:
+            message = responses.get(timeout=remaining)
+        except queue.Empty:
+            return timeout_response(payload)
+        if request_id is None:
+            return message
+        if isinstance(message, dict) and message.get("id") == request_id:
+            return message
+
+
 def worker():
     while True:
         payload, done, box = commands.get()
@@ -79,7 +105,7 @@ def worker():
             done.set()
             continue
         write_native(encoded)
-        box["response"] = responses.get()
+        box["response"] = wait_response(payload)
         done.set()
 
 
