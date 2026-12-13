@@ -1429,6 +1429,46 @@ class CrmTelegramTests(TestCase):
         self.assertEqual(posted.call_args_list[0].kwargs["timeout"], (3, 15))
         self.assertEqual(posted.call_args_list[1].kwargs["timeout"], (3, 30))
 
+    def test_connection_error_retries_then_raises(self):
+        error = requests.ConnectionError(
+            ("Connection aborted.", TimeoutError("The write operation timed out"))
+        )
+        with patch("crm.telegram.requests.post", side_effect=error) as posted:
+            with self.assertRaises(requests.ConnectionError):
+                _telegram_post(
+                    "sendMediaGroup",
+                    15,
+                    None,
+                    {"chat_id": "1"},
+                    [("file0", ("a.jpg", b"x"))],
+                )
+        self.assertEqual(posted.call_count, 3)
+        self.assertEqual(posted.call_args_list[0].kwargs["timeout"], (3, 15))
+        self.assertEqual(posted.call_args_list[1].kwargs["timeout"], (3, 15))
+        self.assertEqual(posted.call_args_list[2].kwargs["timeout"], (3, 30))
+
+    def test_connection_error_retries_then_succeeds(self):
+        response = MagicMock()
+        response.status_code = 200
+        error = requests.ConnectionError(
+            ("Connection aborted.", TimeoutError("The write operation timed out"))
+        )
+        with patch(
+            "crm.telegram.requests.post",
+            side_effect=[error, response],
+        ) as posted:
+            result = _telegram_post(
+                "sendMediaGroup",
+                15,
+                None,
+                {"chat_id": "1"},
+                [("file0", ("a.jpg", b"x"))],
+            )
+        self.assertIs(result, response)
+        self.assertEqual(posted.call_count, 2)
+        self.assertEqual(posted.call_args_list[0].kwargs["timeout"], (3, 15))
+        self.assertEqual(posted.call_args_list[1].kwargs["timeout"], (3, 15))
+
     def test_ready_photos_skip_when_chat_missing(self):
         order = self._create_order(delta=timedelta(hours=2))
         CrmOrderReadyImage.objects.create(order=order, image=_jpeg("ready.jpg"), position=0)

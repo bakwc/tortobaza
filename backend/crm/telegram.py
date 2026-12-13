@@ -496,6 +496,17 @@ def _telegram_post(
                 raise
             read_timed_out = True
             continue
+        except requests.ConnectionError as exc:
+            logger.warning(
+                "telegram %s attempt=%s elapsed=%.2fs error=%s",
+                method,
+                attempt,
+                time_module.perf_counter() - started,
+                exc,
+            )
+            if attempt == _MAX_ATTEMPTS:
+                raise
+            continue
         logger.info(
             "telegram %s attempt=%s elapsed=%.2fs status=%s",
             method,
