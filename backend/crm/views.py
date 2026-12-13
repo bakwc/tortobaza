@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import CharField, DecimalField, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import CharField, Count, DecimalField, F, Max, Min, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -45,8 +45,8 @@ from attendance.salary import (
 from catalog.crop import crop_tuple
 from catalog.models import Product
 from catalog.responsive_urls import detail_image, gallery_image
-from crm.analytics import client_order_counts, client_orders
 from crm.analytics import clients as analytics_clients
+from crm.clients import client_order_counts, client_orders
 from crm.analytics import cashflow as analytics_cashflow
 from crm.analytics import cogs as analytics_cogs
 from crm.analytics import employees as analytics_employees
@@ -66,6 +66,7 @@ from crm.manual_transactions import (
     update_manual_transaction,
 )
 from crm.models import (
+    Client,
     CrmOrder,
     CrmOrderEvent,
     CrmOrderReadyImage,
@@ -81,7 +82,11 @@ from crm.serializers import (
     CrmExpensesDaySerializer,
     CrmExpensesMonthSerializer,
     CrmMapOrderSerializer,
+    CLIENT_ORDERING,
     CrmClientOrderHistorySerializer,
+    CrmClientQuerySerializer,
+    CrmClientSerializer,
+    CrmClientWriteSerializer,
     CrmOrderClientSerializer,
     CrmOrderEventSerializer,
     CrmOrderItemCostSerializer,
@@ -136,7 +141,7 @@ class CrmOrderWritePermission(BasePermission):
 
 def live_orders():
     return CrmOrder.objects.filter(deleted=False).select_related(
-        "taken_by", "created_by", "delivered_by"
+        "taken_by", "created_by", "delivered_by", "client"
     )
 
 
@@ -1153,6 +1158,109 @@ def gallery_images():
         .select_related("order")
         .order_by("-id")
     )
+
+
+CLIENTS_PAGE_SIZE = 50
+
+
+def clients_annotated():
+    live = Q(orders__deleted=False)
+    return Client.objects.annotate(
+        orders_count=Count("orders", filter=live),
+        first_date=Min("orders__date", filter=live),
+        last_date=Max("orders__date", filter=live),
+        revenue=Coalesce(
+            Sum(F("orders__cake_price") + F("orders__delivery_price"), filter=live),
+            Value(Decimal("0.00")),
+            output_field=DecimalField(max_digits=12, decimal_places=2),
+        ),
+    )
+
+
+def clients_queryset():
+    return clients_annotated().filter(orders_count__gt=0)
+
+
+class CrmClientListView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("clients")]
+
+    def get(self, request):
+        query_serializer = CrmClientQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        query = query_serializer.validated_data
+        clients = clients_queryset()
+        name = query.get("name", "")
+        if name:
+            clients = clients.filter(Q(name__icontains=name) | Q(names__icontains=name))
+        nickname = query.get("nickname", "")
+        if nickname:
+            clients = clients.filter(Q(nickname__icontains=nickname) | Q(nicknames__icontains=nickname))
+        phone = query.get("phone", "")
+        if phone:
+            clients = clients.filter(phones__icontains=phone)
+        orders_min = query.get("orders_min")
+        if orders_min is not None:
+            clients = clients.filter(orders_count__gte=orders_min)
+        orders_max = query.get("orders_max")
+        if orders_max is not None:
+            clients = clients.filter(orders_count__lte=orders_max)
+        last_from = query.get("last_from")
+        if last_from is not None:
+            clients = clients.filter(last_date__gte=last_from)
+        last_to = query.get("last_to")
+        if last_to is not None:
+            clients = clients.filter(last_date__lte=last_to)
+        ordering = query.get("ordering", "-last")
+        clients = clients.order_by(CLIENT_ORDERING[ordering], "id")
+        page_number = query.get("page", 1)
+        page = Paginator(clients, CLIENTS_PAGE_SIZE).page(page_number)
+        return Response(
+            {
+                "page": page.number,
+                "pages": page.paginator.num_pages,
+                "results": CrmClientSerializer(page.object_list, many=True).data,
+            }
+        )
+
+
+class CrmClientDetailView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("clients")]
+
+    def get(self, request, pk: int):
+        client = get_object_or_404(clients_annotated(), pk=pk)
+        orders = list(
+            CrmOrder.objects.filter(client_id=client.id, deleted=False)
+            .prefetch_related("images")
+            .order_by("-date", "-id")
+        )
+        data = CrmClientSerializer(client).data
+        data["orders"] = CrmClientOrderHistorySerializer(
+            orders,
+            many=True,
+            context={"request": request},
+        ).data
+        return Response(data)
+
+    def patch(self, request, pk: int):
+        client = get_object_or_404(Client.objects.all(), pk=pk)
+        serializer = CrmClientWriteSerializer(client, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        client = clients_annotated().get(pk=client.pk)
+        orders = list(
+            CrmOrder.objects.filter(client_id=client.id, deleted=False)
+            .prefetch_related("images")
+            .order_by("-date", "-id")
+        )
+        data = CrmClientSerializer(client).data
+        data["orders"] = CrmClientOrderHistorySerializer(
+            orders,
+            many=True,
+            context={"request": request},
+        ).data
+        return Response(data)
 
 
 class CrmGalleryView(APIView):

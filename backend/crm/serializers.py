@@ -23,6 +23,7 @@ from crm.google_maps import cached_google_maps_url
 from crm.history import USER_ID_FIELDS, record_crm_order_event, snapshot_crm_order
 from crm.manual_transactions import PAIR_CREATE, PAIR_LINK, PAIR_NONE
 from crm.models import (
+    Client,
     CrmOrder,
     CrmOrderEvent,
     CrmOrderImage,
@@ -68,6 +69,13 @@ def _sees_order_contacts(context: dict, fulfillment_type: str) -> bool:
     if user is None:
         return False
     return can_see_order_contacts(user, fulfillment_type)
+
+
+def _sees_client(context: dict) -> bool:
+    user = _request_user(context)
+    if user is None:
+        return False
+    return can_view(user, "clients")
 
 
 def _sees_order_address(context: dict, fulfillment_type: str) -> bool:
@@ -411,12 +419,16 @@ class CrmOrderSerializer(serializers.ModelSerializer):
     delivered_by_telegram_url = serializers.CharField(read_only=True, allow_null=True)
     delivered_by_gender = serializers.CharField(read_only=True, allow_null=True)
     payment_url = serializers.SerializerMethodField()
+    client_id = serializers.SerializerMethodField()
+    client_name = serializers.SerializerMethodField()
 
     class Meta:
         model = CrmOrder
         fields = [
             "id",
             "client_token",
+            "client_id",
+            "client_name",
             "date",
             "time_start",
             "time_end",
@@ -470,6 +482,11 @@ class CrmOrderSerializer(serializers.ModelSerializer):
         if not _sees_order_contacts(self.context, instance.fulfillment_type):
             data["contact"] = ""
             data["nickname"] = ""
+            data["client_id"] = None
+            data["client_name"] = None
+        elif not _sees_client(self.context):
+            data["client_id"] = None
+            data["client_name"] = None
         if not _sees_order_address(self.context, instance.fulfillment_type):
             data["delivery_address"] = ""
         if not _sees_order_price(self.context, instance.fulfillment_type):
@@ -509,6 +526,18 @@ class CrmOrderSerializer(serializers.ModelSerializer):
         if not _sees_order_contacts(self.context, instance.fulfillment_type):
             return []
         return order_phones(instance, self.context)
+
+    def get_client_id(self, instance: CrmOrder) -> int | None:
+        return instance.client_id
+
+    def get_client_name(self, instance: CrmOrder) -> str | None:
+        if instance.client_id is None:
+            return None
+        if instance.client.name:
+            return instance.client.name
+        if instance.client.nickname:
+            return instance.client.nickname
+        return ""
 
 
 class CrmDayOrderSerializer(CrmOrderSerializer):
@@ -1567,3 +1596,62 @@ class SocialMessageIngestSerializer(serializers.Serializer):
         if not SocialNetwork.objects.filter(slug=value).exists():
             raise serializers.ValidationError("Unknown network.")
         return value
+
+
+CLIENT_ORDERING = {
+    "name": "name",
+    "-name": "-name",
+    "nickname": "nickname",
+    "-nickname": "-nickname",
+    "orders": "orders_count",
+    "-orders": "-orders_count",
+    "last": "last_date",
+    "-last": "-last_date",
+    "first": "first_date",
+    "-first": "-first_date",
+}
+
+
+class CrmClientQuerySerializer(serializers.Serializer):
+    page = serializers.IntegerField(required=False, min_value=1)
+    name = serializers.CharField(required=False, allow_blank=True)
+    nickname = serializers.CharField(required=False, allow_blank=True)
+    phone = serializers.CharField(required=False, allow_blank=True)
+    orders_min = serializers.IntegerField(required=False, min_value=0)
+    orders_max = serializers.IntegerField(required=False, min_value=0)
+    last_from = serializers.DateField(required=False)
+    last_to = serializers.DateField(required=False)
+    ordering = serializers.ChoiceField(choices=list(CLIENT_ORDERING), required=False)
+
+
+class CrmClientSerializer(serializers.ModelSerializer):
+    orders_count = serializers.IntegerField()
+    first_date = serializers.DateField(allow_null=True)
+    last_date = serializers.DateField(allow_null=True)
+    revenue = serializers.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        model = Client
+        fields = [
+            "id",
+            "name",
+            "nickname",
+            "names",
+            "nicknames",
+            "phones",
+            "notes",
+            "orders_count",
+            "first_date",
+            "last_date",
+            "revenue",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class CrmClientWriteSerializer(serializers.ModelSerializer):
+    phones = serializers.ListField(child=serializers.CharField(allow_blank=False), required=False)
+
+    class Meta:
+        model = Client
+        fields = ["name", "nickname", "phones", "notes"]

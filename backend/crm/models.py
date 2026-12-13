@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
+from crm.clients import attach_order_to_client
 from crm.phone import phones_from_fields
 from menu.models import ComponentRef, Ingredient, SemiProduct, TechCard
 
@@ -47,6 +48,29 @@ class CrmSettings(models.Model):
 
 
 LEGACY_CRM_ORDER_ID_START = 1_000_000
+
+
+class Client(models.Model):
+    name = models.CharField(max_length=200, blank=True, default="", verbose_name=_("Name"))
+    nickname = models.CharField(max_length=100, blank=True, default="", verbose_name=_("Nickname"))
+    names = models.JSONField(default=list, verbose_name=_("Names"))
+    nicknames = models.JSONField(default=list, verbose_name=_("Nicknames"))
+    phones = models.JSONField(default=list, verbose_name=_("Phones"))
+    notes = models.TextField(blank=True, default="", verbose_name=_("Notes"))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Created at"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Updated at"))
+
+    class Meta:
+        verbose_name = _("Client")
+        verbose_name_plural = _("Clients")
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        if self.name:
+            return self.name
+        if self.nickname:
+            return self.nickname
+        return f"Client {self.pk}"
 
 
 class CrmOrder(models.Model):
@@ -88,6 +112,14 @@ class CrmOrder(models.Model):
     is_gift = models.BooleanField(default=False, verbose_name=_("Gift"))
     nickname = models.CharField(max_length=100, blank=True, verbose_name=_("Nickname"))
     phones = models.JSONField(default=list, verbose_name=_("Phones"))
+    client = models.ForeignKey(
+        Client,
+        related_name="orders",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_("Client"),
+    )
     delivery_address = models.TextField(blank=True, verbose_name=_("Delivery address"))
     delivery_distance_meters = models.PositiveIntegerField(
         null=True,
@@ -326,6 +358,15 @@ class CrmOrder(models.Model):
         super().save(*args, **kwargs)
         if address_changed:
             DeliveryRouteResolveFailure.objects.filter(order_id=self.pk).delete()
+        should_attach = (
+            update_fields is None
+            or "contact" in update_fields
+            or "nickname" in update_fields
+            or "phones" in update_fields
+            or self.client_id is None
+        )
+        if should_attach:
+            attach_order_to_client(self)
 
 
 class CrmOrderEvent(models.Model):

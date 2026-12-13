@@ -34,6 +34,8 @@ export function SiteChrome({
     pathname.startsWith("/history/") ||
     pathname === "/gallery" ||
     pathname.startsWith("/gallery/") ||
+    pathname === "/clients" ||
+    pathname.startsWith("/clients/") ||
     pathname === "/employees" ||
     pathname.startsWith("/employees/") ||
     pathname === "/attendance" ||

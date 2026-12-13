@@ -250,7 +250,7 @@ class CrmOrdersApiTests(TestCase):
         self.assertEqual(counts[repeat.id], 2)
         self.assertEqual(counts[single.id], 1)
         self.assertEqual(counts[after_deleted.id], 1)
-        self.assertIsNone(counts[unknown.id])
+        self.assertEqual(counts[unknown.id], 1)
 
         month_response = self.client.get("/api/crm/orders/", {"month": "2026-08"})
         self.assertEqual(month_response.status_code, 200)
@@ -258,7 +258,7 @@ class CrmOrdersApiTests(TestCase):
         self.assertEqual(month_counts[repeat.id], 2)
         self.assertEqual(month_counts[single.id], 1)
         self.assertEqual(month_counts[after_deleted.id], 1)
-        self.assertIsNone(month_counts[unknown.id])
+        self.assertEqual(month_counts[unknown.id], 1)
 
     def test_client_orders_lists_linked_orders_newest_first(self):
         day = date(2026, 8, 25)
@@ -304,7 +304,7 @@ class CrmOrdersApiTests(TestCase):
 
         unknown_response = self.client.get(f"/api/crm/orders/{unknown.id}/client-orders/")
         self.assertEqual(unknown_response.status_code, 200)
-        self.assertEqual(unknown_response.json()["orders"], [])
+        self.assertEqual([row["id"] for row in unknown_response.json()["orders"]], [unknown.id])
 
     def test_midnight_orders_sort_last(self):
         target_date = date(2026, 8, 25)

@@ -3,7 +3,7 @@
 import { useState, type ComponentType } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookOpen, ChartColumn, ClipboardList, Globe, History, Images, LogOut, MessageSquare, MoreHorizontal, Receipt, Sparkles, UserRound, Users, Wallet, Warehouse } from "lucide-react";
+import { BookOpen, ChartColumn, ClipboardList, Contact, Globe, History, Images, LogOut, MessageSquare, MoreHorizontal, Receipt, Sparkles, UserRound, Users, Wallet, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCan, useCurrentUser, useLogout } from "@/hooks/useAuth";
 import { useRsgePendingCount } from "@/hooks/useRsgePendingCount";
@@ -47,6 +47,7 @@ export function CrmOverflowMenu() {
   const canViewFinished = useCan("view_finished");
   const canViewHistory = useCan("view_history");
   const canViewGallery = useCan("view_gallery");
+  const canViewClients = useCan("view_clients");
   const canViewCatalog = useCan("view_catalog");
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -158,6 +159,17 @@ export function CrmOverflowMenu() {
             label: t("gallerySection"),
             icon: Images,
             active: isUnder(pathname, "/gallery"),
+          },
+        ]
+      : []),
+    ...(canViewClients
+      ? [
+          {
+            key: "clients",
+            href: "/clients",
+            label: t("clientsSection"),
+            icon: Contact,
+            active: isUnder(pathname, "/clients"),
           },
         ]
       : []),

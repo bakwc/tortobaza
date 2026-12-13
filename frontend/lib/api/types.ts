@@ -421,6 +421,8 @@ export const CrmPhoneSchema = z.object({
 export const CrmOrderSchema = z.object({
   id: z.number(),
   client_token: z.string(),
+  client_id: z.number().nullable(),
+  client_name: z.string().nullable(),
   date: z.string(),
   time_start: z.string().nullable(),
   time_end: z.string().nullable(),
@@ -512,6 +514,28 @@ export const CrmGalleryResponseSchema = z.object({
   results: z.array(CrmGalleryItemSchema),
 });
 
+export const CrmClientSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  nickname: z.string(),
+  names: z.array(z.string()),
+  nicknames: z.array(z.string()),
+  phones: z.array(z.string()),
+  notes: z.string(),
+  orders_count: z.number(),
+  first_date: z.string().nullable(),
+  last_date: z.string().nullable(),
+  revenue: z.string(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const CrmClientsResponseSchema = z.object({
+  page: z.number(),
+  pages: z.number(),
+  results: z.array(CrmClientSchema),
+});
+
 export const AuditActorSchema = z.object({
   id: z.number(),
   name: z.string(),
@@ -540,6 +564,10 @@ export const CrmClientOrderHistorySchema = z.object({
 });
 
 export const CrmClientOrdersResponseSchema = z.object({
+  orders: z.array(CrmClientOrderHistorySchema),
+});
+
+export const CrmClientDetailSchema = CrmClientSchema.extend({
   orders: z.array(CrmClientOrderHistorySchema),
 });
 
@@ -1415,6 +1443,15 @@ export type AuditEventsResponse = z.infer<typeof AuditEventsResponseSchema>;
 export type AuditActor = z.infer<typeof AuditActorSchema>;
 export type CrmGalleryItem = z.infer<typeof CrmGalleryItemSchema>;
 export type CrmGalleryResponse = z.infer<typeof CrmGalleryResponseSchema>;
+export type CrmClient = z.infer<typeof CrmClientSchema>;
+export type CrmClientsResponse = z.infer<typeof CrmClientsResponseSchema>;
+export type CrmClientDetail = z.infer<typeof CrmClientDetailSchema>;
+export type CrmClientWriteBody = {
+  name: string;
+  nickname: string;
+  phones: string[];
+  notes: string;
+};
 export type CrmClientOrder = z.infer<typeof CrmClientOrderSchema>;
 export type CrmOrdersResponse = z.infer<typeof CrmOrdersResponseSchema>;
 export type CrmMonthlyOrdersResponse = z.infer<typeof CrmMonthlyOrdersResponseSchema>;

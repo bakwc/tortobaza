@@ -61,6 +61,8 @@ import {
   AuditActorSchema,
   AuditEventsResponseSchema,
   CrmGalleryResponseSchema,
+  CrmClientDetailSchema,
+  CrmClientsResponseSchema,
   CrmOrderEventSchema,
   CrmOrderSchema,
   CrmOrdersResponseSchema,
@@ -103,6 +105,9 @@ import {
   type CategoryDetail,
   type CategoryLanding,
   type CrmClientOrder,
+  type CrmClientDetail,
+  type CrmClientWriteBody,
+  type CrmClientsResponse,
   type CrmGalleryResponse,
   type CrmExpensesDay,
   type CrmExpensesMonth,
@@ -1192,6 +1197,46 @@ export function endpoints(fetcher: Fetcher) {
         searchParams: { page },
       });
       return parse(CrmGalleryResponseSchema, raw);
+    },
+
+    async getCrmClients(params: {
+      page: number;
+      name: string;
+      nickname: string;
+      phone: string;
+      ordersMin: string;
+      ordersMax: string;
+      lastFrom: string;
+      lastTo: string;
+      ordering: string;
+    }): Promise<CrmClientsResponse> {
+      const raw = await fetcher<unknown>("/api/crm/clients/", {
+        searchParams: {
+          page: params.page > 1 ? params.page : undefined,
+          name: params.name || undefined,
+          nickname: params.nickname || undefined,
+          phone: params.phone || undefined,
+          orders_min: params.ordersMin || undefined,
+          orders_max: params.ordersMax || undefined,
+          last_from: params.lastFrom || undefined,
+          last_to: params.lastTo || undefined,
+          ordering: params.ordering || undefined,
+        },
+      });
+      return parse(CrmClientsResponseSchema, raw);
+    },
+
+    async getCrmClient(id: number): Promise<CrmClientDetail> {
+      const raw = await fetcher<unknown>(`/api/crm/clients/${id}/`);
+      return parse(CrmClientDetailSchema, raw);
+    },
+
+    async patchCrmClient(id: number, body: CrmClientWriteBody): Promise<CrmClientDetail> {
+      const raw = await fetcher<unknown>(`/api/crm/clients/${id}/`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
+      return parse(CrmClientDetailSchema, raw);
     },
 
     async getAuditEvents(params: {
