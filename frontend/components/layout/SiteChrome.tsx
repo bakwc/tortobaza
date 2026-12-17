@@ -41,7 +41,9 @@ export function SiteChrome({
     pathname === "/attendance" ||
     pathname.startsWith("/attendance/") ||
     pathname === "/site" ||
-    pathname.startsWith("/site/");
+    pathname.startsWith("/site/") ||
+    pathname === "/pigs" ||
+    pathname.startsWith("/pigs/");
 
   return (
     <>

@@ -3,7 +3,7 @@
 import { useState, type ComponentType } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookOpen, ChartColumn, ClipboardList, Contact, Globe, History, Images, LogOut, MessageSquare, MoreHorizontal, Receipt, Sparkles, UserRound, Users, Wallet, Warehouse } from "lucide-react";
+import { BookOpen, ChartColumn, ClipboardList, Contact, Globe, History, Images, LogOut, MessageSquare, MoreHorizontal, PiggyBank, Receipt, Sparkles, UserRound, Users, Wallet, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCan, useCurrentUser, useLogout } from "@/hooks/useAuth";
 import { useRsgePendingCount } from "@/hooks/useRsgePendingCount";
@@ -217,6 +217,13 @@ export function CrmOverflowMenu() {
           },
         ]
       : []),
+    {
+      key: "pigs",
+      href: "/pigs",
+      label: t("pigsSection"),
+      icon: PiggyBank,
+      active: isUnder(pathname, "/pigs"),
+    },
   ];
 
   return (

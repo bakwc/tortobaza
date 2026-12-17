@@ -251,6 +251,35 @@ server {
     location /static/ { proxy_pass http://tortobaza_backend_dev; }
     location /media/  { proxy_pass http://tortobaza_backend_dev; }
 
+    location = /_pigs_auth {
+        internal;
+        proxy_method GET;
+        proxy_pass http://tortobaza_backend_dev/api/auth/me/;
+        proxy_pass_request_body off;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie $http_cookie;
+    }
+
+    location ~ ^/pigs/(client.*\.log|deploy\.py|serve\.py|\.DS_Store)$ {
+        deny all;
+    }
+
+    location ~ ^/pigs/(?<file>.+\.js\.gz)$ {
+        auth_request /_pigs_auth;
+        alias /home/ubuntu/pixel_flow/$file;
+        gzip off;
+        default_type application/javascript;
+        add_header Content-Encoding gzip always;
+    }
+
+    location /pigs/ {
+        auth_request /_pigs_auth;
+        alias /home/ubuntu/pixel_flow/;
+        index index.html;
+    }
+
     # Next.js for everything else (pages, _next/*, hot data fetches)
     location / {
         proxy_pass http://tortobaza_frontend_dev;
@@ -305,6 +334,35 @@ server {
     location /health/ { proxy_pass http://tortobaza_backend; }
     location /static/ { proxy_pass http://tortobaza_backend; }
     location /media/  { proxy_pass http://tortobaza_backend; }
+
+    location = /_pigs_auth {
+        internal;
+        proxy_method GET;
+        proxy_pass http://tortobaza_backend/api/auth/me/;
+        proxy_pass_request_body off;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie $http_cookie;
+    }
+
+    location ~ ^/pigs/(client.*\.log|deploy\.py|serve\.py|\.DS_Store)$ {
+        deny all;
+    }
+
+    location ~ ^/pigs/(?<file>.+\.js\.gz)$ {
+        auth_request /_pigs_auth;
+        alias /home/ubuntu/pixel_flow/$file;
+        gzip off;
+        default_type application/javascript;
+        add_header Content-Encoding gzip always;
+    }
+
+    location /pigs/ {
+        auth_request /_pigs_auth;
+        alias /home/ubuntu/pixel_flow/;
+        index index.html;
+    }
 
     location / {
         proxy_pass http://tortobaza_frontend;
