@@ -49,6 +49,7 @@ export function CrmOverflowMenu() {
   const canViewGallery = useCan("view_gallery");
   const canViewClients = useCan("view_clients");
   const canViewCatalog = useCan("view_catalog");
+  const canViewPigs = useCan("view_pigs");
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -217,13 +218,17 @@ export function CrmOverflowMenu() {
           },
         ]
       : []),
-    {
-      key: "pigs",
-      href: "/pigs",
-      label: t("pigsSection"),
-      icon: PiggyBank,
-      active: isUnder(pathname, "/pigs"),
-    },
+    ...(canViewPigs
+      ? [
+          {
+            key: "pigs",
+            href: "/pigs",
+            label: t("pigsSection"),
+            icon: PiggyBank,
+            active: isUnder(pathname, "/pigs"),
+          },
+        ]
+      : []),
   ];
 
   return (
