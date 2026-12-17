@@ -11,6 +11,7 @@ from crm.bog_order_links import sync_bog_order_links
 from crm.card_sms import import_card_sms
 from crm.courier_alerts import notify_courier_departures
 from crm.late_prep_alerts import notify_late_preps
+from crm.morning_arrival_alerts import notify_morning_arrival
 from crm.cash_transactions import sync_cash_paid_order_transactions
 from crm.paypal_order_links import sync_paypal_order_links
 from crm.paypal_transactions import sync_paypal_transactions
@@ -253,6 +254,7 @@ class Command(BaseCommand):
         sync_rsge_document_links()
         notify_courier_departures(timezone.now())
         notify_late_preps(timezone.now())
+        notify_morning_arrival(timezone.now())
         backup_database(now)
         sync_telegram_channels()
         classify_leads("telegram", False)

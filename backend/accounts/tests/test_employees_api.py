@@ -1,3 +1,4 @@
+from datetime import time
 from decimal import Decimal
 
 from django.contrib.auth.models import Group, User
@@ -39,6 +40,8 @@ class EmployeesApiTests(TestCase):
             "position": "Кондитер",
             "in_schedule": True,
             "skip_late_alerts": False,
+            "shift_start_time": "09:00",
+            "earliest_arrival_time": "08:00",
             "groups": [],
         }
 
@@ -86,6 +89,8 @@ class EmployeesApiTests(TestCase):
                 "position": "Кондитер",
                 "in_schedule": True,
                 "skip_late_alerts": False,
+                "shift_start_time": "09:00",
+                "earliest_arrival_time": "08:00",
                 "groups": [],
             },
         )
@@ -115,6 +120,8 @@ class EmployeesApiTests(TestCase):
         self.assertEqual(profile.position, "Кондитер")
         self.assertEqual(profile.phone, "555111222")
         self.assertTrue(profile.in_schedule)
+        self.assertEqual(profile.shift_start_time, time(9, 0))
+        self.assertEqual(profile.earliest_arrival_time, time(8, 0))
 
     def test_blank_password_does_not_reset_user_without_profile(self):
         bare = User.objects.create_user(username="bare", password="password", first_name="A")
@@ -130,6 +137,8 @@ class EmployeesApiTests(TestCase):
         self.assertEqual(row["phone"], "")
         self.assertEqual(row["in_schedule"], False)
         self.assertEqual(row["skip_late_alerts"], False)
+        self.assertIsNone(row["shift_start_time"])
+        self.assertIsNone(row["earliest_arrival_time"])
         self.assertNotIn("password", row)
 
         payload = self.payload("")

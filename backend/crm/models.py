@@ -1318,6 +1318,18 @@ def append_processing_event(row: SocialMessage | SocialLead, event: dict) -> Non
     ]
 
 
+class MorningArrivalNotice(models.Model):
+    work_date = models.DateField(unique=True, verbose_name=_("Work date"))
+    sent_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Sent at"))
+
+    class Meta:
+        verbose_name = _("Morning arrival notice")
+        verbose_name_plural = _("Morning arrival notices")
+
+    def __str__(self) -> str:
+        return str(self.work_date)
+
+
 class WhatsAppNumberCheck(CrmOrder):
     class Meta:
         proxy = True

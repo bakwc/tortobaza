@@ -1569,6 +1569,8 @@
     "position": "Должность",
     "inSchedule": "В графике",
     "skipLateAlerts": "Не писать про опоздания",
+    "shiftStartTime": "Начало смены",
+    "earliestArrivalTime": "Самый ранний приход",
     "dayType": "Тип дня",
     "dayWorkShort": "РБ",
     "dayOffShort": "ВХ",

@@ -46,6 +46,12 @@ class UserProfile(models.Model):
     position = models.CharField(max_length=64, blank=True, default="", verbose_name=_("Position"))
     in_schedule = models.BooleanField(default=False, verbose_name=_("In schedule"))
     skip_late_alerts = models.BooleanField(default=False, verbose_name=_("Skip late alerts"))
+    shift_start_time = models.TimeField(null=True, blank=True, verbose_name=_("Shift start time"))
+    earliest_arrival_time = models.TimeField(
+        null=True,
+        blank=True,
+        verbose_name=_("Earliest possible arrival"),
+    )
 
     class Meta:
         verbose_name = _("Profile")

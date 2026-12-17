@@ -1569,6 +1569,8 @@
     "position": "თანამდებობა",
     "inSchedule": "გრაფიკში",
     "skipLateAlerts": "დაგვიანებაზე არ მისწერო",
+    "shiftStartTime": "ცვლის დაწყება",
+    "earliestArrivalTime": "ყველაზე ადრე მოსვლა",
     "dayType": "დღის ტიპი",
     "dayWorkShort": "სმ",
     "dayOffShort": "დას",

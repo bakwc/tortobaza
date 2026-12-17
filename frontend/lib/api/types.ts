@@ -282,6 +282,8 @@ export const EmployeeSchema = z.object({
   position: z.string(),
   in_schedule: z.boolean(),
   skip_late_alerts: z.boolean(),
+  shift_start_time: z.string().nullable(),
+  earliest_arrival_time: z.string().nullable(),
 });
 
 export const AttendanceEventSchema = z.object({
@@ -1413,6 +1415,8 @@ export type EmployeeBody = {
   position: string;
   in_schedule: boolean;
   skip_late_alerts: boolean;
+  shift_start_time: string | null;
+  earliest_arrival_time: string | null;
 };
 export type AttendanceEvent = z.infer<typeof AttendanceEventSchema>;
 export type AttendanceSummary = z.infer<typeof AttendanceSummarySchema>;

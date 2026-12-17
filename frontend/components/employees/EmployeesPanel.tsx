@@ -34,6 +34,8 @@ function emptyDraft(): EmployeeBody {
     position: "",
     in_schedule: false,
     skip_late_alerts: false,
+    shift_start_time: null,
+    earliest_arrival_time: null,
   };
 }
 
@@ -59,6 +61,8 @@ function draftFrom(row: Employee): EmployeeBody {
     position: row.position,
     in_schedule: row.in_schedule,
     skip_late_alerts: row.skip_late_alerts,
+    shift_start_time: row.shift_start_time,
+    earliest_arrival_time: row.earliest_arrival_time,
   };
 }
 
@@ -223,6 +227,8 @@ export function EmployeesPanel() {
                   position: draft.position.trim(),
                   in_schedule: draft.in_schedule,
                   skip_late_alerts: draft.skip_late_alerts,
+                  shift_start_time: draft.shift_start_time,
+                  earliest_arrival_time: draft.earliest_arrival_time,
                 },
               },
               { onSuccess: close },
@@ -261,6 +267,20 @@ export function EmployeesPanel() {
             </Field>
             <Field label={t("position")}>
               <Input value={draft.position} onChange={(event) => setDraft({ ...draft, position: event.target.value })} />
+            </Field>
+            <Field label={t("shiftStartTime")}>
+              <Input
+                type="time"
+                value={draft.shift_start_time ?? ""}
+                onChange={(event) => setDraft({ ...draft, shift_start_time: event.target.value || null })}
+              />
+            </Field>
+            <Field label={t("earliestArrivalTime")}>
+              <Input
+                type="time"
+                value={draft.earliest_arrival_time ?? ""}
+                onChange={(event) => setDraft({ ...draft, earliest_arrival_time: event.target.value || null })}
+              />
             </Field>
             <Field label={t("telegram")}>
               <Input value={draft.telegram_username} onChange={(event) => setDraft({ ...draft, telegram_username: event.target.value })} />

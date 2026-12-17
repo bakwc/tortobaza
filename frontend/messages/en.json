@@ -1569,6 +1569,8 @@
     "position": "Position",
     "inSchedule": "On schedule",
     "skipLateAlerts": "Don't write about lateness",
+    "shiftStartTime": "Shift start",
+    "earliestArrivalTime": "Earliest arrival",
     "dayType": "Day type",
     "dayWorkShort": "W",
     "dayOffShort": "Off",
