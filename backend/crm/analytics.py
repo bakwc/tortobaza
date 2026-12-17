@@ -24,7 +24,7 @@ from crm.models import (
 from crm.phone import extract_phones
 from inventory.models import StockMovement, Supply
 from menu.models import Ingredient, ModifierGroup, SemiProduct, TechCard
-from menu.recipes import expand_order_item, item_food_cost, tech_card_group_links
+from menu.recipes import component_extended_cost, expand_order_item, item_food_cost, tech_card_group_links
 
 _TB = ZoneInfo("Asia/Tbilisi")
 _GENERIC_NAMES = {"флао", "флоу", "сайт", "вотсап", "смм", "инст"}
@@ -1103,7 +1103,7 @@ def cogs(month: str, today: date) -> dict:
     ingredient_rows = []
     category_costs: dict[str, Decimal] = {}
     for use in uses.values():
-        raw = use.quantity * use.component.avg_cost
+        raw = component_extended_cost(use.component, use.quantity)
         category = _component_category(use.component)
         category_costs[category] = category_costs.get(category, Decimal("0")) + raw
         ingredient_rows.append((use, raw, category))

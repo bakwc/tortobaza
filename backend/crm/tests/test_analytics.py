@@ -12,7 +12,15 @@ from accounts.permissions import grant
 from attendance.models import AttendanceEvent
 from attendance.salary import daily_monthly_share
 from crm.analytics import clients, cogs, employees, overview, pace, production, products, weight_kg, windows
-from menu.models import UNIT_GRAM, Ingredient, IngredientCategory, TechCard, TechCardLine
+from menu.models import (
+    UNIT_GRAM,
+    Ingredient,
+    IngredientCategory,
+    SemiProduct,
+    SemiProductLine,
+    TechCard,
+    TechCardLine,
+)
 from menu.recipes import item_food_cost
 from crm.models import AnalyticsOrderComposition, AnalyticsOrderCompositionItem, CrmOrder, CrmOrderEvent, CrmOrderItem
 from orders.models import Order
@@ -877,3 +885,47 @@ class AnalyticsCogsTests(TestCase):
         report = cogs("2026-10", date(2026, 10, 25))
         self.assertEqual(report["coverage"], {"orders": 1, "with_cost": 1})
         self.assertEqual(report["food_cost"], "1.00")
+
+    def test_produced_semi_without_stock_cost_is_priced_from_recipe(self):
+        flour = Ingredient.objects.create(name="Мука", unit=UNIT_GRAM, avg_cost=Decimal("0.010000"))
+        sugar = Ingredient.objects.create(name="Сахар", unit=UNIT_GRAM, avg_cost=Decimal("0.005000"))
+        sponge = SemiProduct.objects.create(
+            name="Бисквит",
+            unit=UNIT_GRAM,
+            yield_quantity=Decimal("1000"),
+            is_produced=True,
+        )
+        SemiProductLine.objects.create(
+            parent=sponge,
+            ingredient=flour,
+            quantity=Decimal("600"),
+            quantity_unit=UNIT_GRAM,
+        )
+        SemiProductLine.objects.create(
+            parent=sponge,
+            ingredient=sugar,
+            quantity=Decimal("400"),
+            quantity_unit=UNIT_GRAM,
+        )
+        card = TechCard.objects.create(name="Торт из бисквита", kind=TechCard.KIND_PIECE, basis_quantity=1)
+        TechCardLine.objects.create(
+            tech_card=card,
+            semi_product=sponge,
+            quantity=Decimal("400"),
+            quantity_unit=UNIT_GRAM,
+        )
+        order = _order(date=date(2026, 10, 6))
+        item = CrmOrderItem.objects.create(order=order, tech_card=card, quantity=1, price=Decimal("20.00"))
+        report = cogs("2026-10", date(2026, 10, 25))
+        self.assertEqual(report["food_cost"], "3.20")
+        self.assertEqual(report["food_cost"], format(item_food_cost(item), "f"))
+        self.assertEqual(report["ingredients"], [
+            {
+                "name": "Бисквит",
+                "category": "",
+                "unit": UNIT_GRAM,
+                "quantity": "400",
+                "cost": "3.20",
+                "share": "1",
+            }
+        ])

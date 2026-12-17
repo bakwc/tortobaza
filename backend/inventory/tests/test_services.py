@@ -36,6 +36,7 @@ from inventory.services import (
     stock_of,
     sync_order_write_off,
 )
+from menu.models import UNIT_GRAM, SemiProduct, SemiProductLine
 from menu.tests.fixtures import MenuFixture, add_item, make_crm_order
 
 
@@ -110,6 +111,98 @@ class ProductionTests(TestCase):
         self.assertEqual(stock(menu.sugar), Decimal("4200"))
         self.assertEqual(stock(menu.frozen_sponge), Decimal("2000"))
         self.assertEqual(menu.frozen_sponge.avg_cost, Decimal("0.008"))
+
+
+class ProducedSemiWriteOffTests(TestCase):
+    def setUp(self):
+        self.menu = MenuFixture()
+        supply(self.menu.flour, "5000", "50.00", date(2026, 10, 1))
+        supply(self.menu.sugar, "5000", "25.00", date(2026, 10, 1))
+
+    def _produce_sponge(self, quantity: str) -> None:
+        production = Production.objects.create(
+            date=date(2026, 10, 2),
+            semi_product=self.menu.frozen_sponge,
+            quantity=Decimal(quantity),
+        )
+        apply_production(production)
+
+    def test_order_without_semi_stock_writes_off_ingredients(self):
+        order = make_crm_order(CrmOrder.STATUS_READY)
+        add_item(order, self.menu.frozen_cake, None, 1, [])
+        sync_order_write_off(order)
+        self.assertEqual(stock(self.menu.frozen_sponge), Decimal("0"))
+        self.assertEqual(stock(self.menu.flour), Decimal("4760"))
+        self.assertEqual(stock(self.menu.sugar), Decimal("4840"))
+
+    def test_order_uses_semi_stock_before_ingredients(self):
+        self._produce_sponge("200")
+        order = make_crm_order(CrmOrder.STATUS_READY)
+        add_item(order, self.menu.frozen_cake, None, 1, [])
+        sync_order_write_off(order)
+        self.assertEqual(stock(self.menu.frozen_sponge), Decimal("0"))
+        self.assertEqual(stock(self.menu.flour), Decimal("4760"))
+        self.assertEqual(stock(self.menu.sugar), Decimal("4840"))
+
+    def test_order_keeps_unused_semi_stock(self):
+        self._produce_sponge("1000")
+        order = make_crm_order(CrmOrder.STATUS_READY)
+        add_item(order, self.menu.frozen_cake, None, 1, [])
+        sync_order_write_off(order)
+        self.assertEqual(stock(self.menu.frozen_sponge), Decimal("600"))
+        self.assertEqual(stock(self.menu.flour), Decimal("4400"))
+        self.assertEqual(stock(self.menu.sugar), Decimal("4600"))
+
+    def test_finished_production_without_semi_stock_writes_off_ingredients(self):
+        _, good = produce_finished(self.menu.frozen_cake, None, [], 1, date(2026, 10, 3))
+        self.assertEqual(stock(good), Decimal("1"))
+        self.assertEqual(stock(self.menu.frozen_sponge), Decimal("0"))
+        self.assertEqual(stock(self.menu.flour), Decimal("4760"))
+        self.assertEqual(stock(self.menu.sugar), Decimal("4840"))
+
+    def test_write_off_lines_share_semi_stock(self):
+        self._produce_sponge("400")
+        reason = WriteOffReason.objects.create(name="Tasting")
+        write_off = WriteOff.objects.create(date=date(2026, 10, 3), reason=reason, comment="")
+        WriteOffLine.objects.create(
+            write_off=write_off,
+            semi_product=self.menu.frozen_sponge,
+            quantity=Decimal("300"),
+        )
+        WriteOffLine.objects.create(
+            write_off=write_off,
+            semi_product=self.menu.frozen_sponge,
+            quantity=Decimal("300"),
+        )
+        apply_write_off(write_off)
+        self.assertEqual(stock(self.menu.frozen_sponge), Decimal("0"))
+        self.assertEqual(stock(self.menu.flour), Decimal("4640"))
+        self.assertEqual(stock(self.menu.sugar), Decimal("4760"))
+
+    def test_nested_produced_semi_uses_inner_stock_then_ingredients(self):
+        layer = SemiProduct.objects.create(
+            name="Layer",
+            unit=UNIT_GRAM,
+            yield_quantity=Decimal("1000"),
+            is_produced=True,
+        )
+        SemiProductLine.objects.create(
+            parent=layer,
+            semi_product=self.menu.frozen_sponge,
+            quantity=Decimal("1000"),
+            quantity_unit=UNIT_GRAM,
+        )
+        self._produce_sponge("200")
+        production = Production.objects.create(
+            date=date(2026, 10, 3),
+            semi_product=layer,
+            quantity=Decimal("500"),
+        )
+        apply_production(production)
+        self.assertEqual(stock(layer), Decimal("500"))
+        self.assertEqual(stock(self.menu.frozen_sponge), Decimal("0"))
+        self.assertEqual(stock(self.menu.flour), Decimal("4700"))
+        self.assertEqual(stock(self.menu.sugar), Decimal("4800"))
 
 
 class OrderWriteOffTests(TestCase):

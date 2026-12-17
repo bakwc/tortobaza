@@ -439,10 +439,31 @@ def expand_order(crm_order) -> Needs:
     return needs
 
 
+def component_extended_cost(component: Component, quantity: Decimal) -> Decimal:
+    return _component_extended_cost(component, quantity, frozenset())
+
+
+def _component_extended_cost(component: Component, quantity: Decimal, path: frozenset[int]) -> Decimal:
+    if isinstance(component, Ingredient) or (component.is_produced and component.avg_cost != 0):
+        return quantity * component.avg_cost
+    if component.pk in path:
+        raise ValidationError(_("Semi-product %(name)s contains itself.") % {"name": component.name})
+    factor = quantity / component.yield_quantity
+    total = Decimal("0")
+    nested_path = path | {component.pk}
+    for line in _semi_lines(component):
+        total += _component_extended_cost(
+            line.component,
+            line_component_quantity(line) * factor,
+            nested_path,
+        )
+    return total
+
+
 def _raw_cost(needs: Needs) -> Decimal:
     total = Decimal("0")
     for component, quantity in needs.items():
-        total += quantity * component.avg_cost
+        total += component_extended_cost(component, quantity)
     return total
 
 

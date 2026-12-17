@@ -187,8 +187,38 @@ def _merge(target: Needs, source: Needs) -> None:
         target[component] = target.get(component, Decimal("0")) + quantity
 
 
-def _create_outgoing(needs: Needs, movement_date: date, kind: str, link: dict) -> None:
+def _cover_needs(needs: Needs, levels: dict[tuple[str, int], Decimal]) -> Needs:
+    covered: Needs = {}
     for component, quantity in needs.items():
+        _cover_component(component, quantity, covered, levels)
+    return covered
+
+
+def _cover_component(
+    component: Component,
+    quantity: Decimal,
+    covered: Needs,
+    levels: dict[tuple[str, int], Decimal],
+) -> None:
+    if not isinstance(component, SemiProduct) or not component.is_produced:
+        _merge(covered, {component: quantity})
+        return
+    key = _component_key(component)
+    available = levels.get(key, _ZERO)
+    if available < _ZERO:
+        available = _ZERO
+    use = available if available < quantity else quantity
+    if use > _ZERO:
+        _merge(covered, {component: use})
+        levels[key] = available - use
+    rest = quantity - use
+    if rest > _ZERO:
+        for child, child_quantity in expand_semi_product(component, rest).items():
+            _cover_component(child, child_quantity, covered, levels)
+
+
+def _create_outgoing(needs: Needs, movement_date: date, kind: str, link: dict) -> None:
+    for component, quantity in _cover_needs(needs, stock_levels(movement_date, None)).items():
         StockMovement.objects.create(
             date=movement_date,
             kind=kind,

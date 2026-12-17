@@ -197,6 +197,66 @@ class CostTests(TestCase):
     def test_tech_card_cost_per_kilogram(self):
         self.assertEqual(tech_card_cost(self.menu.cake, [], Decimal("1")), Decimal("10.00"))
 
+    def test_produced_semi_without_stock_cost_uses_recipe(self):
+        card = TechCard.objects.create(name="Slice", kind=TechCard.KIND_PIECE, basis_quantity=1)
+        TechCardLine.objects.create(
+            tech_card=card,
+            semi_product=self.menu.frozen_sponge,
+            quantity=Decimal("500"),
+            quantity_unit=UNIT_GRAM,
+        )
+        self.assertEqual(tech_card_cost(card, [], None), Decimal("4.00"))
+        self.assertEqual(stock_line_cost(card.lines.get()), Decimal("4.00"))
+        self.menu.frozen_sponge.avg_cost = Decimal("0.02")
+        self.menu.frozen_sponge.save(update_fields=["avg_cost"])
+        self.assertEqual(tech_card_cost(card, [], None), Decimal("10.00"))
+
+    def test_produced_semi_without_stock_cost_uses_nested_average(self):
+        shell = SemiProduct.objects.create(
+            name="Shell",
+            unit=UNIT_GRAM,
+            yield_quantity=Decimal("500"),
+            is_produced=True,
+        )
+        self.menu.frozen_sponge.avg_cost = Decimal("0.02")
+        self.menu.frozen_sponge.save(update_fields=["avg_cost"])
+        SemiProductLine.objects.create(
+            parent=shell,
+            semi_product=self.menu.frozen_sponge,
+            quantity=Decimal("500"),
+            quantity_unit=UNIT_GRAM,
+        )
+        card = TechCard.objects.create(name="Shell cake", kind=TechCard.KIND_PIECE, basis_quantity=1)
+        TechCardLine.objects.create(
+            tech_card=card,
+            semi_product=shell,
+            quantity=Decimal("500"),
+            quantity_unit=UNIT_GRAM,
+        )
+        self.assertEqual(tech_card_cost(card, [], None), Decimal("10.00"))
+
+    def test_produced_semi_without_stock_cost_explodes_plain_semi(self):
+        shell = SemiProduct.objects.create(
+            name="Plain shell",
+            unit=UNIT_GRAM,
+            yield_quantity=Decimal("500"),
+            is_produced=True,
+        )
+        SemiProductLine.objects.create(
+            parent=shell,
+            semi_product=self.menu.sponge,
+            quantity=Decimal("500"),
+            quantity_unit=UNIT_GRAM,
+        )
+        card = TechCard.objects.create(name="Plain shell cake", kind=TechCard.KIND_PIECE, basis_quantity=1)
+        TechCardLine.objects.create(
+            tech_card=card,
+            semi_product=shell,
+            quantity=Decimal("500"),
+            quantity_unit=UNIT_GRAM,
+        )
+        self.assertEqual(tech_card_cost(card, [], None), Decimal("4.00"))
+
     def test_section_line_is_included_in_needs_and_cost(self):
         section = TechCardSection.objects.create(
             tech_card=self.menu.cake,
