@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from decimal import Decimal
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -7,10 +8,11 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from accounts.permissions import grant
-from crm.models import CrmOrder, CrmOrderEvent
+from crm.models import CrmOrder, CrmOrderEvent, CrmOrderItem
 from delivery.models import CourierDevice, CourierLocation, DeliveryTask
 from delivery.tasks import assign_order, sync_order
 from delivery.tests.helpers import make_courier, make_order
+from menu.models import TechCard
 
 _TB = ZoneInfo("Asia/Tbilisi")
 
@@ -55,6 +57,12 @@ class CourierApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         ids = [row["id"] for row in response.json()["tasks"]]
         self.assertEqual(ids, [self.task.id])
+        payload = response.json()["tasks"][0]
+        self.assertEqual(payload["order_id"], self.order.id)
+        self.assertEqual(payload["items"], [])
+        self.assertEqual(payload["total_price"], "120.00")
+        self.assertNotIn("weight", payload)
+        self.assertNotIn("filling", payload)
         other_token = self._login("other")
         self._auth(other_token)
         foreign = self.client.post(f"/api/delivery/courier/tasks/{self.task.id}/in_delivery/")
@@ -137,6 +145,36 @@ class CourierApiTests(TestCase):
         self.assertEqual(len(points), 2)
         self.assertEqual(str(points[0].lat), "41.621000")
         self.assertEqual(str(points[1].lat), "41.622000")
+
+    def test_lists_item_names_and_prices(self):
+        cake = TechCard.objects.create(name="Honey cake", kind=TechCard.KIND_PIECE, basis_quantity=1)
+        CrmOrderItem.objects.create(
+            order=self.order,
+            tech_card=cake,
+            quantity=2,
+            price=Decimal("80.00"),
+            position=0,
+        )
+        CrmOrderItem.objects.create(
+            order=self.order,
+            tech_card=None,
+            quantity=1,
+            price=None,
+            position=1,
+        )
+        token = self._login("courier")
+        self._auth(token)
+        response = self.client.get("/api/delivery/courier/tasks/", {"date": "2026-10-24"})
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["tasks"][0]
+        self.assertEqual(
+            payload["items"],
+            [
+                {"name": "2 × Honey cake", "price": "80.00"},
+                {"name": "", "price": None},
+            ],
+        )
+        self.assertEqual(payload["total_price"], "120.00")
 
     def test_device_update(self):
         token = self._login("courier")

@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from crm.models import CrmOrder
 from delivery.models import CourierLocation, DeliveryTask
+from delivery.tasks import courier_item_rows
 
 
 class CourierLoginSerializer(serializers.Serializer):
@@ -61,8 +62,8 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
     contact = serializers.CharField(source="order.contact")
     phones = serializers.JSONField(source="order.phones")
     description = serializers.CharField(source="order.description")
-    weight = serializers.CharField(source="order.weight")
-    filling = serializers.CharField(source="order.filling")
+    items = serializers.SerializerMethodField()
+    total_price = serializers.SerializerMethodField()
     amount_due = serializers.SerializerMethodField()
     is_paid = serializers.BooleanField(source="order.is_paid")
     payment_type = serializers.CharField(source="order.payment_type")
@@ -83,8 +84,8 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
             "contact",
             "phones",
             "description",
-            "weight",
-            "filling",
+            "items",
+            "total_price",
             "amount_due",
             "is_paid",
             "payment_type",
@@ -105,6 +106,12 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
         if not task.order.delivery_address:
             return None
         return cached_google_maps_url(task.order.delivery_address)
+
+    def get_items(self, task: DeliveryTask) -> list[dict[str, str | None]]:
+        return courier_item_rows(task.order)
+
+    def get_total_price(self, task: DeliveryTask) -> str:
+        return str(task.order.total_price)
 
     def get_amount_due(self, task: DeliveryTask) -> str:
         return str(task.order.total_price - task.order.prepayment)

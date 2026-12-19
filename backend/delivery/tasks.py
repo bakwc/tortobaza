@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 
 from accounts.models import UserProfile
 from attendance.models import ScheduleDay
-from crm.models import CrmOrder, CrmOrderEvent
+from crm.models import CrmOrder, CrmOrderEvent, CrmOrderItem
 from crm.order_status import set_delivered_by
 from crm.telegram import crm_order_departure_datetime
 from delivery.fcm import send_to_user
@@ -45,6 +45,25 @@ def deliver_by_time(order: CrmOrder):
     return order.time_start
 
 
+def courier_item_name(item: CrmOrderItem) -> str:
+    name = "" if item.tech_card_id is None else item.tech_card.name
+    if item.quantity > 1:
+        return f"{item.quantity} × {name}"
+    return name
+
+
+def courier_item_rows(order: CrmOrder) -> list[dict[str, str | None]]:
+    rows = []
+    for item in order.items.select_related("tech_card").order_by("position", "id"):
+        rows.append(
+            {
+                "name": courier_item_name(item),
+                "price": None if item.price is None else str(item.price),
+            }
+        )
+    return rows
+
+
 def courier_payload_hash(task: DeliveryTask, order: CrmOrder) -> str:
     pickup = (
         task.pickup_at.astimezone(_TB).isoformat() if task.pickup_at is not None else None
@@ -59,6 +78,8 @@ def courier_payload_hash(task: DeliveryTask, order: CrmOrder) -> str:
         "contact": order.contact,
         "phones": order.phones,
         "description": order.description,
+        "items": courier_item_rows(order),
+        "total_price": str(order.total_price),
         "cake_price": str(order.cake_price),
         "delivery_price": str(order.delivery_price),
         "prepayment": str(order.prepayment),

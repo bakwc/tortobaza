@@ -1,4 +1,5 @@
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -7,11 +8,12 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from accounts.permissions import grant
-from crm.models import CrmOrder
+from crm.models import CrmOrder, CrmOrderItem
 from crm.order_status import set_order_status
 from delivery.models import DeliveryTask
 from delivery.tasks import assign_order, sync_order, unassign_task
 from delivery.tests.helpers import make_courier, make_order, make_work_day
+from menu.models import TechCard
 
 _TB = ZoneInfo("Asia/Tbilisi")
 
@@ -119,6 +121,22 @@ class SyncOrderTests(TestCase):
         self.send.reset_mock()
         sync_order(order.pk)
         self.send.assert_not_called()
+
+    def test_item_change_pushes_sync(self):
+        manager = User.objects.create_user(username="manager", password="password")
+        courier = make_courier("courier")
+        order = make_order()
+        assign_order(order.pk, courier.id, manager)
+        self.send.reset_mock()
+        cake = TechCard.objects.create(name="Honey cake", kind=TechCard.KIND_PIECE, basis_quantity=1)
+        CrmOrderItem.objects.create(
+            order=order,
+            tech_card=cake,
+            quantity=1,
+            price=Decimal("120.00"),
+        )
+        sync_order(order.pk)
+        self.send.assert_called_with(courier.id, {"type": "sync"})
 
     def test_reassign_pushes_both_couriers(self):
         manager = User.objects.create_user(username="manager", password="password")

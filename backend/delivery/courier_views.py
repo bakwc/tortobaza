@@ -33,7 +33,8 @@ _TB = ZoneInfo("Asia/Tbilisi")
 
 def _courier_tasks(user):
     return DeliveryTask.objects.filter(courier=user).select_related("order", "courier").prefetch_related(
-        "order__images"
+        "order__images",
+        "order__items__tech_card",
     )
 
 

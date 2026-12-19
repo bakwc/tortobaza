@@ -39,7 +39,7 @@ class DeliveryTaskListView(APIView):
         tasks = (
             DeliveryTask.objects.filter(order__date=target_date, order__deleted=False)
             .select_related("order", "courier")
-            .prefetch_related("order__images")
+            .prefetch_related("order__images", "order__items__tech_card")
         )
         return Response(
             {
@@ -57,7 +57,10 @@ class DeliveryOrderAssignView(APIView):
         serializer = DeliveryAssignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         task = assign_order(order_id, serializer.validated_data["courier_id"], request.user)
-        task = DeliveryTask.objects.select_related("order", "courier").prefetch_related("order__images").get(
+        task = DeliveryTask.objects.select_related("order", "courier").prefetch_related(
+            "order__images",
+            "order__items__tech_card",
+        ).get(
             pk=task.pk
         )
         return Response(DeliveryTaskSerializer(task, context={"request": request}).data)
@@ -76,7 +79,10 @@ class DeliveryTaskDetailView(APIView):
             unassign_task(task.pk)
             return Response(status=204)
         task = assign_order(task.order_id, courier_id, request.user)
-        task = DeliveryTask.objects.select_related("order", "courier").prefetch_related("order__images").get(
+        task = DeliveryTask.objects.select_related("order", "courier").prefetch_related(
+            "order__images",
+            "order__items__tech_card",
+        ).get(
             pk=task.pk
         )
         return Response(DeliveryTaskSerializer(task, context={"request": request}).data)
