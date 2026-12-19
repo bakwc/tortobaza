@@ -1569,8 +1569,13 @@ export const DeliveryTaskSchema = z.object({
   contact: z.string(),
   phones: z.array(z.unknown()),
   description: z.string(),
-  weight: z.string(),
-  filling: z.string(),
+  items: z.array(
+    z.object({
+      name: z.string(),
+      price: z.string().nullable(),
+    }),
+  ),
+  total_price: z.string(),
   amount_due: z.string(),
   is_paid: z.boolean(),
   payment_type: z.string(),
