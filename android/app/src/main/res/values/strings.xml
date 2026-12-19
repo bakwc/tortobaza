@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Курьер</string>
+    <string name="login_title">Вход</string>
+    <string name="username">Логин</string>
+    <string name="password">Пароль</string>
+    <string name="login_action">Войти</string>
+    <string name="login_failed">Неверный логин или пароль</string>
+    <string name="orders_today">Заказы на сегодня</string>
+    <string name="order_number">Заказ №%1$d</string>
+    <string name="pickup_at">Выезд %1$s</string>
+    <string name="deliver_by">Доставить к %1$s</string>
+    <string name="amount_due">К получению %1$s</string>
+    <string name="paid">Оплачен</string>
+    <string name="unpaid">Не оплачен</string>
+    <string name="status_waiting">Ожидает</string>
+    <string name="status_to_deliver">Нужно везти</string>
+    <string name="status_in_delivery">В доставке</string>
+    <string name="status_delivered">Доставлен</string>
+    <string name="in_delivery">В доставку</string>
+    <string name="delivered">Доставлен</string>
+    <string name="pay">Оплата</string>
+    <string name="total_price">Итого %1$s</string>
+    <string name="open_map">Карта</string>
+    <string name="accept">Принял</string>
+    <string name="incoming_call">Выезд через 30 минут</string>
+    <string name="logout">Выйти</string>
+    <string name="channel_call">Звонок о выезде</string>
+    <string name="channel_location">Геолокация</string>
+    <string name="location_running">Курьер на линии</string>
+    <string name="payment_cash">Наличные</string>
+    <string name="payment_terminal">Терминал</string>
+    <string name="payment_tbc">TBC</string>
+    <string name="payment_bog">BOG</string>
+    <string name="payment_tbank">T-Bank</string>
+    <string name="payment_flowwow">Flowwow</string>
+    <string name="payment_crypto">Криптовалюта</string>
+    <string name="payment_paypal">PayPal</string>
+    <string name="payment_online">Онлайн</string>
+</resources>
