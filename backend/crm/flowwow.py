@@ -29,6 +29,7 @@ from crm.models import (
     FlowwowSubcategoryTechCard,
 )
 from crm.late_prep_alerts import schedule_crm_order_telegram_sync
+from delivery.interface import schedule_order_sync
 from inventory.services import sync_order_write_off
 from menu.models import Modifier, TechCard
 from menu.recipes import order_item_errors
@@ -181,6 +182,7 @@ def process_flowwow_webhook(payload: dict) -> None:
         item = _fetch_order(payload["order"]["id"])
         crm_order = _upsert_crm_order(item)
         schedule_crm_order_telegram_sync(crm_order.pk)
+        schedule_order_sync(crm_order.pk)
         return
     if event == "order.cancelled":
         item = _fetch_order(payload["order"]["id"])
@@ -196,6 +198,7 @@ def process_flowwow_webhook(payload: dict) -> None:
             before,
         )
         schedule_crm_order_telegram_sync(crm_order.pk)
+        schedule_order_sync(crm_order.pk)
 
 
 def sync_flowwow_orders() -> None:

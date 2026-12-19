@@ -12,6 +12,7 @@ from django.test import TestCase, override_settings
 from PIL import Image
 from rest_framework.test import APIClient
 
+from accounts.models import UserProfile
 from accounts.permissions import ORDER_STATUS_CODES, grant
 from crm.flowwow import _filling, _weight
 from crm.models import (
@@ -648,6 +649,8 @@ class FlowwowCourierLeftSyncTests(TestCase):
         self.client = APIClient()
         self.user = User.objects.create_user(username="worker", password="password")
         self.admin = User.objects.create_user(username="admin", password="password", is_staff=True)
+        UserProfile.objects.create(user=self.user, is_active_courier=True)
+        UserProfile.objects.create(user=self.admin, is_active_courier=True)
         grant(self.user, "view_orders", *ORDER_STATUS_CODES)
         grant(self.admin, "edit_orders")
 

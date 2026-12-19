@@ -35,7 +35,9 @@ import { CrmAuthGate } from "@/components/crm/CrmAuthGate";
 import { CrmClientOrdersDialog } from "@/components/crm/CrmClientOrdersDialog";
 import { CrmUnconfirmedOrdersLink } from "@/components/crm/CrmUnconfirmedOrdersLink";
 import { CrmPhoneList } from "@/components/crm/CrmContactLinks";
+import { CrmCourierAssignDialog } from "@/components/crm/CrmCourierAssignDialog";
 import { CrmDeleteOrderDialog } from "@/components/crm/CrmDeleteOrderDialog";
+import { SearchSelect } from "@/components/menu/SearchSelect";
 import { CrmExpenseStats } from "@/components/crm/CrmExpenseStats";
 import { CrmIncomeStats } from "@/components/crm/CrmIncomeStats";
 import { CrmProfitStats } from "@/components/crm/CrmProfitStats";
@@ -49,10 +51,14 @@ import { MondayDatePicker } from "@/components/crm/MondayDatePicker";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCan, useCanSeeOrderAddress, useCanSeeOrderContacts, useCurrentUser } from "@/hooks/useAuth";
 import {
+  useAssignDeliveryOrder,
   useCrmExpenses,
   useCrmOrders,
   useDeleteCrmOrder,
+  useDeliveryCouriers,
+  useDeliveryTasks,
   usePatchCrmOrder,
+  usePatchDeliveryTask,
   useResolveGoogleAddress,
   useResolveYandexAddress,
 } from "@/hooks/useCrmOrders";
@@ -64,7 +70,6 @@ import {
   CRM_ORDER_STATUS_MESSAGE_KEYS,
   canSetCrmOrderStatus,
   crmOrderCookingIsPast,
-  crmOrderDeliveryIsPast,
   crmOrderNeedsConfirmedItems,
   crmOrderSelectableStatuses,
   crmOrderStatusTone,
@@ -299,10 +304,11 @@ function CrmBoard() {
               order={order}
               focused={focusedOrderId === String(order.id)}
               isPatching={patchMutation.isPending && patchMutation.variables?.id === order.id}
-              onSetStatus={(status) =>
+              date={selectedDate}
+              onSetStatus={(status, courierId) =>
                 patchMutation.mutate({
                   id: order.id,
-                  body: { status },
+                  body: courierId === undefined ? { status } : { status, courier_id: courierId },
                 })
               }
               onUploadReadyPhotos={(files) => {
@@ -468,6 +474,7 @@ function CrmOrderCard({
   order,
   focused,
   isPatching,
+  date,
   onSetStatus,
   onUploadReadyPhotos,
   onSetPaid,
@@ -476,13 +483,21 @@ function CrmOrderCard({
   order: CrmDayOrder;
   focused: boolean;
   isPatching: boolean;
-  onSetStatus: (status: CrmOrderStatus) => void;
+  date: string;
+  onSetStatus: (status: CrmOrderStatus, courierId?: number) => void;
   onUploadReadyPhotos: (files: File[]) => void;
   onSetPaid: (isPaid: boolean, paymentType: CrmOrderPaymentType) => void;
   onTakeInWork: () => void;
 }) {
   const t = useTranslations("crm");
   const canEditOrders = useCan("edit_orders");
+  const canEditDelivery = useCan("edit_delivery");
+  const couriersQuery = useDeliveryCouriers(date, canEditDelivery && order.fulfillment_type === "delivery");
+  const tasksQuery = useDeliveryTasks(date, canEditDelivery && order.fulfillment_type === "delivery");
+  const assignMutation = useAssignDeliveryOrder();
+  const patchTaskMutation = usePatchDeliveryTask();
+  const task = (tasksQuery.data?.tasks ?? []).find((row) => row.order_id === order.id);
+  const couriers = couriersQuery.data?.couriers ?? [];
   const requiresReadyPhoto = useCan("require_ready_photo");
   const currentUser = useCurrentUser();
   const permissions = currentUser.data?.permissions ?? [];
@@ -507,6 +522,7 @@ function CrmOrderCard({
   const [readyPreviewOpen, setReadyPreviewOpen] = useState(false);
   const [readyPreviewIndex, setReadyPreviewIndex] = useState(0);
   const [isClientOrdersOpen, setIsClientOrdersOpen] = useState(false);
+  const [courierDialogStatus, setCourierDialogStatus] = useState<CrmOrderStatus | null>(null);
   const deleteMutation = useDeleteCrmOrder();
   const resolveYandex = useResolveYandexAddress();
   const resolveGoogle = useResolveGoogleAddress();
@@ -552,6 +568,15 @@ function CrmOrderCard({
   const requestStatus = (status: CrmOrderStatus) => {
     if (status === "ready") {
       setReadyUploadOpen(true);
+      return;
+    }
+    if (
+      status === "in_delivery" &&
+      order.fulfillment_type === "delivery" &&
+      order.delivered_by_name === null &&
+      currentUser.data?.is_active_courier !== true
+    ) {
+      setCourierDialogStatus(status);
       return;
     }
     onSetStatus(status);
@@ -1386,13 +1411,56 @@ function CrmOrderCard({
                     <span>{order.delivered_by_name}</span>
                   )}
                   <span>
-                    {crmOrderDeliveryIsPast(order.status)
+                    {order.status === "delivered"
                       ? order.delivered_by_gender === "male"
                         ? t("deliveredBy")
                         : t("deliveredByFemale")
-                      : t("delivering")}
+                      : order.status === "in_delivery"
+                        ? t("delivering")
+                        : t("assignedCourier")}
                   </span>
                 </span>
+              ) : null}
+              {canEditDelivery && order.fulfillment_type === "delivery" ? (
+                <div className="flex min-w-[180px] items-center gap-2">
+                  <SearchSelect
+                    options={couriers.map((courier) => ({
+                      value: String(courier.id),
+                      label: courier.work_day
+                        ? `${courier.name} · ${t("courierWorkDay")}`
+                        : courier.name,
+                    }))}
+                    value={task === undefined ? "" : String(task.courier_id)}
+                    onChange={(value) => {
+                      if (value === "") {
+                        return;
+                      }
+                      const courierId = Number(value);
+                      if (task === undefined) {
+                        assignMutation.mutate({ orderId: order.id, courierId });
+                        return;
+                      }
+                      patchTaskMutation.mutate({ id: task.id, courierId });
+                    }}
+                    placeholder={order.delivered_by_name === null ? t("assignCourier") : t("replaceCourier")}
+                    required={false}
+                    name={null}
+                    className="min-w-[180px]"
+                    onCreate={null}
+                    createPending={false}
+                    keepSelectedOnDigit={false}
+                  />
+                  {task !== undefined ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => patchTaskMutation.mutate({ id: task.id, courierId: null })}
+                    >
+                      {t("unassignCourier")}
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
               <button
                 type="button"
@@ -1523,6 +1591,23 @@ function CrmOrderCard({
           }}
         />
       ) : null}
+      <CrmCourierAssignDialog
+        open={courierDialogStatus !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCourierDialogStatus(null);
+          }
+        }}
+        couriers={couriers}
+        isPending={isPatching}
+        onConfirm={(courierId) => {
+          if (courierDialogStatus === null) {
+            return;
+          }
+          onSetStatus(courierDialogStatus, courierId);
+          setCourierDialogStatus(null);
+        }}
+      />
       {canEditOrders ? (
         <CrmDeleteOrderDialog
           open={isDeleteOpen}

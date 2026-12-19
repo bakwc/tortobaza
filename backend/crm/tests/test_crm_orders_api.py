@@ -606,6 +606,7 @@ class CrmOrdersApiTests(TestCase):
         self.assertEqual(len(response.json()["ready_images"]), 1)
 
     def test_patch_later_status_without_photo(self):
+        UserProfile.objects.create(user=self.user, is_active_courier=True)
         order = self._ready_order()
         self.client.force_authenticate(user=self.user)
         for status in (CrmOrder.STATUS_CLIENT_APPROVED, CrmOrder.STATUS_IN_DELIVERY):
@@ -842,6 +843,7 @@ class CrmOrdersApiTests(TestCase):
             user=self.user,
             telegram_username="courier_anna",
             gender=UserProfile.GENDER_MALE,
+            is_active_courier=True,
         )
         order = CrmOrder.objects.create(
             date=date(2026, 8, 25),
@@ -898,7 +900,7 @@ class CrmOrdersApiTests(TestCase):
         self.assertEqual(order.status, CrmOrder.STATUS_DELIVERED)
         self.assertEqual(order.delivered_by_id, self.user.id)
 
-    def test_patch_status_delivered_replaces_existing_delivered_by(self):
+    def test_patch_status_delivered_keeps_existing_delivered_by(self):
         UserProfile.objects.create(user=self.user, telegram_username="courier_one")
         other = User.objects.create_user(username="other", password="password")
         grant(other, "view_orders", *ORDER_STATUS_CODES)
@@ -928,14 +930,13 @@ class CrmOrdersApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data["delivered_by_name"], "courier_two")
-        self.assertEqual(data["delivered_by_telegram_url"], "https://t.me/courier_two")
-        self.assertEqual(data["delivered_by_gender"], "female")
+        self.assertEqual(data["delivered_by_name"], "courier_one")
+        self.assertEqual(data["delivered_by_telegram_url"], "https://t.me/courier_one")
         order.refresh_from_db()
         self.assertEqual(order.status, CrmOrder.STATUS_DELIVERED)
-        self.assertEqual(order.delivered_by_id, other.id)
+        self.assertEqual(order.delivered_by_id, self.user.id)
 
-    def test_patch_status_before_delivery_clears_delivered_by(self):
+    def test_patch_status_before_delivery_keeps_delivered_by(self):
         order = CrmOrder.objects.create(
             date=date(2026, 8, 25),
             time_start=time(11, 0),
@@ -957,12 +958,10 @@ class CrmOrdersApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertIsNone(data["delivered_by_name"])
-        self.assertIsNone(data["delivered_by_telegram_url"])
-        self.assertIsNone(data["delivered_by_gender"])
+        self.assertEqual(data["delivered_by_name"], "worker")
         order.refresh_from_db()
         self.assertEqual(order.status, CrmOrder.STATUS_CLIENT_APPROVED)
-        self.assertIsNone(order.delivered_by_id)
+        self.assertEqual(order.delivered_by_id, self.user.id)
 
     def test_invalid_date_returns_400(self):
         self.client.force_authenticate(user=self.user)

@@ -1,0 +1,151 @@
+from datetime import datetime, timedelta
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from accounts.permissions import grant
+from crm.models import CrmOrder, CrmOrderEvent
+from delivery.models import CourierDevice, CourierLocation, DeliveryTask
+from delivery.tasks import assign_order, sync_order
+from delivery.tests.helpers import make_courier, make_order
+
+_TB = ZoneInfo("Asia/Tbilisi")
+
+
+class CourierApiTests(TestCase):
+    def setUp(self):
+        self.send_patcher = patch("delivery.tasks.send_to_user")
+        self.send_patcher.start()
+        self.addCleanup(self.send_patcher.stop)
+        self.client = APIClient()
+        self.manager = User.objects.create_user(username="manager", password="password")
+        self.courier = make_courier("courier")
+        self.other = make_courier("other")
+        self.order = make_order(status=CrmOrder.STATUS_CLIENT_APPROVED)
+        self.task = assign_order(self.order.pk, self.courier.id, self.manager)
+
+    def _login(self, username: str) -> str:
+        response = self.client.post(
+            "/api/delivery/courier/login/",
+            {"username": username, "password": "password"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.json()["token"]
+
+    def _auth(self, token: str) -> None:
+        self.client.credentials(HTTP_AUTHORIZATION=f"Courier {token}")
+
+    def test_login_rejects_non_courier(self):
+        User.objects.create_user(username="cook", password="password")
+        response = self.client.post(
+            "/api/delivery/courier/login/",
+            {"username": "cook", "password": "password"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_lists_only_own_tasks(self):
+        token = self._login("courier")
+        self._auth(token)
+        response = self.client.get("/api/delivery/courier/tasks/", {"date": "2026-10-24"})
+        self.assertEqual(response.status_code, 200)
+        ids = [row["id"] for row in response.json()["tasks"]]
+        self.assertEqual(ids, [self.task.id])
+        other_token = self._login("other")
+        self._auth(other_token)
+        foreign = self.client.post(f"/api/delivery/courier/tasks/{self.task.id}/in_delivery/")
+        self.assertEqual(foreign.status_code, 404)
+
+    def test_status_transitions_and_repeat_sync(self):
+        token = self._login("courier")
+        self._auth(token)
+        waiting = self.client.post(f"/api/delivery/courier/tasks/{self.task.id}/delivered/")
+        self.assertEqual(waiting.status_code, 400)
+        moved = self.client.post(f"/api/delivery/courier/tasks/{self.task.id}/in_delivery/")
+        self.assertEqual(moved.status_code, 200)
+        self.order.refresh_from_db()
+        self.task.refresh_from_db()
+        self.assertEqual(self.order.status, CrmOrder.STATUS_IN_DELIVERY)
+        self.assertEqual(self.task.status, DeliveryTask.STATUS_IN_DELIVERY)
+        again = self.client.post(f"/api/delivery/courier/tasks/{self.task.id}/in_delivery/")
+        self.assertEqual(again.status_code, 400)
+        delivered = self.client.post(f"/api/delivery/courier/tasks/{self.task.id}/delivered/")
+        self.assertEqual(delivered.status_code, 200)
+        self.order.refresh_from_db()
+        self.task.refresh_from_db()
+        self.assertEqual(self.order.status, CrmOrder.STATUS_DELIVERED)
+        self.assertEqual(self.task.status, DeliveryTask.STATUS_DELIVERED)
+        event = CrmOrderEvent.objects.filter(order=self.order, source=CrmOrderEvent.SOURCE_COURIER).latest("id")
+        self.assertEqual(event.actor_id, self.courier.id)
+        before_status = self.order.status
+        before_hash = self.task.synced_hash
+        sync_order(self.order.pk)
+        self.order.refresh_from_db()
+        self.task.refresh_from_db()
+        self.assertEqual(self.order.status, before_status)
+        self.assertEqual(self.task.synced_hash, before_hash)
+
+    def test_payment_marks_order_paid(self):
+        token = self._login("courier")
+        self._auth(token)
+        response = self.client.post(
+            f"/api/delivery/courier/tasks/{self.task.id}/payment/",
+            {"payment_type": "cash"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.order.refresh_from_db()
+        self.assertTrue(self.order.is_paid)
+        self.assertEqual(self.order.payment_type, CrmOrder.PAYMENT_CASH)
+
+    def test_locations_merge_within_twenty_seconds(self):
+        token = self._login("courier")
+        self._auth(token)
+        start = datetime(2026, 10, 24, 12, 0, tzinfo=_TB)
+        response = self.client.post(
+            "/api/delivery/courier/locations/",
+            {
+                "points": [
+                    {
+                        "lat": "41.620000",
+                        "lng": "41.610000",
+                        "accuracy_meters": 5,
+                        "recorded_at": start.isoformat(),
+                    },
+                    {
+                        "lat": "41.621000",
+                        "lng": "41.611000",
+                        "accuracy_meters": 4,
+                        "recorded_at": (start + timedelta(seconds=10)).isoformat(),
+                    },
+                    {
+                        "lat": "41.622000",
+                        "lng": "41.612000",
+                        "accuracy_meters": 3,
+                        "recorded_at": (start + timedelta(seconds=40)).isoformat(),
+                    },
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 204)
+        points = list(CourierLocation.objects.filter(user=self.courier).order_by("recorded_at"))
+        self.assertEqual(len(points), 2)
+        self.assertEqual(str(points[0].lat), "41.621000")
+        self.assertEqual(str(points[1].lat), "41.622000")
+
+    def test_device_update(self):
+        token = self._login("courier")
+        self._auth(token)
+        response = self.client.put(
+            "/api/delivery/courier/device/",
+            {"fcm_token": "abc", "app_version": "1.0"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        device = CourierDevice.objects.get(token=token)
+        self.assertEqual(device.fcm_token, "abc")

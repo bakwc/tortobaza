@@ -2,6 +2,7 @@ from calendar import monthrange
 from datetime import date
 from decimal import Decimal
 
+from django.contrib.auth.models import User
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
@@ -19,6 +20,7 @@ from accounts.permissions import (
 from catalog.responsive_urls import detail_image
 from crm.flowwow import sync_flowwow_order_status_from_crm
 from crm.flowwow_statement import ACCOUNT_NAME as FLOWWOW_ACCOUNT_NAME
+from crm.order_status import apply_order_status
 from crm.google_maps import cached_google_maps_url
 from crm.history import USER_ID_FIELDS, record_crm_order_event, snapshot_crm_order
 from crm.manual_transactions import PAIR_CREATE, PAIR_LINK, PAIR_NONE
@@ -697,6 +699,7 @@ class CrmOrderClientSerializer(serializers.ModelSerializer):
 
 class CrmOrderUpdateSerializer(serializers.ModelSerializer):
     take_in_work = serializers.BooleanField(write_only=True, required=False)
+    courier_id = serializers.IntegerField(write_only=True, required=False)
     ready_images = serializers.ListField(
         child=serializers.ImageField(),
         write_only=True,
@@ -705,7 +708,7 @@ class CrmOrderUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CrmOrder
-        fields = ["status", "is_paid", "take_in_work", "payment_type", "ready_images"]
+        fields = ["status", "is_paid", "take_in_work", "payment_type", "ready_images", "courier_id"]
 
     def validate(self, attrs):
         if self.instance is not None and self.instance.status == CrmOrder.STATUS_UNCONFIRMED:
@@ -741,40 +744,31 @@ class CrmOrderUpdateSerializer(serializers.ModelSerializer):
             ):
                 raise PermissionDenied()
         ensure_ready_photos(self.instance, attrs, self.context["request"].user)
+        courier_id = attrs.get("courier_id")
+        if courier_id is not None and not User.objects.filter(pk=courier_id, is_active=True).exists():
+            raise serializers.ValidationError({"courier_id": "Unknown courier."})
         return attrs
 
     def update(self, instance, validated_data):
+        from delivery.interface import assign_order
+
         before = snapshot_crm_order(instance)
         previous_status = instance.status
         take_in_work = validated_data.pop("take_in_work", None)
         ready_images = validated_data.pop("ready_images", [])
         status = validated_data.pop("status", None)
+        courier_id = validated_data.pop("courier_id", None)
+        if courier_id is not None:
+            assign_order(instance.pk, courier_id, self.context["request"].user)
+            instance.refresh_from_db()
         if take_in_work:
             instance.taken_by = self.context["request"].user
             if instance.status == CrmOrder.STATUS_NEW:
                 instance.status = CrmOrder.STATUS_IN_WORK
         if status is not None:
-            instance.status = status
-            if (
-                previous_status == CrmOrder.STATUS_UNCONFIRMED
-                and status == CrmOrder.STATUS_NEW
-                and instance.created_by_id is None
-            ):
-                instance.created_by = self.context["request"].user
-            if status == CrmOrder.STATUS_NEW:
-                instance.taken_by = None
-            elif status == CrmOrder.STATUS_IN_WORK and instance.taken_by_id is None:
-                instance.taken_by = self.context["request"].user
-            if status == CrmOrder.STATUS_IN_DELIVERY:
-                if instance.delivered_by_id is None:
-                    instance.delivered_by = self.context["request"].user
-            elif status == CrmOrder.STATUS_DELIVERED:
-                instance.delivered_by = self.context["request"].user
-            else:
-                instance.delivered_by = None
+            apply_order_status(instance, status, self.context["request"].user)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
-        sync_flowwow_order_status_from_crm(instance, previous_status)
         instance.save()
         save_ready_images(instance, ready_images)
         record_crm_order_event(

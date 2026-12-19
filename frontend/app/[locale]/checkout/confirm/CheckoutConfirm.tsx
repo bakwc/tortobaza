@@ -21,6 +21,7 @@ import {
 } from "@/lib/checkout-draft";
 import { rememberOrder } from "@/lib/order-history";
 import { submitLibertyPaymentForm } from "@/lib/liberty-pay";
+import { track } from "@/lib/umami";
 import type { Order, PlaceOrderBody } from "@/lib/api/types";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -45,6 +46,7 @@ export function CheckoutConfirm() {
   const [validationShown, setValidationShown] = useState(false);
   const [slotMissing, setSlotMissing] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const viewed = useRef(false);
   const [bankTransferStep, setBankTransferStep] = useState(false);
   const cardPayment = useQuery({
     queryKey: ["liberty-payment-enabled"],
@@ -76,6 +78,15 @@ export function CheckoutConfirm() {
     setDraft(loaded);
     setHydrated(true);
   }, [router]);
+
+  useEffect(() => {
+    if (!hydrated || viewed.current) return;
+    viewed.current = true;
+    track("view-checkout-confirm", {
+      fulfillment_type: draft.fulfillment_type,
+      payment_method: draft.payment_method,
+    });
+  }, [hydrated, draft.fulfillment_type, draft.payment_method]);
 
   useEffect(() => {
     if (!hydrated || cardPayment.isLoading || paypalPayment.isLoading) return;
@@ -115,10 +126,21 @@ export function CheckoutConfirm() {
     onSuccess: async (order: Order) => {
       rememberOrder(order.number, order.lookup_token);
       clearDraft();
+      track("order-placed", {
+        order_number: order.number,
+        payment_method: order.payment_method,
+        total: order.total,
+        fulfillment_type: order.fulfillment_type,
+      });
       if (order.payment_method === "card") {
         const payment = await api.startLibertyPayment({
           number: order.number,
           token: order.lookup_token,
+        });
+        track("payment-start", {
+          order_number: order.number,
+          payment_method: order.payment_method,
+          total: order.total,
         });
         submitLibertyPaymentForm(payment);
         return;
@@ -170,6 +192,10 @@ export function CheckoutConfirm() {
     }
     const sch = draft.schedule;
     if (sch === null) return;
+    track("place-order", {
+      fulfillment_type: draft.fulfillment_type,
+      payment_method: draft.payment_method,
+    });
     const body: PlaceOrderBody = {
       fulfillment_type: draft.fulfillment_type,
       schedule_mode: "slot",

@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api/client";
 import { formatAed } from "@/lib/format";
 import type { PromoValidation } from "@/lib/api/types";
+import { track } from "@/lib/umami";
 
 export function PromoCodeBox({
   value,
@@ -31,6 +32,11 @@ export function PromoCodeBox({
     try {
       const result = await api.validatePromoCode(code.trim());
       setValidation(result);
+      track("promo-applied", {
+        code: result.code,
+        discount_total: result.discount_total,
+        total: result.total,
+      });
       onApplied(code.trim(), result);
     } catch (e) {
       let message = t("promoInvalid");

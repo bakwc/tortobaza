@@ -259,6 +259,7 @@ export const SessionUserSchema = z.object({
   is_staff: z.boolean(),
   permissions: z.array(z.string()),
   internal_name: z.string(),
+  is_active_courier: z.boolean(),
 });
 
 export const EmployeeSchema = z.object({
@@ -481,7 +482,7 @@ export const CrmOrderEventSchema = z.object({
   id: z.number(),
   created_at: z.string(),
   action: z.enum(["created", "updated", "deleted"]),
-  source: z.enum(["crm", "admin", "website", "flowwow"]),
+  source: z.enum(["crm", "admin", "website", "flowwow", "courier"]),
   actor_name: z.string().nullable(),
   actor_telegram_url: z.string().nullable(),
   actor_gender: z.enum(["male", "female"]).nullable(),
@@ -499,7 +500,7 @@ export const AuditEventSchema = z.object({
   object_id: z.string(),
   object_label: z.string(),
   database: z.string(),
-  source: z.enum(["user", "crm", "admin", "website", "flowwow"]),
+  source: z.enum(["user", "crm", "admin", "website", "flowwow", "courier"]),
   changes: z.record(z.string(), CrmOrderEventChangeSchema),
 });
 
@@ -1534,7 +1535,59 @@ export type UpdateCrmOrderBody = {
   is_paid?: boolean;
   take_in_work?: boolean;
   payment_type?: CrmOrderPaymentType;
+  courier_id?: number;
 };
+
+export const DeliveryCourierSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  is_active_courier: z.boolean(),
+  last_seen_at: z.string().nullable(),
+  last_location: z
+    .object({
+      lat: z.string(),
+      lng: z.string(),
+      accuracy_meters: z.number().nullable(),
+      recorded_at: z.string(),
+    })
+    .nullable(),
+  work_day: z.boolean(),
+});
+
+export const DeliveryCouriersResponseSchema = z.object({
+  couriers: z.array(DeliveryCourierSchema),
+});
+
+export const DeliveryTaskSchema = z.object({
+  id: z.number(),
+  order_id: z.number(),
+  courier_status: z.enum(["waiting", "to_deliver", "in_delivery", "delivered"]),
+  pickup_at: z.string().nullable(),
+  deliver_by: z.string().nullable(),
+  address: z.string(),
+  map_url: z.string().nullable(),
+  contact: z.string(),
+  phones: z.array(z.unknown()),
+  description: z.string(),
+  weight: z.string(),
+  filling: z.string(),
+  amount_due: z.string(),
+  is_paid: z.boolean(),
+  payment_type: z.string(),
+  images: z.array(ResponsiveImageSchema),
+  courier_id: z.number(),
+  courier_name: z.string(),
+});
+
+export const DeliveryTasksResponseSchema = z.object({
+  date: z.string(),
+  tasks: z.array(DeliveryTaskSchema),
+});
+
+export type DeliveryCourier = z.infer<typeof DeliveryCourierSchema>;
+export type DeliveryCouriersResponse = z.infer<typeof DeliveryCouriersResponseSchema>;
+export type DeliveryTask = z.infer<typeof DeliveryTaskSchema>;
+export type DeliveryTasksResponse = z.infer<typeof DeliveryTasksResponseSchema>;
 
 export type CrmOrderWriteFields = {
   date: string;

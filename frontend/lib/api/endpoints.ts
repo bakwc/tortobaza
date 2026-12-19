@@ -66,6 +66,9 @@ import {
   CrmOrderEventSchema,
   CrmOrderReviewSchema,
   CrmOrderSchema,
+  DeliveryCouriersResponseSchema,
+  DeliveryTaskSchema,
+  DeliveryTasksResponseSchema,
   CrmOrdersResponseSchema,
   ResolveGoogleAddressResponseSchema,
   ResolveYandexAddressResponseSchema,
@@ -144,6 +147,9 @@ import {
   type CrmUnconfirmedOrdersResponse,
   type CrmClientOrdersResponse,
   type CrmOrder,
+  type DeliveryCouriersResponse,
+  type DeliveryTask,
+  type DeliveryTasksResponse,
   type CrmOrderReview,
   type AuditActor,
   type AuditEventsResponse,
@@ -1172,6 +1178,39 @@ export function endpoints(fetcher: Fetcher) {
         searchParams: date !== null ? { date } : { range },
       });
       return parse(CrmMapOrdersResponseSchema, raw);
+    },
+
+    async getDeliveryCouriers(date: string): Promise<DeliveryCouriersResponse> {
+      const raw = await fetcher<unknown>("/api/delivery/couriers/", {
+        searchParams: { date },
+      });
+      return parse(DeliveryCouriersResponseSchema, raw);
+    },
+
+    async getDeliveryTasks(date: string): Promise<DeliveryTasksResponse> {
+      const raw = await fetcher<unknown>("/api/delivery/tasks/", {
+        searchParams: { date },
+      });
+      return parse(DeliveryTasksResponseSchema, raw);
+    },
+
+    async assignDeliveryOrder(orderId: number, courierId: number): Promise<DeliveryTask> {
+      const raw = await fetcher<unknown>(`/api/delivery/orders/${orderId}/assign/`, {
+        method: "POST",
+        body: JSON.stringify({ courier_id: courierId }),
+      });
+      return parse(DeliveryTaskSchema, raw);
+    },
+
+    async patchDeliveryTask(id: number, courierId: number | null): Promise<DeliveryTask | void> {
+      const raw = await fetcher<unknown>(`/api/delivery/tasks/${id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ courier_id: courierId }),
+      });
+      if (courierId === null) {
+        return;
+      }
+      return parse(DeliveryTaskSchema, raw);
     },
 
     async patchCrmOrder(id: number, body: UpdateCrmOrderBody | FormData): Promise<CrmOrder> {

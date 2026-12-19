@@ -20,6 +20,7 @@ numbers-parser = "^4.22.0"
 pyobjc-framework-quartz = { version = "^12.2.2", markers = "sys_platform == 'darwin'" }
 pillow-heif = "^1.8.1"
 django-hijack = ">=3.7.9,<3.8"
+firebase-admin = "^7.8.0"
 
 [build-system]
 requires = ["poetry-core"]

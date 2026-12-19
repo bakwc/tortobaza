@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
@@ -10,6 +10,7 @@ import { PayPalPayButtons } from "@/components/checkout/PayPalPayButtons";
 import { submitLibertyPaymentForm } from "@/lib/liberty-pay";
 import { rememberOrder } from "@/lib/order-history";
 import { formatAed, formatOrderTimeslot } from "@/lib/format";
+import { track } from "@/lib/umami";
 import type { Order } from "@/lib/api/types";
 
 const STATUS_TONE: Record<string, string> = {
@@ -32,6 +33,7 @@ export function OrderStatusView({
   const t = useTranslations("orders");
   const [payError, setPayError] = useState<string | null>(null);
   const [paypalResult, setPaypalResult] = useState<"success" | "error" | "cancel" | null>(null);
+  const trackedPaymentResult = useRef(false);
   const cardPayment = useQuery({
     queryKey: ["liberty-payment-enabled"],
     queryFn: () => api.getLibertyPaymentEnabled(),
@@ -69,6 +71,25 @@ export function OrderStatusView({
     rememberOrder(order.number, order.lookup_token);
   }, [order.number, order.lookup_token]);
 
+  useEffect(() => {
+    if (paymentResult === null || paymentResult === undefined || trackedPaymentResult.current) return;
+    trackedPaymentResult.current = true;
+    const payload = {
+      order_number: order.number,
+      payment_method: order.payment_method,
+      total: order.total,
+    };
+    if (paymentResult === "success") {
+      track("purchase", payload);
+      return;
+    }
+    if (paymentResult === "error") {
+      track("payment-error", payload);
+      return;
+    }
+    track("payment-cancel", payload);
+  }, [paymentResult, order.number, order.payment_method, order.total]);
+
   const startPayment = useMutation({
     mutationFn: () =>
       api.startLibertyPayment({
@@ -76,6 +97,11 @@ export function OrderStatusView({
         token: order.lookup_token,
       }),
     onSuccess: (payment) => {
+      track("payment-start", {
+        order_number: order.number,
+        payment_method: order.payment_method,
+        total: order.total,
+      });
       submitLibertyPaymentForm(payment);
     },
     onError: (e) => {
@@ -208,9 +234,31 @@ export function OrderStatusView({
                 orderNumber={order.number}
                 lookupToken={order.lookup_token}
                 clientId={paypalClientId}
-                onPaid={() => setPaypalResult("success")}
-                onError={() => setPaypalResult("error")}
-                onCancel={() => setPaypalResult("cancel")}
+                total={order.total}
+                onPaid={() => {
+                  track("purchase", {
+                    order_number: order.number,
+                    payment_method: order.payment_method,
+                    total: order.total,
+                  });
+                  setPaypalResult("success");
+                }}
+                onError={() => {
+                  track("payment-error", {
+                    order_number: order.number,
+                    payment_method: order.payment_method,
+                    total: order.total,
+                  });
+                  setPaypalResult("error");
+                }}
+                onCancel={() => {
+                  track("payment-cancel", {
+                    order_number: order.number,
+                    payment_method: order.payment_method,
+                    total: order.total,
+                  });
+                  setPaypalResult("cancel");
+                }}
               />
             </div>
           ) : null}

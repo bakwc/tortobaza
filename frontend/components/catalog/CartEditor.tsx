@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { formatAed } from "@/lib/format";
 import type { CartItem } from "@/lib/api/types";
 import { useRouter } from "@/i18n/navigation";
+import { track } from "@/lib/umami";
 
 export function CartEditor() {
   const router = useRouter();
@@ -31,7 +32,13 @@ export function CartEditor() {
         {!isEmpty ? (
           <button
             type="button"
-            onClick={() => clear.mutate()}
+            onClick={() => {
+              track("clear-cart", {
+                item_count: items.reduce((sum, item) => sum + item.quantity, 0),
+                value: cart?.subtotal ?? "0",
+              });
+              clear.mutate();
+            }}
             disabled={clear.isPending}
             aria-label={t("clearCartAria")}
             className="rounded-full p-2 text-[var(--ink)]/60 hover:bg-[var(--cream)] hover:text-[var(--ink)] disabled:opacity-50"
@@ -57,12 +64,28 @@ export function CartEditor() {
               }
               onDecrement={() => {
                 if (item.quantity <= 1) {
+                  track("remove-from-cart", {
+                    product_id: item.product.id,
+                    slug: item.product.slug,
+                    name: item.product.name,
+                    quantity: item.quantity,
+                    value: item.line_total,
+                  });
                   remove.mutate(item.id);
                 } else {
                   update.mutate({ id: item.id, body: { quantity: item.quantity - 1 } });
                 }
               }}
-              onRemove={() => remove.mutate(item.id)}
+              onRemove={() => {
+                track("remove-from-cart", {
+                  product_id: item.product.id,
+                  slug: item.product.slug,
+                  name: item.product.name,
+                  quantity: item.quantity,
+                  value: item.line_total,
+                });
+                remove.mutate(item.id);
+              }}
             />
           ))}
         </div>
@@ -78,7 +101,13 @@ export function CartEditor() {
             type="button"
             size="lg"
             className="mt-4 w-full"
-            onClick={() => router.push("/checkout")}
+            onClick={() => {
+              track("begin-checkout", {
+                item_count: items.reduce((sum, item) => sum + item.quantity, 0),
+                value: cart?.subtotal ?? "0",
+              });
+              router.push("/checkout");
+            }}
           >
             {t("confirm")}
           </Button>

@@ -79,6 +79,7 @@ const SOURCE_KEYS = {
   admin: "historySourceAdmin",
   website: "historySourceWebsite",
   flowwow: "historySourceFlowwow",
+  courier: "historySourceCourier",
 } as const;
 
 function historyLocale(locale: string): string {

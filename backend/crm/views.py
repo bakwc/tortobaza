@@ -120,6 +120,7 @@ from crm.serializers import (
 )
 from crm.late_prep_alerts import schedule_crm_order_telegram_sync
 from crm.website import sync_website_order_status_from_crm
+from delivery.interface import schedule_order_sync
 from crm.yandex_maps import resolve_yandex_maps_url
 from inventory.services import sync_order_write_off
 from menu.recipes import expand_order_item, item_food_cost, needs_cost
@@ -334,6 +335,7 @@ class CrmOrderListView(APIView):
         order = serializer.save()
         sync_order_write_off(order)
         schedule_crm_order_telegram_sync(order.pk)
+        schedule_order_sync(order.pk)
         order = with_order_relations(live_orders()).get(pk=order.pk)
         return Response(
             CrmOrderSerializer(order, context=order_detail_context(request)).data,
@@ -416,6 +418,7 @@ class CrmOrderDetailView(APIView):
         sync_order_write_off(order)
         sync_website_order_status_from_crm(order)
         schedule_crm_order_telegram_sync(order.pk)
+        schedule_order_sync(order.pk)
         order = with_order_relations(live_orders()).get(pk=order.pk)
         return Response(CrmOrderSerializer(order, context=order_detail_context(request)).data)
 
@@ -432,6 +435,7 @@ class CrmOrderDetailView(APIView):
         sync_order_write_off(order)
         sync_website_order_status_from_crm(order)
         schedule_crm_order_telegram_sync(order.pk)
+        schedule_order_sync(order.pk)
         order = with_order_relations(live_orders()).get(pk=order.pk)
         return Response(CrmOrderSerializer(order, context=order_detail_context(request)).data)
 
@@ -449,6 +453,7 @@ class CrmOrderDetailView(APIView):
             before,
         )
         schedule_crm_order_telegram_sync(order.pk)
+        schedule_order_sync(order.pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

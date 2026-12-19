@@ -9,6 +9,7 @@ import { PickupPicker } from "@/components/checkout/PickupPicker";
 import { saveDraft, type CheckoutDraft } from "@/lib/checkout-draft";
 import type { OrderAddress } from "@/lib/api/types";
 import { useRouter } from "@/i18n/navigation";
+import { track } from "@/lib/umami";
 
 const emptyAddress: OrderAddress = {
   street: "",
@@ -72,6 +73,9 @@ export function CheckoutStepOne({
       saveDraft(next);
       onDraftChange(() => next);
     }
+    track("checkout-fulfillment", {
+      fulfillment_type: draft.fulfillment_type,
+    });
     router.push("/checkout/confirm");
   };
 

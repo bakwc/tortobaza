@@ -117,7 +117,9 @@ def _delivery_phrase(status: str, gender: str) -> str:
         if gender == UserProfile.GENDER_MALE:
             return "доставил"
         return "доставила"
-    return "доставляет"
+    if status == CrmOrder.STATUS_IN_DELIVERY:
+        return "доставляет"
+    return "назначен"
 
 
 def crm_order_slot_datetime(order: CrmOrder) -> datetime:

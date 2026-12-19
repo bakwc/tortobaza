@@ -8,6 +8,7 @@ from django.utils import timezone
 from crm.history import record_crm_order_event, snapshot_crm_order
 from crm.models import CrmOrder, CrmOrderEvent, CrmOrderImage, CrmOrderItem, CrmOrderItemModifier
 from crm.late_prep_alerts import schedule_crm_order_telegram_sync
+from delivery.interface import schedule_order_sync
 from inventory.services import sync_order_write_off
 from menu.models import Modifier, TechCard
 from menu.recipes import order_item_errors
@@ -76,6 +77,7 @@ def create_crm_order_from_website_order(order: Order) -> CrmOrder | None:
         None,
     )
     schedule_crm_order_telegram_sync(crm_order.pk)
+    schedule_order_sync(crm_order.pk)
     return crm_order
 
 
@@ -95,6 +97,7 @@ def mark_crm_order_paid_for_website_order(order: Order) -> None:
         before,
     )
     schedule_crm_order_telegram_sync(crm_order.pk)
+    schedule_order_sync(crm_order.pk)
 
 
 def sync_website_order_status_from_crm(crm_order: CrmOrder) -> None:

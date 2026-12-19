@@ -44,6 +44,7 @@ from crm.models import (
 from crm.serializers import confirmation_blocked_by_saved_items
 from crm.transaction_rules import categorize_uncategorized_expenses
 from crm.late_prep_alerts import schedule_crm_order_telegram_sync
+from delivery.interface import schedule_order_sync
 from crm.telegram_channels import refresh_keyword_matches
 from crm.telegram_user import resolve_phone
 from crm.website import sync_website_order_status_from_crm
@@ -393,6 +394,7 @@ class CrmOrderAdmin(admin.ModelAdmin):
         sync_order_write_off(form.instance)
         sync_website_order_status_from_crm(form.instance)
         schedule_crm_order_telegram_sync(form.instance.pk)
+        schedule_order_sync(form.instance.pk)
         if request.crm_order_event_before is not None:
             schedule_order_confirmed_email(
                 form.instance,

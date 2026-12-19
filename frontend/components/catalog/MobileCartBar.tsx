@@ -6,6 +6,7 @@ import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import { useCart } from "@/hooks/useCart";
 import { formatAed } from "@/lib/format";
 import { CartEditor } from "@/components/catalog/CartEditor";
+import { track } from "@/lib/umami";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +23,15 @@ export function MobileCartBar() {
   if (count === 0) return null;
 
   return (
-    <Dialog>
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) return;
+        track("view-cart", {
+          item_count: count,
+          value: cart?.subtotal ?? "0",
+        });
+      }}
+    >
       <DialogTrigger asChild>
         <button
           type="button"

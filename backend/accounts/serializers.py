@@ -30,10 +30,20 @@ PROFILE_FIELDS = (
 class UserSerializer(serializers.ModelSerializer):
     permissions = serializers.SerializerMethodField()
     internal_name = serializers.SerializerMethodField()
+    is_active_courier = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "username", "first_name", "last_name", "is_staff", "permissions", "internal_name"]
+        fields = [
+            "id",
+            "username",
+            "first_name",
+            "last_name",
+            "is_staff",
+            "permissions",
+            "internal_name",
+            "is_active_courier",
+        ]
 
     def get_permissions(self, user: User) -> list[str]:
         return user_section_codes(user)
@@ -43,6 +53,9 @@ class UserSerializer(serializers.ModelSerializer):
         if internal_name is None:
             return ""
         return internal_name
+
+    def get_is_active_courier(self, user: User) -> bool:
+        return UserProfile.objects.filter(user_id=user.pk, is_active_courier=True).exists()
 
 
 class LoginSerializer(serializers.Serializer):

@@ -416,11 +416,13 @@ class CrmOrderEvent(models.Model):
     SOURCE_ADMIN = "admin"
     SOURCE_WEBSITE = "website"
     SOURCE_FLOWWOW = "flowwow"
+    SOURCE_COURIER = "courier"
     SOURCE_CHOICES = [
         (SOURCE_CRM, _("CRM")),
         (SOURCE_ADMIN, _("Admin")),
         (SOURCE_WEBSITE, _("Website")),
         (SOURCE_FLOWWOW, _("Flowwow")),
+        (SOURCE_COURIER, _("Courier")),
     ]
 
     order = models.ForeignKey(CrmOrder, related_name="events", on_delete=models.CASCADE)

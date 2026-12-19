@@ -97,6 +97,8 @@ class SectionAccess(models.Model):
             ("view_clients", _("Clients: view")),
             ("edit_clients", _("Clients: edit")),
             ("view_pigs", _("Pigs: view")),
+            ("view_delivery", _("Delivery: view")),
+            ("edit_delivery", _("Delivery: edit")),
             ("view_order_delivery_time", _("Orders: view delivery time")),
             ("view_order_delivery_cooking_time", _("Orders: view delivery cooking time")),
             ("view_order_delivery_address", _("Orders: view delivery address")),

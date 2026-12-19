@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { OptionGroup, type OptionSelection } from "./OptionGroup";
@@ -14,6 +14,7 @@ import { apiErrorMessage } from "@/components/menu/ui";
 import type { ProductDetail } from "@/lib/api/types";
 import { isWeightOptionGroup } from "@/lib/weightGroup";
 import { useRouter } from "@/i18n/navigation";
+import { track } from "@/lib/umami";
 
 export function ItemDetail({
   product,
@@ -28,6 +29,7 @@ export function ItemDetail({
   const format = useFormatter();
   const router = useRouter();
   const addItem = useAddCartItem();
+  const viewed = useRef(false);
 
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -55,6 +57,18 @@ export function ItemDetail({
   }, [product, selection]);
 
   const lineTotal = unitPrice * quantity;
+
+  useEffect(() => {
+    if (viewed.current) return;
+    viewed.current = true;
+    track("view-item", {
+      product_id: product.id,
+      slug: product.slug,
+      name: product.name,
+      price: product.base_price,
+      category: product.category.name,
+    });
+  }, [product]);
 
   const invalidGroups = product.option_groups
     .filter((g) => {
@@ -85,6 +99,13 @@ export function ItemDetail({
         quantity,
         option_ids: optionIds,
         comment,
+      });
+      track("add-to-cart", {
+        product_id: product.id,
+        slug: product.slug,
+        name: product.name,
+        quantity,
+        value: lineTotal,
       });
       if (onAdded) onAdded();
       else router.back();

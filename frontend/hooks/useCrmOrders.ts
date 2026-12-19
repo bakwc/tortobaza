@@ -23,6 +23,8 @@ import type {
   CrmOrdersResponse,
   ResolveGoogleAddressResponse,
   UpdateCrmOrderBody,
+  DeliveryCouriersResponse,
+  DeliveryTasksResponse,
 } from "@/lib/api/types";
 
 export const crmOrdersQueryKey = (date?: string) =>
@@ -165,6 +167,46 @@ export function useCrmOrderEvents(orderId: number, enabled: boolean) {
     queryKey: crmOrderEventsQueryKey(orderId),
     queryFn: () => api.getCrmOrderEvents(orderId),
     enabled,
+  });
+}
+
+export function useDeliveryCouriers(date: string, enabled: boolean) {
+  return useQuery<DeliveryCouriersResponse>({
+    queryKey: ["delivery-couriers", date] as const,
+    queryFn: () => api.getDeliveryCouriers(date),
+    enabled,
+  });
+}
+
+export function useDeliveryTasks(date: string, enabled: boolean) {
+  return useQuery<DeliveryTasksResponse>({
+    queryKey: ["delivery-tasks", date] as const,
+    queryFn: () => api.getDeliveryTasks(date),
+    enabled,
+  });
+}
+
+export function useAssignDeliveryOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, courierId }: { orderId: number; courierId: number }) =>
+      api.assignDeliveryOrder(orderId, courierId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["crm-orders"] });
+      qc.invalidateQueries({ queryKey: ["delivery-tasks"] });
+    },
+  });
+}
+
+export function usePatchDeliveryTask() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, courierId }: { id: number; courierId: number | null }) =>
+      api.patchDeliveryTask(id, courierId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["crm-orders"] });
+      qc.invalidateQueries({ queryKey: ["delivery-tasks"] });
+    },
   });
 }
 
