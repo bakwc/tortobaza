@@ -120,7 +120,7 @@ export default async function CategoryPage({
   const pillCategories = categories.filter((item) => item.page_slug);
 
   return (
-    <div className="mx-auto max-w-[1400px] px-6">
+    <div className="mx-auto max-w-[1400px] px-3 md:px-6">
         <JsonLd
           data={[
             breadcrumbJsonLd(origin, [
@@ -179,7 +179,7 @@ export default async function CategoryPage({
                 {description}
               </p>
             ) : null}
-            <div className="mt-8 grid grid-cols-2 gap-6 xl:grid-cols-3">
+            <div className="mt-8 grid grid-cols-2 gap-2 md:gap-6 xl:grid-cols-3">
               {products.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}

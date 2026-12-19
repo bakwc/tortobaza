@@ -451,6 +451,7 @@
     "confirmDelete": "წაშლა",
     "deleteError": "შეკვეთის წაშლა ვერ მოხერხდა. სცადეთ ხელახლა.",
     "clientLink": "ბმული კლიენტისთვის",
+    "reviewLink": "შეფასების ბმული",
     "clientPageTitle": "თქვენი შეკვეთა",
     "clientOrderNumber": "№ {id}",
     "clientStatusUnconfirmed": "დაუდასტურებელი",
@@ -1717,5 +1718,19 @@
     "requiredField": "სავალდებულო ველი",
     "rowNumber": "სტრიქონი {number}",
     "sectionNumber": "სექცია {number}"
+  },
+  "review": {
+    "pageTitle": "შეკვეთის შეფასება",
+    "title": "როგორ მოგეწონათ შეკვეთა?",
+    "subtitle": "დაგვიტოვეთ შეფასება და, სურვილის შემთხვევაში, მოკლე კომენტარი.",
+    "ratingLabel": "შეფასება",
+    "star": "{rating} 5-დან",
+    "textLabel": "კომენტარი",
+    "textPlaceholder": "რა მოგეწონათ ან რა შეიძლება გავაუმჯობესოთ",
+    "submit": "გაგზავნა",
+    "save": "შენახვა",
+    "thanks": "მადლობა, თქვენი შეფასება მიღებულია.",
+    "googleAsk": "Google Maps-ზე გამოხმაურება ჩვენთვის ძალიან მნიშვნელოვანია. თუ არ გაგიჭირდებათ, იქაც დაგვიტოვეთ.",
+    "googleButton": "გამოხმაურება Google Maps-ზე"
   }
 }

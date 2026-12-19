@@ -1,9 +1,11 @@
 import secrets
+import string
 from datetime import time
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
@@ -17,6 +19,11 @@ from menu.models import ComponentRef, Ingredient, SemiProduct, TechCard
 
 def generate_crm_client_token() -> str:
     return secrets.token_hex(32)
+
+
+def generate_crm_review_token() -> str:
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(8))
 
 
 class CrmSettings(models.Model):
@@ -250,6 +257,14 @@ class CrmOrder(models.Model):
         default=generate_crm_client_token,
         verbose_name=_("Client token"),
     )
+    review_token = models.CharField(
+        max_length=8,
+        unique=True,
+        db_index=True,
+        editable=False,
+        default=generate_crm_review_token,
+        verbose_name=_("Review token"),
+    )
     telegram_message_id = models.BigIntegerField(null=True, blank=True, verbose_name=_("Telegram message id"))
     telegram_media_ids = models.JSONField(default=list, verbose_name=_("Telegram media ids"))
     telegram_payload_hash = models.CharField(
@@ -367,6 +382,24 @@ class CrmOrder(models.Model):
         )
         if should_attach:
             attach_order_to_client(self)
+
+
+class CrmOrderReview(models.Model):
+    order = models.OneToOneField(CrmOrder, related_name="review", on_delete=models.CASCADE)
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name=_("Rating"),
+    )
+    text = models.TextField(blank=True, max_length=500, verbose_name=_("Text"))
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("Order review")
+        verbose_name_plural = _("Order reviews")
+
+    def __str__(self) -> str:
+        return f"#{self.order_id} {self.rating}"
 
 
 class CrmOrderEvent(models.Model):

@@ -908,6 +908,7 @@ function CrmOrderCard({
                 <CrmOrderActionsMenu
                   orderId={order.id}
                   clientToken={order.client_token}
+                  reviewToken={order.review_token}
                   onDelete={
                     canEditOrders
                       ? () => {

@@ -491,6 +491,7 @@ function CrmMonthOrderRow({ order }: { order: CrmDayOrder }) {
       <CrmOrderActionsMenu
         orderId={order.id}
         clientToken={order.client_token}
+        reviewToken={null}
         onDelete={
           canEditOrders
             ? () => {

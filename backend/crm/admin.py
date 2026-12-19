@@ -18,6 +18,7 @@ from crm.models import (
     CardSmsMessage,
     CrmOrder,
     CrmOrderEvent,
+    CrmOrderReview,
     CrmOrderImage,
     CrmSettings,
     FinancialAccount,
@@ -966,6 +967,14 @@ class PersonalAdminSite(admin.AdminSite):
 
 
 personal_admin_site = PersonalAdminSite(name="personal_admin")
+@admin.register(CrmOrderReview)
+class CrmOrderReviewAdmin(admin.ModelAdmin):
+    list_display = ["order", "rating", "text", "created_at", "updated_at"]
+    list_filter = ["rating"]
+    search_fields = ["order__id", "text"]
+    ordering = ["-created_at"]
+
+
 personal_admin_site.register(FinancialAccount, FinancialAccountAdmin)
 personal_admin_site.register(FinancialTransactionRule, FinancialTransactionRuleAdmin)
 personal_admin_site.register(FinancialTransaction, PersonalFinancialTransactionAdmin)

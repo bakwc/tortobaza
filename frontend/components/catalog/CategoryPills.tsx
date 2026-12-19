@@ -101,11 +101,11 @@ export function CategoryPills({
   })`;
 
   return (
-    <div className="sticky top-16 z-30 -mx-6 bg-[var(--cream-soft)]/95 pt-10 pb-4 backdrop-blur supports-[backdrop-filter]:bg-[var(--cream-soft)]/80">
+    <div className="sticky top-16 z-30 -mx-3 bg-[var(--cream-soft)]/95 pt-10 pb-4 backdrop-blur supports-[backdrop-filter]:bg-[var(--cream-soft)]/80 md:-mx-6">
       <div
         ref={scrollerRef}
         style={{ maskImage, WebkitMaskImage: maskImage }}
-        className="scrollbar-none mx-auto flex max-w-[1400px] scroll-px-6 gap-2 overflow-x-auto px-6"
+        className="scrollbar-none mx-auto flex max-w-[1400px] scroll-px-3 gap-2 overflow-x-auto px-3 md:scroll-px-6 md:px-6"
       >
         {categories.map((c) => {
           const href = c.page_slug ? `/categories/${c.page_slug}` : "/";

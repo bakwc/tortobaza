@@ -451,6 +451,7 @@
     "confirmDelete": "Delete",
     "deleteError": "Could not delete the order. Please try again.",
     "clientLink": "Client link",
+    "reviewLink": "Review link",
     "clientPageTitle": "Your order",
     "clientOrderNumber": "#{id}",
     "clientStatusUnconfirmed": "Unconfirmed",
@@ -1717,5 +1718,19 @@
     "requiredField": "Required field",
     "rowNumber": "Row {number}",
     "sectionNumber": "Section {number}"
+  },
+  "review": {
+    "pageTitle": "Order review",
+    "title": "How was your order?",
+    "subtitle": "Leave a rating and, if you like, a short note.",
+    "ratingLabel": "Rating",
+    "star": "{rating} out of 5",
+    "textLabel": "Comment",
+    "textPlaceholder": "What you liked, or what we can do better",
+    "submit": "Send",
+    "save": "Save",
+    "thanks": "Thank you, we received your rating.",
+    "googleAsk": "A Google Maps review matters a lot to us. If you have a moment, please leave one there too.",
+    "googleButton": "Review us on Google Maps"
   }
 }

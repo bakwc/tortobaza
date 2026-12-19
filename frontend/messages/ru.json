@@ -451,6 +451,7 @@
     "confirmDelete": "Удалить",
     "deleteError": "Не удалось удалить заказ. Попробуйте ещё раз.",
     "clientLink": "Ссылка для клиента",
+    "reviewLink": "Ссылка на оценку",
     "clientPageTitle": "Ваш заказ",
     "clientOrderNumber": "№ {id}",
     "clientStatusUnconfirmed": "Не подтвержденный",
@@ -1717,5 +1718,19 @@
     "requiredField": "Обязательное поле",
     "rowNumber": "Строка {number}",
     "sectionNumber": "Раздел {number}"
+  },
+  "review": {
+    "pageTitle": "Оценка заказа",
+    "title": "Как вам заказ?",
+    "subtitle": "Поставьте оценку и, если хотите, напишите пару слов.",
+    "ratingLabel": "Оценка",
+    "star": "{rating} из 5",
+    "textLabel": "Комментарий",
+    "textPlaceholder": "Что понравилось или что можно улучшить",
+    "submit": "Отправить",
+    "save": "Сохранить",
+    "thanks": "Спасибо, мы получили вашу оценку.",
+    "googleAsk": "Отзыв в Google Картах очень важен для нас. Если не сложно, оставьте его там тоже.",
+    "googleButton": "Оставить отзыв в Google Картах"
   }
 }

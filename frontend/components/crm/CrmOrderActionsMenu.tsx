@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { FileText, History, MoreHorizontal, Trash2, Link2 } from "lucide-react";
+import { FileText, History, Link2, MoreHorizontal, Star, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmOrderHistoryDialog } from "@/components/crm/CrmOrderHistoryDialog";
 import { Link } from "@/i18n/navigation";
@@ -10,10 +10,12 @@ import { Link } from "@/i18n/navigation";
 export function CrmOrderActionsMenu({
   orderId,
   clientToken,
+  reviewToken,
   onDelete,
 }: {
   orderId: number;
   clientToken: string | null;
+  reviewToken: string | null;
   onDelete: (() => void) | null;
 }) {
   const t = useTranslations("crm");
@@ -46,6 +48,19 @@ export function CrmOrderActionsMenu({
             <History className="h-4 w-4" />
             {t("history")}
           </button>
+          {reviewToken ? (
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-[var(--ink)] hover:bg-[var(--cream)]"
+              onClick={() => {
+                void navigator.clipboard.writeText(`${window.location.origin}/r/${reviewToken}`);
+                setOpen(false);
+              }}
+            >
+              <Star className="h-4 w-4" />
+              {t("reviewLink")}
+            </button>
+          ) : null}
           {clientToken ? (
             <Link
               href={`/crm/client/${clientToken}`}

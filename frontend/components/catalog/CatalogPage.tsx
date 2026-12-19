@@ -29,7 +29,7 @@ export async function CatalogPage() {
   const birthdayLanding = landings.find((l) => l.slug === "birthday-cakes");
 
   return (
-    <div className="mx-auto max-w-[1400px] px-6">
+    <div className="mx-auto max-w-[1400px] px-3 md:px-6">
       <div className="pt-10 pb-2">
         <h1 className="text-[32px] font-bold leading-[1.05] text-[#666]">
           {t("homeHeading")}

@@ -401,6 +401,11 @@ def replace_crm_order_items(order: CrmOrder, items: list[dict]) -> None:
             )
 
 
+class CrmOrderReviewSerializer(serializers.Serializer):
+    rating = serializers.IntegerField(min_value=1, max_value=5)
+    text = serializers.CharField(allow_blank=True, max_length=500)
+
+
 class CrmOrderSerializer(serializers.ModelSerializer):
     images = CrmOrderImageSerializer(many=True, read_only=True)
     ready_images = CrmOrderReadyImageSerializer(many=True, read_only=True)
@@ -427,6 +432,7 @@ class CrmOrderSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "client_token",
+            "review_token",
             "client_id",
             "client_name",
             "date",

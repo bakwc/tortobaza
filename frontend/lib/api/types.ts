@@ -420,9 +420,15 @@ export const CrmPhoneSchema = z.object({
   party: z.enum(["recipient", "sender"]),
 });
 
+export const CrmOrderReviewSchema = z.object({
+  rating: z.number().int().nullable(),
+  text: z.string(),
+});
+
 export const CrmOrderSchema = z.object({
   id: z.number(),
   client_token: z.string(),
+  review_token: z.string(),
   client_id: z.number().nullable(),
   client_name: z.string().nullable(),
   date: z.string(),
@@ -1438,6 +1444,7 @@ export type ScheduleFillBody = {
 };
 export type CrmOrderImage = z.infer<typeof CrmOrderImageSchema>;
 export type CrmOrder = z.infer<typeof CrmOrderSchema>;
+export type CrmOrderReview = z.infer<typeof CrmOrderReviewSchema>;
 export type CrmDayOrder = z.infer<typeof CrmDayOrderSchema>;
 export type CrmClientOrderHistory = z.infer<typeof CrmClientOrderHistorySchema>;
 export type CrmClientOrdersResponse = z.infer<typeof CrmClientOrdersResponseSchema>;

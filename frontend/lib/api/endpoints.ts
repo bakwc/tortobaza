@@ -64,6 +64,7 @@ import {
   CrmClientDetailSchema,
   CrmClientsResponseSchema,
   CrmOrderEventSchema,
+  CrmOrderReviewSchema,
   CrmOrderSchema,
   CrmOrdersResponseSchema,
   ResolveGoogleAddressResponseSchema,
@@ -143,6 +144,7 @@ import {
   type CrmUnconfirmedOrdersResponse,
   type CrmClientOrdersResponse,
   type CrmOrder,
+  type CrmOrderReview,
   type AuditActor,
   type AuditEventsResponse,
   type CrmOrderEvent,
@@ -1277,6 +1279,22 @@ export function endpoints(fetcher: Fetcher) {
     async getCrmOrderEvents(id: number): Promise<CrmOrderEvent[]> {
       const raw = await fetcher<unknown>(`/api/crm/orders/${id}/events/`);
       return parse(z.array(CrmOrderEventSchema), raw);
+    },
+
+    async getCrmOrderReview(token: string): Promise<CrmOrderReview> {
+      const raw = await fetcher<unknown>(`/api/crm/reviews/${token}/`);
+      return parse(CrmOrderReviewSchema, raw);
+    },
+
+    async saveCrmOrderReview(
+      token: string,
+      body: { rating: number; text: string },
+    ): Promise<CrmOrderReview> {
+      const raw = await fetcher<unknown>(`/api/crm/reviews/${token}/`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+      return parse(CrmOrderReviewSchema, raw);
     },
 
     async getCrmClientOrder(token: string): Promise<CrmClientOrder> {

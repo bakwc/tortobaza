@@ -69,6 +69,7 @@ from crm.models import (
     Client,
     CrmOrder,
     CrmOrderEvent,
+    CrmOrderReview,
     CrmOrderReadyImage,
     FinancialAccount,
     FinancialTransaction,
@@ -93,6 +94,7 @@ from crm.serializers import (
     CrmOrderMapQuerySerializer,
     CrmDayOrderSerializer,
     CrmOrderQuerySerializer,
+    CrmOrderReviewSerializer,
     CrmOrderSerializer,
     CrmOrderUpdateSerializer,
     CrmOrderWriteSerializer,
@@ -552,6 +554,35 @@ class CrmOrderClientView(APIView):
         )
         return _client_no_store_headers(
             Response(CrmOrderClientSerializer(order, context={"request": request}).data)
+        )
+
+
+class CrmOrderReviewView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request, token: str):
+        order = get_object_or_404(live_orders(), review_token=token)
+        review = CrmOrderReview.objects.filter(order=order).first()
+        if review is None:
+            payload = {"rating": None, "text": ""}
+        else:
+            payload = {"rating": review.rating, "text": review.text}
+        return _client_no_store_headers(Response(payload))
+
+    def put(self, request, token: str):
+        order = get_object_or_404(live_orders(), review_token=token)
+        serializer = CrmOrderReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        review, _created = CrmOrderReview.objects.update_or_create(
+            order=order,
+            defaults={
+                "rating": serializer.validated_data["rating"],
+                "text": serializer.validated_data["text"],
+            },
+        )
+        return _client_no_store_headers(
+            Response({"rating": review.rating, "text": review.text})
         )
 
 
