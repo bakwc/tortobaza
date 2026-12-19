@@ -12,7 +12,7 @@ export function ProductCard({ product }: { product: ProductListItem }) {
     <Link
       href={`/order/${product.slug}`}
       scroll={false}
-      className="group flex flex-col bg-white p-2 md:p-5"
+      className="group flex flex-col bg-white md:p-5"
     >
       <div className="aspect-square w-full overflow-hidden bg-[var(--cream)]">
         {product.primary_image ? (
@@ -31,7 +31,7 @@ export function ProductCard({ product }: { product: ProductListItem }) {
           </div>
         )}
       </div>
-      <div className="flex flex-1 flex-col pt-5">
+      <div className="flex flex-1 flex-col px-2 pt-5 pb-2 md:px-0 md:pb-0">
         <h3 className="text-[22px] font-normal leading-snug text-[#666]">{product.name}</h3>
         <div className="mt-6">
           <span className="inline-flex h-[36px] w-full items-center justify-center rounded-full bg-product-price-btn px-6 text-[14px] font-normal text-white">
