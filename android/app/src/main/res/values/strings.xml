@@ -10,6 +10,8 @@
     <string name="order_number">Заказ №%1$d</string>
     <string name="pickup_at">Выезд %1$s</string>
     <string name="deliver_by">Доставить к %1$s</string>
+    <string name="route_minutes">%1$d мин</string>
+    <string name="resolving_address">Открываем карту</string>
     <string name="amount_due">К получению %1$s</string>
     <string name="paid">Оплачен</string>
     <string name="unpaid">Не оплачен</string>

@@ -41,6 +41,10 @@ class CourierPaymentSerializer(serializers.Serializer):
     )
 
 
+class CourierResolveYandexAddressSerializer(serializers.Serializer):
+    address = serializers.CharField()
+
+
 class DeliveryTaskQuerySerializer(serializers.Serializer):
     date = serializers.DateField(required=False)
 
@@ -62,6 +66,10 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
     courier_status = serializers.CharField(source="status")
     pickup_at = serializers.DateTimeField(allow_null=True)
     deliver_by = serializers.SerializerMethodField()
+    delivery_duration_seconds = serializers.IntegerField(
+        source="order.delivery_duration_seconds",
+        allow_null=True,
+    )
     address = serializers.CharField(source="order.delivery_address")
     map_url = serializers.SerializerMethodField()
     yandex_map_url = serializers.SerializerMethodField()
@@ -87,6 +95,7 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
             "courier_status",
             "pickup_at",
             "deliver_by",
+            "delivery_duration_seconds",
             "address",
             "map_url",
             "yandex_map_url",

@@ -11,6 +11,7 @@ data class TaskEntity(
     val pickupAt: String?,
     val pickupAtEpochMs: Long?,
     val deliverBy: String?,
+    val deliveryDurationSeconds: Int?,
     val address: String,
     val mapUrl: String?,
     val yandexMapUrl: String?,

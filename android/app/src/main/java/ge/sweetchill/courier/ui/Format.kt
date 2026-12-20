@@ -40,6 +40,13 @@ fun formatDeliverBy(deliverBy: String?): String {
     return deliverBy.take(5)
 }
 
+fun formatRouteMinutes(seconds: Int): Int {
+    if (seconds < 30) {
+        return 1
+    }
+    return (seconds + 30) / 60
+}
+
 fun statusLabel(status: String): Int {
     return when (status) {
         "waiting" -> R.string.status_waiting

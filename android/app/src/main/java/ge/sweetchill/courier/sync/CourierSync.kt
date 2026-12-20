@@ -45,6 +45,7 @@ object CourierSync {
             pickupAt = task.pickupAt,
             pickupAtEpochMs = task.pickupAt?.let { OffsetDateTime.parse(it).toInstant().toEpochMilli() },
             deliverBy = task.deliverBy,
+            deliveryDurationSeconds = task.deliveryDurationSeconds,
             address = task.address,
             mapUrl = task.mapUrl,
             yandexMapUrl = task.yandexMapUrl,

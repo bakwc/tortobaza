@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from accounts.models import UserProfile
 from crm.models import CrmOrder, CrmOrderEvent
 from crm.order_status import mark_order_paid, set_order_status
+from crm.yandex_maps import resolve_yandex_maps_url
 from delivery.authentication import CourierTokenAuthentication
 from delivery.locations import record_courier_locations
 from delivery.models import CourierDevice, DeliveryTask
@@ -23,6 +24,7 @@ from delivery.serializers import (
     CourierLocationsSerializer,
     CourierLoginSerializer,
     CourierPaymentSerializer,
+    CourierResolveYandexAddressSerializer,
     DeliveryTaskQuerySerializer,
     DeliveryTaskSerializer,
 )
@@ -163,6 +165,18 @@ class CourierTaskPaymentView(APIView):
             sync_order(task.order_id)
             task = _courier_tasks(request.user).get(pk=pk)
         return Response(DeliveryTaskSerializer(task, context={"request": request}).data)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class CourierResolveYandexAddressView(APIView):
+    authentication_classes = [CourierTokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = CourierResolveYandexAddressSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        url = resolve_yandex_maps_url(serializer.validated_data["address"])
+        return Response({"url": url})
 
 
 @method_decorator(csrf_exempt, name="dispatch")

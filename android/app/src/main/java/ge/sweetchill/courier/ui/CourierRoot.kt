@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -316,26 +315,9 @@ private fun TaskListScreen(
             ),
         ) {
             items(tasks, key = { it.id }) { task ->
-                val images = json.decodeFromString<List<TaskImage>>(task.imagesJson)
-                val phones = parsePhones(task.phonesJson)
-                OrderCard(
+                OrderListCard(
                     task = task,
-                    phones = phones,
                     onOpen = { onOpen(task.id) },
-                    thumbnail = if (images.isEmpty()) {
-                        null
-                    } else {
-                        {
-                            AsyncImage(
-                                model = images[0].src,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(RoundedCornerShape(16.dp)),
-                            )
-                        }
-                    },
                 )
             }
         }

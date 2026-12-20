@@ -1,6 +1,7 @@
 package ge.sweetchill.courier.data.api
 
 import ge.sweetchill.courier.BuildConfig
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -60,6 +61,16 @@ class CourierApi(
     fun payment(taskId: Long, paymentType: String): DeliveryTask {
         val body = json.encodeToString(PaymentRequest(paymentType))
         return postTask(taskId, "payment", body)
+    }
+
+    fun resolveYandexAddress(address: String): String {
+        val body = json.encodeToString(ResolveYandexAddressRequest(address))
+        val request = authorized("/api/delivery/courier/resolve-yandex-address/")
+            .post(body.toRequestBody(mediaType))
+            .build()
+        client.newCall(request).execute().use { response ->
+            return json.decodeFromString<ResolveYandexAddressResponse>(response.body!!.string()).url
+        }
     }
 
     fun locations(points: List<LocationPoint>) {

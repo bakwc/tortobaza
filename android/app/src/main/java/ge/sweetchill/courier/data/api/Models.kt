@@ -54,6 +54,7 @@ data class DeliveryTask(
     @SerialName("courier_status") val courierStatus: String,
     @SerialName("pickup_at") val pickupAt: String?,
     @SerialName("deliver_by") val deliverBy: String?,
+    @SerialName("delivery_duration_seconds") val deliveryDurationSeconds: Int?,
     val address: String,
     @SerialName("map_url") val mapUrl: String?,
     @SerialName("yandex_map_url") val yandexMapUrl: String?,
@@ -81,6 +82,16 @@ data class TasksResponse(
 @Serializable
 data class PaymentRequest(
     @SerialName("payment_type") val paymentType: String,
+)
+
+@Serializable
+data class ResolveYandexAddressRequest(
+    val address: String,
+)
+
+@Serializable
+data class ResolveYandexAddressResponse(
+    val url: String,
 )
 
 @Serializable

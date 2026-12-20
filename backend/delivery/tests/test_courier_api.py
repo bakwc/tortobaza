@@ -68,6 +68,7 @@ class CourierApiTests(TestCase):
         self.assertEqual(payload["phones"], [])
         self.assertIsNone(payload["map_url"])
         self.assertIsNone(payload["yandex_map_url"])
+        self.assertIsNone(payload["delivery_duration_seconds"])
         other_token = self._login("other")
         self._auth(other_token)
         foreign = self.client.post(f"/api/delivery/courier/tasks/{self.task.id}/in_delivery/")
@@ -223,6 +224,29 @@ class CourierApiTests(TestCase):
         )
         self.assertEqual(payload["map_url"], "https://maps.google.com/example")
         self.assertEqual(payload["yandex_map_url"], "https://yandex.ru/maps/example")
+
+    def test_lists_delivery_duration_seconds(self):
+        self.order.delivery_duration_seconds = 165
+        self.order.save(update_fields=["delivery_duration_seconds", "updated_at"])
+        token = self._login("courier")
+        self._auth(token)
+        response = self.client.get("/api/delivery/courier/tasks/", {"date": "2026-10-24"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["tasks"][0]["delivery_duration_seconds"], 165)
+
+    @patch("delivery.courier_views.resolve_yandex_maps_url")
+    def test_resolve_yandex_address(self, resolve_yandex):
+        resolve_yandex.return_value = "https://yandex.ru/maps/resolved"
+        token = self._login("courier")
+        self._auth(token)
+        response = self.client.post(
+            "/api/delivery/courier/resolve-yandex-address/",
+            {"address": "Rustaveli 1"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["url"], "https://yandex.ru/maps/resolved")
+        resolve_yandex.assert_called_once_with("Rustaveli 1")
 
     def test_device_update(self):
         token = self._login("courier")
