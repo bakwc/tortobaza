@@ -74,7 +74,7 @@ _STATUS_MARKS = {
     CrmOrder.STATUS_CLIENT_APPROVED: "🟢",
     CrmOrder.STATUS_IN_DELIVERY: "🟣",
     CrmOrder.STATUS_DELIVERED: "🔵",
-    CrmOrder.STATUS_EATEN_BY_OPOSSUMS: "🩷",
+    CrmOrder.STATUS_EATEN_BY_OPOSSUMS: "🟣",
 }
 
 _READY_PHOTO_APPROVED = {
@@ -627,7 +627,7 @@ def _ready_photo_caption_key(order: CrmOrder) -> str:
 def _ready_photo_caption_status_line(order: CrmOrder) -> str:
     key = _ready_photo_caption_key(order)
     if key == "opossums":
-        return "🩷 поедается опоссумом"
+        return "🟣 поедается опоссумом"
     if key == "approved":
         return "✅ одобрен"
     return "🟡 ожидает одобрения"

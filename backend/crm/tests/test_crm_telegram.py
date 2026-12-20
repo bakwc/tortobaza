@@ -759,7 +759,7 @@ class CrmTelegramTests(TestCase):
             (CrmOrder.STATUS_CLIENT_APPROVED, "🟢", "Одобрен клиентом"),
             (CrmOrder.STATUS_IN_DELIVERY, "🟣", "В доставке"),
             (CrmOrder.STATUS_DELIVERED, "🔵", "Доставлен"),
-            (CrmOrder.STATUS_EATEN_BY_OPOSSUMS, "🩷", "Поедается Опоссумами"),
+            (CrmOrder.STATUS_EATEN_BY_OPOSSUMS, "🟣", "Поедается Опоссумами"),
         ]
         for status, mark, label in cases:
             order = self._create_order(delta=timedelta(hours=2), status=status)
@@ -1582,7 +1582,7 @@ class CrmTelegramTests(TestCase):
         self.assertEqual(self.calls[0]["method"], "editMessageCaption")
         self.assertEqual(self.calls[0]["payload"]["chat_id"], "ready-chat")
         self.assertEqual(self.calls[0]["payload"]["message_id"], message_id)
-        self.assertIn("🩷 поедается опоссумом", self.calls[0]["payload"]["caption"])
+        self.assertIn("🟣 поедается опоссумом", self.calls[0]["payload"]["caption"])
         self.assertNotIn("ожидает одобрения", self.calls[0]["payload"]["caption"])
         self.assertNotIn("✅ одобрен", self.calls[0]["payload"]["caption"])
         self.calls.clear()
