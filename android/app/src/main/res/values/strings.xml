@@ -9,8 +9,11 @@
     <string name="orders_today">Заказы на сегодня</string>
     <string name="order_number">Заказ №%1$d</string>
     <string name="pickup_at">Выезд %1$s</string>
+    <string name="pickup_at_clock">Выезд в %1$s</string>
+    <string name="pickup_in">Выезд через %1$s (в %2$s)</string>
     <string name="deliver_by">Доставить к %1$s</string>
     <string name="route_minutes">%1$d мин</string>
+    <string name="route_to_client">(примерное время в пути до клиента: %1$s)</string>
     <string name="resolving_address">Открываем карту</string>
     <string name="amount_due">К получению %1$s</string>
     <string name="paid">Оплачен</string>
@@ -27,6 +30,8 @@
     <string name="accept">Принял</string>
     <string name="incoming_call">Выезд через 30 минут</string>
     <string name="logout">Выйти</string>
+    <string name="menu">Меню</string>
+    <string name="back">Назад</string>
     <string name="recipient">Получатель</string>
     <string name="sender">Отправитель</string>
     <string name="delivery_address">Адрес доставки</string>

@@ -5,6 +5,7 @@ import ge.sweetchill.courier.R
 import ge.sweetchill.courier.data.api.TaskPhone
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -31,6 +32,50 @@ fun formatPickup(pickupAt: String?): String {
         return ""
     }
     return OffsetDateTime.parse(pickupAt).atZoneSameInstant(tbilisi).format(timeFormat)
+}
+
+fun formatPickupClock(pickupAtEpochMs: Long): String {
+    return Instant.ofEpochMilli(pickupAtEpochMs).atZone(tbilisi).format(timeFormat)
+}
+
+fun remainingPickupMinutes(pickupAtEpochMs: Long, nowEpochMs: Long): Int {
+    val diffMs = pickupAtEpochMs - nowEpochMs
+    if (diffMs <= 0) {
+        return 0
+    }
+    return ((diffMs + 59_999) / 60_000).toInt()
+}
+
+fun russianPlural(n: Int, one: String, few: String, many: String): String {
+    val mod100 = n % 100
+    val mod10 = n % 10
+    if (mod100 in 11..14) {
+        return many
+    }
+    if (mod10 == 1) {
+        return one
+    }
+    if (mod10 in 2..4) {
+        return few
+    }
+    return many
+}
+
+fun formatMinutesPhrase(minutes: Int): String {
+    return "$minutes ${russianPlural(minutes, "минута", "минуты", "минут")}"
+}
+
+fun formatRemainingDuration(totalMinutes: Int): String {
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    val parts = mutableListOf<String>()
+    if (hours > 0) {
+        parts.add("$hours ${russianPlural(hours, "час", "часа", "часов")}")
+    }
+    if (minutes > 0 || hours == 0) {
+        parts.add(formatMinutesPhrase(minutes))
+    }
+    return parts.joinToString(" ")
 }
 
 fun formatDeliverBy(deliverBy: String?): String {

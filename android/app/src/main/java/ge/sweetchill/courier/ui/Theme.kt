@@ -26,6 +26,13 @@ data class StatusTone(
 
 fun statusTone(status: String): StatusTone {
     return when (status) {
+        "to_deliver" -> StatusTone(
+            card = Color(0xFFD1FAE5),
+            border = Color(0xFF6EE7B7),
+            panel = Color(0xCCFFFFFF),
+            chip = Color(0xFF059669),
+            chipText = Color.White,
+        )
         "in_delivery" -> StatusTone(
             card = Color(0xFFEDE9FE),
             border = Color(0xFFC4B5FD),

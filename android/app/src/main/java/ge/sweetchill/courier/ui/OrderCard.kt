@@ -267,6 +267,7 @@ fun AddressBlock(
 @Composable
 fun OrderListCard(
     task: TaskEntity,
+    nowEpochMs: Long,
     onOpen: () -> Unit,
 ) {
     val tone = statusTone(task.courierStatus)
@@ -295,9 +296,19 @@ fun OrderListCard(
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                 )
-                if (task.pickupAt != null) {
+                if (task.pickupAtEpochMs != null) {
+                    val pickupClock = formatPickupClock(task.pickupAtEpochMs)
+                    val remainingMinutes = remainingPickupMinutes(task.pickupAtEpochMs, nowEpochMs)
                     Text(
-                        text = stringResource(R.string.pickup_at, formatPickup(task.pickupAt)),
+                        text = if (remainingMinutes > 0) {
+                            stringResource(
+                                R.string.pickup_in,
+                                formatRemainingDuration(remainingMinutes),
+                                pickupClock,
+                            )
+                        } else {
+                            stringResource(R.string.pickup_at_clock, pickupClock)
+                        },
                         color = Ink,
                         fontWeight = FontWeight.Medium,
                     )
@@ -305,8 +316,8 @@ fun OrderListCard(
                 if (task.deliveryDurationSeconds != null) {
                     Text(
                         text = stringResource(
-                            R.string.route_minutes,
-                            formatRouteMinutes(task.deliveryDurationSeconds),
+                            R.string.route_to_client,
+                            formatMinutesPhrase(formatRouteMinutes(task.deliveryDurationSeconds)),
                         ),
                         color = Muted,
                         fontSize = 13.sp,

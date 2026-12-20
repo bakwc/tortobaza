@@ -20,9 +20,9 @@ _TB = ZoneInfo("Asia/Tbilisi")
 
 
 def task_status_from_order(order: CrmOrder) -> str:
-    if order.status in (CrmOrder.STATUS_NEW, CrmOrder.STATUS_IN_WORK):
+    if order.status in (CrmOrder.STATUS_NEW, CrmOrder.STATUS_IN_WORK, CrmOrder.STATUS_READY):
         return DeliveryTask.STATUS_WAITING
-    if order.status in (CrmOrder.STATUS_READY, CrmOrder.STATUS_CLIENT_APPROVED):
+    if order.status == CrmOrder.STATUS_CLIENT_APPROVED:
         return DeliveryTask.STATUS_TO_DELIVER
     if order.status == CrmOrder.STATUS_IN_DELIVERY:
         return DeliveryTask.STATUS_IN_DELIVERY

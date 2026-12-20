@@ -84,6 +84,11 @@ class SyncOrderTests(TestCase):
         order = make_order(status=CrmOrder.STATUS_READY)
         assign_order(order.pk, courier.id, manager)
         task = DeliveryTask.objects.get(order=order)
+        self.assertEqual(task.status, DeliveryTask.STATUS_WAITING)
+        order.status = CrmOrder.STATUS_CLIENT_APPROVED
+        order.save(update_fields=["status", "updated_at"])
+        sync_order(order.pk)
+        task.refresh_from_db()
         self.assertEqual(task.status, DeliveryTask.STATUS_TO_DELIVER)
         order.status = CrmOrder.STATUS_IN_DELIVERY
         order.save(update_fields=["status", "updated_at"])
@@ -94,7 +99,7 @@ class SyncOrderTests(TestCase):
         order.save(update_fields=["status", "updated_at"])
         sync_order(order.pk)
         task.refresh_from_db()
-        self.assertEqual(task.status, DeliveryTask.STATUS_TO_DELIVER)
+        self.assertEqual(task.status, DeliveryTask.STATUS_WAITING)
         order.refresh_from_db()
         self.assertEqual(order.delivered_by_id, courier.id)
 
