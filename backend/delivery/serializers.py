@@ -65,7 +65,8 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
     order_id = serializers.IntegerField(source="order.id")
     courier_status = serializers.CharField(source="status")
     pickup_at = serializers.DateTimeField(allow_null=True)
-    deliver_by = serializers.SerializerMethodField()
+    time_start = serializers.TimeField(source="order.time_start", allow_null=True)
+    time_end = serializers.TimeField(source="order.time_end", allow_null=True)
     delivery_duration_seconds = serializers.IntegerField(
         source="order.delivery_duration_seconds",
         allow_null=True,
@@ -94,7 +95,8 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
             "order_id",
             "courier_status",
             "pickup_at",
-            "deliver_by",
+            "time_start",
+            "time_end",
             "delivery_duration_seconds",
             "address",
             "map_url",
@@ -113,12 +115,6 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
             "courier_id",
             "courier_name",
         ]
-
-    def get_deliver_by(self, task: DeliveryTask):
-        order = task.order
-        if order.time_end is not None:
-            return order.time_end
-        return order.time_start
 
     def get_map_url(self, task: DeliveryTask) -> str | None:
         if not task.order.delivery_address:

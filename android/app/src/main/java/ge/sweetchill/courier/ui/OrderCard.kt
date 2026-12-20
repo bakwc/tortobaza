@@ -443,9 +443,19 @@ private fun OrderCardContent(
                         fontSize = 18.sp,
                     )
                 }
-                if (task.deliverBy != null) {
+                if (task.timeStart != null) {
                     Text(
-                        text = stringResource(R.string.deliver_by, formatDeliverBy(task.deliverBy)),
+                        text = if (task.timeEnd != null) {
+                            stringResource(
+                                R.string.deliver_range,
+                                formatDeliverySlot(task.timeStart, task.timeEnd),
+                            )
+                        } else {
+                            stringResource(
+                                R.string.deliver_by,
+                                formatDeliverySlot(task.timeStart, task.timeEnd),
+                            )
+                        },
                         color = Muted,
                         fontSize = 13.sp,
                     )

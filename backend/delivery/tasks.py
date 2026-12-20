@@ -39,12 +39,6 @@ def order_is_delivery_eligible(order: CrmOrder) -> bool:
     )
 
 
-def deliver_by_time(order: CrmOrder):
-    if order.time_end is not None:
-        return order.time_end
-    return order.time_start
-
-
 def courier_item_name(item: CrmOrderItem) -> str:
     name = "" if item.tech_card_id is None else item.tech_card.name
     if item.quantity > 1:
@@ -68,12 +62,12 @@ def courier_payload_hash(task: DeliveryTask, order: CrmOrder) -> str:
     pickup = (
         task.pickup_at.astimezone(_TB).isoformat() if task.pickup_at is not None else None
     )
-    deliver_by = deliver_by_time(order)
     payload = {
         "status": task.status,
         "date": order.date.isoformat(),
         "pickup_at": pickup,
-        "deliver_by": deliver_by.isoformat() if deliver_by is not None else None,
+        "time_start": order.time_start.isoformat() if order.time_start is not None else None,
+        "time_end": order.time_end.isoformat() if order.time_end is not None else None,
         "address": order.delivery_address,
         "contact": order.contact,
         "phones": order.phones,

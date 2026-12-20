@@ -12,6 +12,7 @@
     <string name="pickup_at_clock">Выезд в %1$s</string>
     <string name="pickup_in">Выезд через %1$s (в %2$s)</string>
     <string name="deliver_by">Доставить к %1$s</string>
+    <string name="deliver_range">Доставить %1$s</string>
     <string name="route_minutes">%1$d мин</string>
     <string name="route_to_client">(примерное время в пути до клиента: %1$s)</string>
     <string name="resolving_address">Открываем карту</string>

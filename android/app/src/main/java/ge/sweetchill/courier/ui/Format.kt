@@ -78,11 +78,15 @@ fun formatRemainingDuration(totalMinutes: Int): String {
     return parts.joinToString(" ")
 }
 
-fun formatDeliverBy(deliverBy: String?): String {
-    if (deliverBy == null) {
+fun formatDeliverySlot(timeStart: String?, timeEnd: String?): String {
+    if (timeStart == null) {
         return ""
     }
-    return deliverBy.take(5)
+    val start = timeStart.take(5)
+    if (timeEnd == null) {
+        return start
+    }
+    return "$start – ${timeEnd.take(5)}"
 }
 
 fun formatRouteMinutes(seconds: Int): Int {
