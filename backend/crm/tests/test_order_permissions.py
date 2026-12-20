@@ -3,11 +3,13 @@ from decimal import Decimal
 
 from django.contrib.auth.models import User
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.permissions import grant
 from audit.models import AuditEvent
 from crm.models import CrmOrder, CrmOrderEvent, ResolvedGoogleAddress
+from delivery.models import DeliveryTask
 
 
 class OrderSectionPermissionTests(TestCase):
@@ -403,3 +405,69 @@ class OrderPartyPermissionTests(TestCase):
         self.assertEqual(row["changes"]["delivery_address"]["new"], _ADDRESS)
         self.assertEqual(row["changes"]["cake_price"]["new"], "120.00")
         self.assertEqual(row["changes"]["payment_type"]["new"], "cash")
+
+
+def _assign_courier(order: CrmOrder, courier: User) -> DeliveryTask:
+    return DeliveryTask.objects.create(
+        order=order,
+        status=DeliveryTask.STATUS_WAITING,
+        courier=courier,
+        assigned_at=timezone.now(),
+    )
+
+
+class AssignedOrderPermissionTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.courier = User.objects.create_user(username="courier", password="password")
+        self.other = User.objects.create_user(username="other", password="password")
+        self.viewer = User.objects.create_user(username="viewer", password="password")
+        grant(
+            self.courier,
+            "view_assigned_orders",
+            "view_order_delivery_address",
+        )
+        grant(self.viewer, "view_orders", "view_order_delivery_address")
+        ResolvedGoogleAddress.objects.create(address=_ADDRESS, google_url=_GOOGLE_URL)
+        self.own = _party_order(CrmOrder.FULFILLMENT_DELIVERY)
+        self.foreign = _party_order(CrmOrder.FULFILLMENT_DELIVERY)
+        self.unassigned = _party_order(CrmOrder.FULFILLMENT_DELIVERY)
+        _assign_courier(self.own, self.courier)
+        _assign_courier(self.foreign, self.other)
+
+    def test_assigned_viewer_sees_only_own_orders(self):
+        self.client.force_authenticate(user=self.courier)
+        day = self.client.get("/api/crm/orders/", {"date": "2026-08-26"})
+        self.assertEqual(day.status_code, 200)
+        self.assertEqual([row["id"] for row in day.json()["orders"]], [self.own.id])
+        month = self.client.get("/api/crm/orders/", {"month": "2026-08"})
+        self.assertEqual(month.status_code, 200)
+        self.assertEqual([row["id"] for row in month.json()["orders"]], [self.own.id])
+        mapped = self.client.get("/api/crm/orders/map/", {"date": "2026-08-26"})
+        self.assertEqual(mapped.status_code, 200)
+        self.assertEqual([row["id"] for row in mapped.json()["orders"]], [self.own.id])
+
+    def test_assigned_viewer_cannot_open_foreign_order(self):
+        self.client.force_authenticate(user=self.courier)
+        own = self.client.get(f"/api/crm/orders/{self.own.id}/")
+        self.assertEqual(own.status_code, 200)
+        self.assertEqual(own.json()["id"], self.own.id)
+        foreign = self.client.get(f"/api/crm/orders/{self.foreign.id}/")
+        self.assertEqual(foreign.status_code, 404)
+        unassigned = self.client.get(f"/api/crm/orders/{self.unassigned.id}/")
+        self.assertEqual(unassigned.status_code, 404)
+        events = self.client.get(f"/api/crm/orders/{self.foreign.id}/events/")
+        self.assertEqual(events.status_code, 404)
+
+    def test_full_viewer_sees_all_orders(self):
+        self.client.force_authenticate(user=self.viewer)
+        day = self.client.get("/api/crm/orders/", {"date": "2026-08-26"})
+        self.assertEqual(day.status_code, 200)
+        self.assertEqual(
+            {row["id"] for row in day.json()["orders"]},
+            {self.own.id, self.foreign.id, self.unassigned.id},
+        )
+        own = self.client.get(f"/api/crm/orders/{self.own.id}/")
+        self.assertEqual(own.status_code, 200)
+        foreign = self.client.get(f"/api/crm/orders/{self.foreign.id}/")
+        self.assertEqual(foreign.status_code, 200)

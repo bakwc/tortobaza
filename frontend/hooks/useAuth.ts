@@ -41,6 +41,7 @@ export function useCan(code: string): boolean {
   const currentUser = useCurrentUser();
   const permissions = currentUser.data?.permissions ?? [];
   if (permissions.includes(code)) return true;
+  if (code === "view_orders" && permissions.includes("view_assigned_orders")) return true;
   if (code.startsWith("view_")) {
     const section = code.slice("view_".length);
     return permissions.includes(`edit_${section}`) || permissions.includes(`edit_own_${section}`);

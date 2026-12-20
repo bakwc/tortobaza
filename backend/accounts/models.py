@@ -67,6 +67,7 @@ class SectionAccess(models.Model):
         default_permissions = ()
         permissions = [
             ("view_orders", _("Orders: view")),
+            ("view_assigned_orders", _("Orders: view assigned")),
             ("edit_orders", _("Orders: create, edit, delete")),
             ("require_ready_photo", _("Orders: require a photo when marking ready")),
             ("view_menu", _("Menu: view")),

@@ -31,6 +31,7 @@ from accounts.permissions import (
     HasPerm,
     SectionPermission,
     can_edit,
+    can_see_all_orders,
     can_see_costs,
     can_see_order_address,
     can_view,
@@ -148,6 +149,13 @@ def live_orders():
     )
 
 
+def visible_orders(user):
+    orders = live_orders()
+    if can_see_all_orders(user):
+        return orders
+    return orders.filter(delivery_task__courier=user)
+
+
 def with_order_relations(orders):
     return orders.prefetch_related(
         "images",
@@ -175,9 +183,9 @@ def _slot_overlaps_window(order: CrmOrder, window_start: datetime, window_end: d
     return start <= window_end and end >= window_start
 
 
-def _map_orders_queryset(range_key: str | None, now: datetime, target_date: date | None):
+def _map_orders_queryset(range_key: str | None, now: datetime, target_date: date | None, user):
     today = now.date()
-    orders = live_orders().prefetch_related("images")
+    orders = visible_orders(user).prefetch_related("images")
     if range_key == "next_3_hours":
         until = now + timedelta(hours=3)
         return orders.filter(date__in={today, until.date()}).filter(
@@ -283,7 +291,7 @@ class CrmOrderListView(APIView):
         query_serializer.is_valid(raise_exception=True)
         order_status = query_serializer.validated_data.get("status")
         if order_status == CrmOrder.STATUS_UNCONFIRMED:
-            orders = with_order_relations(live_orders().filter(
+            orders = with_order_relations(visible_orders(request.user).filter(
                 status=CrmOrder.STATUS_UNCONFIRMED,
             ))
             serializer = CrmOrderSerializer(orders, many=True, context={"request": request})
@@ -291,7 +299,7 @@ class CrmOrderListView(APIView):
         month = query_serializer.validated_data.get("month")
         if month:
             year_str, month_str = month.split("-")
-            orders = list(with_order_relations(live_orders().filter(
+            orders = list(with_order_relations(visible_orders(request.user).filter(
                 date__year=int(year_str),
                 date__month=int(month_str),
             )))
@@ -310,7 +318,7 @@ class CrmOrderListView(APIView):
                 }
             )
         target_date = query_serializer.validated_data.get("date") or timezone.now().astimezone(_TB).date()
-        orders = list(with_order_relations(live_orders().filter(date=target_date)))
+        orders = list(with_order_relations(visible_orders(request.user).filter(date=target_date)))
         serializer = CrmDayOrderSerializer(
             orders,
             many=True,
@@ -354,7 +362,7 @@ class CrmOrderMapView(APIView):
         range_key = query_serializer.validated_data.get("range")
         target_date = query_serializer.validated_data.get("date")
         now = _tbilisi_now()
-        orders = _map_orders_queryset(range_key, now, target_date)
+        orders = _map_orders_queryset(range_key, now, target_date, request.user)
         public_base_url = request.build_absolute_uri("/").rstrip("/")
         payloads = _map_order_payloads(orders, range_key, now, public_base_url, request.user)
         serializer = CrmMapOrderSerializer(payloads, many=True)
@@ -394,7 +402,7 @@ class CrmOrderFallbackImageView(APIView):
     permission_classes = [IsAuthenticated, CrmOrderWritePermission]
 
     def get(self, request, pk: int):
-        order = get_object_or_404(live_orders(), pk=pk)
+        order = get_object_or_404(visible_orders(request.user), pk=pk)
         public_base_url = request.build_absolute_uri("/").rstrip("/")
         return Response({"images": fallback_order_images(order, public_base_url)})
 
@@ -404,11 +412,11 @@ class CrmOrderDetailView(APIView):
     permission_classes = [IsAuthenticated, CrmOrderWritePermission]
 
     def get(self, request, pk: int):
-        order = get_object_or_404(with_order_relations(live_orders()), pk=pk)
+        order = get_object_or_404(with_order_relations(visible_orders(request.user)), pk=pk)
         return Response(CrmOrderSerializer(order, context=order_detail_context(request)).data)
 
     def put(self, request, pk: int):
-        order = get_object_or_404(with_order_relations(live_orders()), pk=pk)
+        order = get_object_or_404(with_order_relations(visible_orders(request.user)), pk=pk)
         serializer = CrmOrderWriteSerializer(
             order,
             data=crm_order_write_payload(request),
@@ -421,11 +429,11 @@ class CrmOrderDetailView(APIView):
             sync_website_order_status_from_crm(order)
             schedule_crm_order_telegram_sync(order.pk)
             sync_order_delivery(order.pk)
-        order = with_order_relations(live_orders()).get(pk=order.pk)
+        order = with_order_relations(visible_orders(request.user)).get(pk=order.pk)
         return Response(CrmOrderSerializer(order, context=order_detail_context(request)).data)
 
     def patch(self, request, pk: int):
-        order = get_object_or_404(live_orders(), pk=pk)
+        order = get_object_or_404(visible_orders(request.user), pk=pk)
         serializer = CrmOrderUpdateSerializer(
             order,
             data=request.data,
@@ -439,11 +447,11 @@ class CrmOrderDetailView(APIView):
             sync_website_order_status_from_crm(order)
             schedule_crm_order_telegram_sync(order.pk)
             sync_order_delivery(order.pk)
-        order = with_order_relations(live_orders()).get(pk=order.pk)
+        order = with_order_relations(visible_orders(request.user)).get(pk=order.pk)
         return Response(CrmOrderSerializer(order, context=order_detail_context(request)).data)
 
     def delete(self, request, pk: int):
-        order = get_object_or_404(live_orders(), pk=pk)
+        order = get_object_or_404(visible_orders(request.user), pk=pk)
         before = snapshot_crm_order(order)
         with transaction.atomic():
             order.deleted = True
@@ -466,7 +474,7 @@ class CrmOrderPaymentLinkView(APIView):
     permission_classes = [IsAuthenticated, HasPerm("edit_order_payment_link")]
 
     def post(self, request, pk: int):
-        order = get_object_or_404(live_orders(), pk=pk)
+        order = get_object_or_404(visible_orders(request.user), pk=pk)
         if not paypal_enabled():
             return Response(
                 {"detail": _("PayPal is not available.")},
@@ -489,7 +497,7 @@ class CrmOrderPaymentLinkView(APIView):
                     "updated_at",
                 ]
             )
-        order = with_order_relations(live_orders()).get(pk=order.pk)
+        order = with_order_relations(visible_orders(request.user)).get(pk=order.pk)
         return Response(CrmOrderSerializer(order, context=order_detail_context(request)).data)
 
 
@@ -498,8 +506,9 @@ class CrmOrderClientOrdersView(APIView):
     permission_classes = [IsAuthenticated, CrmOrderWritePermission]
 
     def get(self, request, pk: int):
-        get_object_or_404(live_orders(), pk=pk)
-        linked = client_orders(pk)
+        get_object_or_404(visible_orders(request.user), pk=pk)
+        visible_ids = set(visible_orders(request.user).values_list("id", flat=True))
+        linked = [order for order in client_orders(pk) if order.id in visible_ids]
         orders = {
             order.id: order
             for order in CrmOrder.objects.filter(id__in=[order.id for order in linked]).prefetch_related(
@@ -519,7 +528,7 @@ class CrmOrderEventsView(APIView):
     permission_classes = [IsAuthenticated, CrmOrderWritePermission]
 
     def get(self, request, pk: int):
-        order = get_object_or_404(live_orders(), pk=pk)
+        order = get_object_or_404(visible_orders(request.user), pk=pk)
         events = list(order.events.select_related("actor"))
         user_ids: set[int] = set()
         for event in events:

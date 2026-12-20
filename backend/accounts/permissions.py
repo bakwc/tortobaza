@@ -82,11 +82,17 @@ def admin_model_permissions(codes: list[str]) -> list[Permission]:
 
 
 def can_view(user, section: str) -> bool:
-    return (
+    if (
         user.has_perm(f"accounts.view_{section}")
         or user.has_perm(f"accounts.edit_{section}")
         or user.has_perm(f"accounts.edit_own_{section}")
-    )
+    ):
+        return True
+    return section == "orders" and user.has_perm("accounts.view_assigned_orders")
+
+
+def can_see_all_orders(user) -> bool:
+    return user.has_perm("accounts.view_orders") or user.has_perm("accounts.edit_orders")
 
 
 def can_edit(user, section: str) -> bool:
