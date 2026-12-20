@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [TaskEntity::class, AcceptedReminderEntity::class, PendingLocationEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class CourierDatabase : RoomDatabase() {
@@ -19,6 +19,7 @@ abstract class CourierDatabase : RoomDatabase() {
         fun create(context: Context): CourierDatabase {
             return Room.databaseBuilder(context, CourierDatabase::class.java, "courier.db")
                 .allowMainThreadQueries()
+                .fallbackToDestructiveMigration()
                 .build()
         }
     }

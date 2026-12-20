@@ -8,7 +8,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from accounts.permissions import grant
-from crm.models import CrmOrder, CrmOrderEvent, CrmOrderItem
+from crm.models import CrmOrder, CrmOrderEvent, CrmOrderItem, ResolvedGoogleAddress, ResolvedYandexAddress
 from delivery.models import CourierDevice, CourierLocation, DeliveryTask
 from delivery.tasks import assign_order, sync_order
 from delivery.tests.helpers import make_courier, make_order
@@ -63,6 +63,11 @@ class CourierApiTests(TestCase):
         self.assertEqual(payload["total_price"], "120.00")
         self.assertNotIn("weight", payload)
         self.assertNotIn("filling", payload)
+        self.assertEqual(payload["nickname"], "")
+        self.assertFalse(payload["is_gift"])
+        self.assertEqual(payload["phones"], [])
+        self.assertIsNone(payload["map_url"])
+        self.assertIsNone(payload["yandex_map_url"])
         other_token = self._login("other")
         self._auth(other_token)
         foreign = self.client.post(f"/api/delivery/courier/tasks/{self.task.id}/in_delivery/")
@@ -175,6 +180,49 @@ class CourierApiTests(TestCase):
             ],
         )
         self.assertEqual(payload["total_price"], "120.00")
+
+    def test_lists_recipient_sender_phones_and_map_urls(self):
+        self.order.contact = "Анна +995555111222"
+        self.order.nickname = "555333444"
+        self.order.is_gift = True
+        self.order.save()
+        ResolvedGoogleAddress.objects.create(
+            address="Rustaveli 1",
+            google_url="https://maps.google.com/example",
+        )
+        ResolvedYandexAddress.objects.create(
+            address="Rustaveli 1",
+            yandex_url="https://yandex.ru/maps/example",
+        )
+        token = self._login("courier")
+        self._auth(token)
+        response = self.client.get("/api/delivery/courier/tasks/", {"date": "2026-10-24"})
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["tasks"][0]
+        self.assertEqual(payload["contact"], "Анна +995555111222")
+        self.assertEqual(payload["nickname"], "555333444")
+        self.assertTrue(payload["is_gift"])
+        self.assertEqual(
+            payload["phones"],
+            [
+                {
+                    "e164": "+995555111222",
+                    "tel": "tel:+995555111222",
+                    "whatsapp": "https://wa.me/995555111222",
+                    "telegram": "https://t.me/+995555111222",
+                    "party": "recipient",
+                },
+                {
+                    "e164": "+995555333444",
+                    "tel": "tel:+995555333444",
+                    "whatsapp": "https://wa.me/995555333444",
+                    "telegram": "https://t.me/+995555333444",
+                    "party": "sender",
+                },
+            ],
+        )
+        self.assertEqual(payload["map_url"], "https://maps.google.com/example")
+        self.assertEqual(payload["yandex_map_url"], "https://yandex.ru/maps/example")
 
     def test_device_update(self):
         token = self._login("courier")

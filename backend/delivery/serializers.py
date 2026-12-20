@@ -1,6 +1,11 @@
 from rest_framework import serializers
 
+from accounts.models import chef_identity
+from catalog.responsive_urls import detail_image
+from crm.google_maps import cached_google_maps_url
 from crm.models import CrmOrder
+from crm.phone import links_for_stored
+from crm.yandex_maps import cached_yandex_maps_url
 from delivery.models import CourierLocation, DeliveryTask
 from delivery.tasks import courier_item_rows
 
@@ -59,8 +64,11 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
     deliver_by = serializers.SerializerMethodField()
     address = serializers.CharField(source="order.delivery_address")
     map_url = serializers.SerializerMethodField()
+    yandex_map_url = serializers.SerializerMethodField()
     contact = serializers.CharField(source="order.contact")
-    phones = serializers.JSONField(source="order.phones")
+    nickname = serializers.CharField(source="order.nickname")
+    is_gift = serializers.BooleanField(source="order.is_gift")
+    phones = serializers.SerializerMethodField()
     description = serializers.CharField(source="order.description")
     items = serializers.SerializerMethodField()
     total_price = serializers.SerializerMethodField()
@@ -81,7 +89,10 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
             "deliver_by",
             "address",
             "map_url",
+            "yandex_map_url",
             "contact",
+            "nickname",
+            "is_gift",
             "phones",
             "description",
             "items",
@@ -101,11 +112,22 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
         return order.time_start
 
     def get_map_url(self, task: DeliveryTask) -> str | None:
-        from crm.google_maps import cached_google_maps_url
-
         if not task.order.delivery_address:
             return None
         return cached_google_maps_url(task.order.delivery_address)
+
+    def get_yandex_map_url(self, task: DeliveryTask) -> str | None:
+        if not task.order.delivery_address:
+            return None
+        return cached_yandex_maps_url(task.order.delivery_address)
+
+    def get_phones(self, task: DeliveryTask) -> list[dict[str, str | None]]:
+        phones: list[dict[str, str | None]] = []
+        for phone in task.order.phones:
+            links = links_for_stored(phone["value"])
+            links["party"] = phone["party"]
+            phones.append(links)
+        return phones
 
     def get_items(self, task: DeliveryTask) -> list[dict[str, str | None]]:
         return courier_item_rows(task.order)
@@ -117,8 +139,6 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
         return str(task.order.total_price - task.order.prepayment)
 
     def get_images(self, task: DeliveryTask) -> list[dict[str, str]]:
-        from catalog.responsive_urls import detail_image
-
         public_base_url = self.context["request"].build_absolute_uri("/").rstrip("/")
         return [
             detail_image(image.image.name, public_base_url)
@@ -126,8 +146,6 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
         ]
 
     def get_courier_name(self, task: DeliveryTask) -> str:
-        from accounts.models import chef_identity
-
         name, _url, _nick, _gender = chef_identity(task.courier)
         return name
 

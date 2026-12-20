@@ -9,6 +9,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,14 +18,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,12 +43,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -59,21 +73,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
 private val json = Json { ignoreUnknownKeys = true }
-
-private val paymentTypes = listOf(
-    "cash" to R.string.payment_cash,
-    "terminal" to R.string.payment_terminal,
-    "tbc" to R.string.payment_tbc,
-    "bog" to R.string.payment_bog,
-    "tbank" to R.string.payment_tbank,
-    "flowwow" to R.string.payment_flowwow,
-    "crypto" to R.string.payment_crypto,
-    "paypal" to R.string.payment_paypal,
-    "online" to R.string.payment_online,
-)
 
 @Composable
 fun CourierRoot() {
@@ -162,62 +165,68 @@ fun CourierRoot() {
         }
     }
 
-    MaterialTheme {
-        if (token == null) {
-            LoginScreen(
-                onLoggedIn = { newToken ->
-                    app.tokenStore.save(newToken)
-                    token = newToken
-                },
-            )
-        } else if (selectedId == null) {
-            TaskListScreen(
-                tasks = tasks,
-                onOpen = { selectedId = it },
-                onLogout = {
-                    LocationService.stop(context)
-                    app.tokenStore.clear()
-                    app.database.tasks().clear()
-                    app.database.acceptedReminders().clear()
-                    ReminderScheduler(context).reschedule()
-                    token = null
-                    selectedId = null
-                    tasks = emptyList()
-                },
-            )
-        } else {
-            val task = tasks.first { it.id == selectedId }
-            TaskDetailScreen(
-                task = task,
-                onBack = { selectedId = null },
-                onInDelivery = {
-                    scope.launch {
-                        withContext(Dispatchers.IO) {
-                            app.api.inDelivery(task.id)
-                            CourierSync.syncNow(context)
+    CourierTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CreamSoft),
+        ) {
+            if (token == null) {
+                LoginScreen(
+                    onLoggedIn = { newToken ->
+                        app.tokenStore.save(newToken)
+                        token = newToken
+                    },
+                )
+            } else if (selectedId == null) {
+                TaskListScreen(
+                    tasks = tasks,
+                    onOpen = { selectedId = it },
+                    onLogout = {
+                        LocationService.stop(context)
+                        app.tokenStore.clear()
+                        app.database.tasks().clear()
+                        app.database.acceptedReminders().clear()
+                        ReminderScheduler(context).reschedule()
+                        token = null
+                        selectedId = null
+                        tasks = emptyList()
+                    },
+                )
+            } else {
+                val task = tasks.first { it.id == selectedId }
+                TaskDetailScreen(
+                    task = task,
+                    onBack = { selectedId = null },
+                    onInDelivery = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                app.api.inDelivery(task.id)
+                                CourierSync.syncNow(context)
+                            }
+                            reload()
                         }
-                        reload()
-                    }
-                },
-                onDelivered = {
-                    scope.launch {
-                        withContext(Dispatchers.IO) {
-                            app.api.delivered(task.id)
-                            CourierSync.syncNow(context)
+                    },
+                    onDelivered = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                app.api.delivered(task.id)
+                                CourierSync.syncNow(context)
+                            }
+                            reload()
                         }
-                        reload()
-                    }
-                },
-                onPay = { paymentType ->
-                    scope.launch {
-                        withContext(Dispatchers.IO) {
-                            app.api.payment(task.id, paymentType)
-                            CourierSync.syncNow(context)
+                    },
+                    onPay = { paymentType ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                app.api.payment(task.id, paymentType)
+                                CourierSync.syncNow(context)
+                            }
+                            reload()
                         }
-                        reload()
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
     }
 }
@@ -284,40 +293,50 @@ private fun TaskListScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = stringResource(R.string.orders_today), style = MaterialTheme.typography.headlineSmall)
+            Text(
+                text = stringResource(R.string.orders_today),
+                color = Ink,
+                style = MaterialTheme.typography.headlineSmall,
+            )
             TextButton(onClick = onLogout) {
-                Text(text = stringResource(R.string.logout))
+                Text(text = stringResource(R.string.logout), color = Brand)
             }
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                bottom = 24.dp,
+            ),
         ) {
             items(tasks, key = { it.id }) { task ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpen(task.id) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.order_number, task.orderId),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(text = stringResource(statusLabel(task.courierStatus)))
-                    if (task.pickupAt != null) {
-                        Text(text = stringResource(R.string.pickup_at, formatPickup(task.pickupAt)))
-                    }
-                    if (task.deliverBy != null) {
-                        Text(text = stringResource(R.string.deliver_by, formatDeliverBy(task.deliverBy)))
-                    }
-                    Text(text = task.address)
-                    Text(text = stringResource(R.string.amount_due, task.amountDue))
-                    Text(text = stringResource(if (task.isPaid) R.string.paid else R.string.unpaid))
-                }
+                val images = json.decodeFromString<List<TaskImage>>(task.imagesJson)
+                val phones = parsePhones(task.phonesJson)
+                OrderCard(
+                    task = task,
+                    phones = phones,
+                    onOpen = { onOpen(task.id) },
+                    thumbnail = if (images.isEmpty()) {
+                        null
+                    } else {
+                        {
+                            AsyncImage(
+                                model = images[0].src,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(RoundedCornerShape(16.dp)),
+                            )
+                        }
+                    },
+                )
             }
         }
     }
@@ -331,94 +350,224 @@ private fun TaskDetailScreen(
     onDelivered: () -> Unit,
     onPay: (String) -> Unit,
 ) {
-    val context = LocalContext.current
     val items = json.decodeFromString<List<TaskItem>>(task.itemsJson)
     val images = json.decodeFromString<List<TaskImage>>(task.imagesJson)
-    val phones = phoneNumbers(task.phonesJson)
+    val phones = parsePhones(task.phonesJson)
+    val tone = statusTone(task.courierStatus)
+    var paymentOpen by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TextButton(onClick = onBack) {
-            Text(text = stringResource(R.string.orders_today))
+            Text(text = stringResource(R.string.orders_today), color = Brand)
         }
-        Text(
-            text = stringResource(R.string.order_number, task.orderId),
-            style = MaterialTheme.typography.headlineSmall,
+        OrderCard(
+            task = task,
+            phones = phones,
+            onOpen = null,
+            thumbnail = null,
         )
-        Text(text = stringResource(statusLabel(task.courierStatus)))
-        if (task.pickupAt != null) {
-            Text(text = stringResource(R.string.pickup_at, formatPickup(task.pickupAt)))
-        }
-        if (task.deliverBy != null) {
-            Text(text = stringResource(R.string.deliver_by, formatDeliverBy(task.deliverBy)))
-        }
         for (image in images) {
             AsyncImage(
                 model = image.src,
                 contentDescription = null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp),
+                    .height(220.dp)
+                    .clip(RoundedCornerShape(20.dp)),
             )
         }
-        for (item in items) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+        if (items.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tone.panel)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(text = item.name)
-                Text(text = item.price ?: "")
+                Text(
+                    text = stringResource(R.string.items).uppercase(),
+                    color = Ink.copy(alpha = 0.6f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                )
+                for (item in items) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(text = item.name, color = Ink, modifier = Modifier.weight(1f))
+                        Text(text = item.price ?: "", color = Ink, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
-        Text(text = stringResource(R.string.total_price, task.totalPrice))
         if (task.description.isNotBlank()) {
-            Text(text = task.description)
-        }
-        Text(text = task.contact)
-        for (phone in phones) {
-            Text(
-                text = phone,
-                modifier = Modifier.clickable {
-                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
-                },
-            )
-        }
-        Text(text = task.address)
-        if (task.mapUrl != null) {
-            Button(
-                onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(task.mapUrl)))
-                },
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tone.panel)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(text = stringResource(R.string.open_map))
+                Text(
+                    text = stringResource(R.string.comment).uppercase(),
+                    color = Ink.copy(alpha = 0.6f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                )
+                Text(text = task.description, color = Ink)
             }
         }
-        Text(text = stringResource(R.string.amount_due, task.amountDue))
-        Text(text = stringResource(if (task.isPaid) R.string.paid else R.string.unpaid))
+        PaymentGrid(task = task, tone = tone)
         if (task.courierStatus == "to_deliver") {
-            Button(onClick = onInDelivery, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onInDelivery,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = BrandForeground),
+            ) {
                 Text(text = stringResource(R.string.in_delivery))
             }
         }
         if (task.courierStatus == "in_delivery") {
-            Button(onClick = onDelivered, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onDelivered,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = BrandForeground),
+            ) {
                 Text(text = stringResource(R.string.delivered))
             }
         }
         if (!task.isPaid) {
-            Text(text = stringResource(R.string.pay))
-            for ((code, label) in paymentTypes) {
-                Button(
-                    onClick = { onPay(code) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(label))
-                }
+            OutlinedButton(
+                onClick = { paymentOpen = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.pay), color = Brand)
             }
         }
     }
+    if (paymentOpen) {
+        PaymentDialog(
+            paymentType = task.paymentType,
+            onDismiss = { paymentOpen = false },
+            onConfirm = { paymentType ->
+                paymentOpen = false
+                onPay(paymentType)
+            },
+        )
+    }
+}
+
+@Composable
+private fun PaymentGrid(task: TaskEntity, tone: StatusTone) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(tone.panel)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(R.string.total), color = Muted, fontSize = 12.sp)
+            Text(text = task.totalPrice, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(R.string.remaining), color = Muted, fontSize = 12.sp)
+            Text(
+                text = task.amountDue,
+                color = if (task.amountDue.toDouble() > 0) Danger else PaidGreen,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(R.string.payment_method), color = Muted, fontSize = 12.sp)
+            Text(
+                text = stringResource(paymentTypeLabel(task.paymentType)),
+                color = Ink,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaymentDialog(
+    paymentType: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var selected by remember {
+        mutableStateOf(
+            if (paymentTypes.any { it.first == paymentType }) paymentType else paymentTypes[0].first,
+        )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.payment_method), color = Ink) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                paymentTypes.chunked(2).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        row.forEach { (code, label) ->
+                            val active = selected == code
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (active) Brand else Line,
+                                        shape = RoundedCornerShape(16.dp),
+                                    )
+                                    .background(if (active) Cream else CreamSoft)
+                                    .clickable { selected = code }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = active, onClick = { selected = code })
+                                Text(
+                                    text = stringResource(label),
+                                    color = Ink,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                        if (row.size == 1) {
+                            Column(modifier = Modifier.weight(1f)) {}
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(selected) },
+                colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = BrandForeground),
+            ) {
+                Text(text = stringResource(R.string.mark_paid))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.cancel), color = Ink)
+            }
+        },
+        containerColor = CreamSoft,
+    )
 }

@@ -2,7 +2,6 @@ package ge.sweetchill.courier.data.api
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class LoginRequest(
@@ -40,6 +39,15 @@ data class TaskItem(
 )
 
 @Serializable
+data class TaskPhone(
+    val e164: String,
+    val tel: String?,
+    val whatsapp: String?,
+    val telegram: String?,
+    val party: String,
+)
+
+@Serializable
 data class DeliveryTask(
     val id: Long,
     @SerialName("order_id") val orderId: Long,
@@ -48,8 +56,11 @@ data class DeliveryTask(
     @SerialName("deliver_by") val deliverBy: String?,
     val address: String,
     @SerialName("map_url") val mapUrl: String?,
+    @SerialName("yandex_map_url") val yandexMapUrl: String?,
     val contact: String,
-    val phones: JsonElement,
+    val nickname: String,
+    @SerialName("is_gift") val isGift: Boolean,
+    val phones: List<TaskPhone>,
     val description: String,
     val items: List<TaskItem>,
     @SerialName("total_price") val totalPrice: String,
