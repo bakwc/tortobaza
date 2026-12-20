@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +84,9 @@ fun CourierRoot() {
     val app = context.applicationContext as CourierApp
     var token by remember { mutableStateOf(app.tokenStore.token()) }
     var selectedId by remember { mutableStateOf<Long?>(null) }
-    var tasks by remember { mutableStateOf(app.database.tasks().all()) }
+    val tasks by remember { app.database.tasks().observeAll() }.collectAsState(
+        initial = remember { app.database.tasks().all() },
+    )
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -91,16 +94,11 @@ fun CourierRoot() {
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { }
 
-    fun reload() {
-        tasks = app.database.tasks().all()
-    }
-
-    fun syncAndReload() {
+    fun syncNow() {
         scope.launch {
             withContext(Dispatchers.IO) {
                 CourierSync.syncNow(context)
             }
-            reload()
         }
     }
 
@@ -138,13 +136,12 @@ fun CourierRoot() {
             app.api.updateDevice(fcm, BuildConfig.VERSION_NAME)
             CourierSync.syncNow(context)
         }
-        reload()
     }
 
     DisposableEffect(lifecycleOwner, token) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && token != null) {
-                syncAndReload()
+                syncNow()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -160,7 +157,6 @@ fun CourierRoot() {
             withContext(Dispatchers.IO) {
                 CourierSync.syncNow(context)
             }
-            reload()
         }
     }
 
@@ -189,7 +185,6 @@ fun CourierRoot() {
                         ReminderScheduler(context).reschedule()
                         token = null
                         selectedId = null
-                        tasks = emptyList()
                     },
                 )
             } else {
@@ -203,7 +198,6 @@ fun CourierRoot() {
                                 app.api.inDelivery(task.id)
                                 CourierSync.syncNow(context)
                             }
-                            reload()
                         }
                     },
                     onDelivered = {
@@ -212,7 +206,6 @@ fun CourierRoot() {
                                 app.api.delivered(task.id)
                                 CourierSync.syncNow(context)
                             }
-                            reload()
                         }
                     },
                     onPay = { paymentType ->
@@ -221,7 +214,6 @@ fun CourierRoot() {
                                 app.api.payment(task.id, paymentType)
                                 CourierSync.syncNow(context)
                             }
-                            reload()
                         }
                     },
                 )

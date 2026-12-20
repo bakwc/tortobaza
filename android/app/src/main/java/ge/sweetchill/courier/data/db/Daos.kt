@@ -4,11 +4,15 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY pickupAtEpochMs IS NULL, pickupAtEpochMs, id")
     fun all(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks ORDER BY pickupAtEpochMs IS NULL, pickupAtEpochMs, id")
+    fun observeAll(): Flow<List<TaskEntity>>
 
     @Query("SELECT * FROM tasks WHERE id = :id")
     fun get(id: Long): TaskEntity?
