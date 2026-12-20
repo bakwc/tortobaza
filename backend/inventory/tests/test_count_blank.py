@@ -58,7 +58,7 @@ class RecognizeCountBlankTests(TestCase):
         self.assertEqual(schema["type"], "object")
         self.assertNotIn("(?", json.dumps(schema))
 
-    @patch("inventory.count_blank.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_maps_model_output(self, openai_cls):
         flour = Ingredient.objects.create(name="Мука", unit=UNIT_GRAM)
         Ingredient.objects.create(name="Скрытая мука", unit=UNIT_GRAM, is_active=False)
@@ -115,7 +115,7 @@ class RecognizeCountBlankTests(TestCase):
         self.assertNotIn("Сироп", catalog)
         self.assertTrue(call["input"][0]["content"][1]["image_url"].startswith("data:image/jpeg;base64,"))
 
-    @patch("inventory.count_blank.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_unknown_component_raises(self, openai_cls):
         Ingredient.objects.create(name="Мука", unit=UNIT_GRAM)
         openai_cls.return_value.responses.parse.return_value.output_parsed = parsed_blank(
@@ -125,7 +125,7 @@ class RecognizeCountBlankTests(TestCase):
         with self.assertRaises(ValueError):
             recognize_count_blank(jpeg_bytes())
 
-    @patch("inventory.count_blank.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_empty_model_output_raises(self, openai_cls):
         openai_cls.return_value.responses.parse.return_value.output_parsed = None
         with self.assertRaises(ValueError):

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from crm.models import SocialLead, SocialMessage, append_processing_event
 from crm.telegram import _esc, _telegram_json
+from tortobaza.ai_budget import ai_budget_left, openai_client
 
 LEAD_MODEL = "gpt-6.1-sol"
 LEAD_TIMEOUT_SECONDS = 90
@@ -62,8 +63,10 @@ def classify_leads(network_slug: str, potential: bool) -> None:
     )
     if not pending.exists():
         return
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=LEAD_TIMEOUT_SECONDS)
     for lead in pending:
+        if not ai_budget_left("lead_classify"):
+            return
+        client = openai_client("lead_classify", LEAD_TIMEOUT_SECONDS)
         verdict = _verdict(
             client,
             _classify_instructions(lead, network_slug),
@@ -141,8 +144,10 @@ def verify_leads(network_slug: str) -> None:
     )
     if not pending.exists():
         return
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=LEAD_TIMEOUT_SECONDS)
     for lead in pending:
+        if not ai_budget_left("lead_verify"):
+            return
+        client = openai_client("lead_verify", LEAD_TIMEOUT_SECONDS)
         verdict = _verdict(client, _verify_instructions(lead), _verify_input(lead.message))
         lead.lead = verdict.is_lead
         append_processing_event(

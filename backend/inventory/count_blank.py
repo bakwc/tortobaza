@@ -4,11 +4,11 @@ import logging
 import time
 
 from django.conf import settings
-from openai import OpenAI
 from pydantic import BaseModel
 
 from inventory.receipts import RECEIPT_TIMEOUT_SECONDS, decimal_text
 from menu.models import Ingredient, SemiProduct
+from tortobaza.ai_budget import openai_client
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +84,7 @@ def recognize_count_blank(jpeg_bytes: bytes) -> dict:
         bool(settings.OPENAI_API_KEY),
     )
     started = time.monotonic()
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=RECEIPT_TIMEOUT_SECONDS)
+    client = openai_client("count_blank", RECEIPT_TIMEOUT_SECONDS)
     response = client.responses.parse(
         model=COUNT_BLANK_MODEL,
         instructions=COUNT_BLANK_PROMPT,

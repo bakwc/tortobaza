@@ -27,6 +27,7 @@ from crm.models import (
     CrmOrderItemLine,
     CrmOrderItemModifier,
     DeliveryRouteResolveFailure,
+    FinancialAccount,
     GoogleAddressResolveFailure,
     ResolvedGoogleAddress,
     ResolvedYandexAddress,
@@ -114,6 +115,11 @@ class CrmTelegramTests(TestCase):
         )
         self.invoice_sync_patcher.start()
         self.addCleanup(self.invoice_sync_patcher.stop)
+        FinancialAccount.objects.create(
+            name="PayPal",
+            kind=FinancialAccount.KIND_VIRTUAL,
+            currency="USD",
+        )
         self.google_get_patcher = patch("crm.google_maps.requests.get")
         self.google_get = self.google_get_patcher.start()
         self.addCleanup(self.google_get_patcher.stop)
@@ -657,7 +663,7 @@ class CrmTelegramTests(TestCase):
         pending = self._create_order(delta=timedelta(hours=3))
         fake_response = MagicMock()
         fake_response.output_text = "https://yandex.com/maps/?text=Rustaveli"
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             openai_cls.return_value.responses.create.return_value = fake_response
             call_command("sync_crm_orders_to_telegram")
         pending.refresh_from_db()
@@ -969,7 +975,7 @@ class CrmTelegramTests(TestCase):
         )
         fake_response = MagicMock()
         fake_response.output_text = "https://yandex.com/maps/?text=Rustaveli"
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             openai_cls.return_value.responses.create.return_value = fake_response
             call_command("sync_crm_orders_to_telegram")
         cached = ResolvedYandexAddress.objects.get(address="Rustaveli 1")
@@ -980,7 +986,7 @@ class CrmTelegramTests(TestCase):
             self.calls[0]["payload"]["text"],
         )
         self.calls.clear()
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             call_command("sync_crm_orders_to_telegram")
             openai_cls.assert_not_called()
         self.assertEqual(self.calls, [])
@@ -991,7 +997,7 @@ class CrmTelegramTests(TestCase):
             yandex_url="https://yandex.com/maps/?text=Rustaveli",
         )
         self._create_order(delta=timedelta(hours=2))
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             call_command("sync_crm_orders_to_telegram")
             openai_cls.assert_not_called()
 
@@ -1004,7 +1010,7 @@ class CrmTelegramTests(TestCase):
         self._create_order(delta=timedelta(hours=2), delivery_address="")
         self._create_order(delta=timedelta(hours=2), deleted=True, delivery_address="Deleted Street")
         self._create_order(delta=timedelta(days=-8), delivery_address="Old Street")
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             call_command("sync_crm_orders_to_telegram")
             openai_cls.assert_not_called()
 
@@ -1012,7 +1018,7 @@ class CrmTelegramTests(TestCase):
         self._create_order(delta=timedelta(hours=2))
         fake_response = MagicMock()
         fake_response.output_text = "https://yandex.com/maps/?text=Rustaveli"
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             openai_cls.return_value.responses.create.return_value = fake_response
             call_command("sync_crm_orders_to_telegram")
         self.assertEqual(self.calls[0]["method"], "sendMessage")
@@ -1023,7 +1029,7 @@ class CrmTelegramTests(TestCase):
 
     def test_command_resolve_failure_increments_and_stops_after_three(self):
         order = self._create_order(delta=timedelta(hours=2))
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             openai_cls.return_value.responses.create.side_effect = RuntimeError("down")
             call_command("sync_crm_orders_to_telegram")
         failure = YandexAddressResolveFailure.objects.get(address="Rustaveli 1")
@@ -1031,13 +1037,13 @@ class CrmTelegramTests(TestCase):
         order.refresh_from_db()
         self.assertIsNotNone(order.telegram_message_id)
         for expected in (2, 3):
-            with patch("crm.yandex_maps.OpenAI") as openai_cls:
+            with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
                 openai_cls.return_value.responses.create.side_effect = RuntimeError("down")
                 call_command("sync_crm_orders_to_telegram")
             failure.refresh_from_db()
             self.assertEqual(failure.failure_count, expected)
         self.calls.clear()
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             call_command("sync_crm_orders_to_telegram")
             openai_cls.assert_not_called()
         self.assertEqual(self.calls, [])
@@ -1053,7 +1059,7 @@ class CrmTelegramTests(TestCase):
             fake_response.output_text = "https://yandex.com/maps/?text=Good"
             return fake_response
 
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             openai_cls.return_value.responses.create.side_effect = fake_create
             call_command("sync_crm_orders_to_telegram")
         self.assertEqual(
@@ -1068,41 +1074,51 @@ class CrmTelegramTests(TestCase):
         self._create_order(delta=timedelta(hours=2))
         fake_response = MagicMock()
         fake_response.output_text = "https://yandex.com/maps/?text=Rustaveli"
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             openai_cls.return_value.responses.create.return_value = fake_response
             call_command("sync_crm_orders_to_telegram")
         self.assertFalse(YandexAddressResolveFailure.objects.filter(address="Rustaveli 1").exists())
 
-    def test_struck_out_address_can_still_resolve_via_api(self):
+    def test_struck_out_address_stays_blocked_for_api(self):
         YandexAddressResolveFailure.objects.create(address="Rustaveli 1", failure_count=3)
         self._create_order(delta=timedelta(hours=2))
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             call_command("sync_crm_orders_to_telegram")
             openai_cls.assert_not_called()
         user = User.objects.create_user(username="worker", password="password")
         grant(user, "view_orders")
         client = APIClient()
         client.force_authenticate(user=user)
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
+            with self.assertRaises(ValueError):
+                client.post(
+                    "/api/crm/resolve-yandex-address/",
+                    {"address": "Rustaveli 1"},
+                    format="json",
+                )
+            openai_cls.assert_not_called()
+        self.assertFalse(ResolvedYandexAddress.objects.filter(address="Rustaveli 1").exists())
+
+    def test_command_non_url_output_blocks_address_after_first_call(self):
+        self._create_order(delta=timedelta(hours=2))
         fake_response = MagicMock()
-        fake_response.output_text = "https://yandex.com/maps/?text=Rustaveli"
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        fake_response.output_text = "Не удалось открыть ссылку Apple Maps."
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             openai_cls.return_value.responses.create.return_value = fake_response
-            response = client.post(
-                "/api/crm/resolve-yandex-address/",
-                {"address": "Rustaveli 1"},
-                format="json",
-            )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            ResolvedYandexAddress.objects.get(address="Rustaveli 1").yandex_url,
-            "https://yandex.com/maps/?text=Rustaveli",
-        )
+            call_command("sync_crm_orders_to_telegram")
+            self.assertEqual(openai_cls.return_value.responses.create.call_count, 1)
+        failure = YandexAddressResolveFailure.objects.get(address="Rustaveli 1")
+        self.assertEqual(failure.failure_count, 3)
+        self.assertFalse(ResolvedYandexAddress.objects.filter(address="Rustaveli 1").exists())
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
+            call_command("sync_crm_orders_to_telegram")
+            openai_cls.assert_not_called()
 
     def test_command_resolves_google_after_yandex(self):
         self._create_order(delta=timedelta(hours=2))
         fake_response = MagicMock()
         fake_response.output_text = "https://yandex.com/maps/?text=Rustaveli"
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             openai_cls.return_value.responses.create.return_value = fake_response
             call_command("sync_crm_orders_to_telegram")
         cached = ResolvedGoogleAddress.objects.get(address="Rustaveli 1")
@@ -1127,7 +1143,7 @@ class CrmTelegramTests(TestCase):
             google_url="https://www.google.com/maps/search/?api=1&query=41.623987,41.645449",
         )
         self._create_order(delta=timedelta(hours=2))
-        with patch("crm.yandex_maps.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             call_command("sync_crm_orders_to_telegram")
             openai_cls.assert_not_called()
         self.google_get.assert_not_called()

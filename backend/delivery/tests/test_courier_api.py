@@ -155,7 +155,7 @@ class CourierApiTests(TestCase):
         self.assertEqual(str(points[0].lat), "41.621000")
         self.assertEqual(str(points[1].lat), "41.622000")
 
-    def test_lists_item_names_and_prices(self):
+    def test_lists_item_names_without_prices(self):
         cake = TechCard.objects.create(name="Honey cake", kind=TechCard.KIND_PIECE, basis_quantity=1)
         CrmOrderItem.objects.create(
             order=self.order,
@@ -179,11 +179,13 @@ class CourierApiTests(TestCase):
         self.assertEqual(
             payload["items"],
             [
-                {"name": "2 × Honey cake", "price": "80.00"},
-                {"name": "", "price": None},
+                {"name": "2 × Honey cake"},
+                {"name": ""},
             ],
         )
         self.assertEqual(payload["total_price"], "120.00")
+        self.assertNotIn("cake_price", payload)
+        self.assertNotIn("delivery_price", payload)
 
     def test_lists_recipient_sender_phones_and_map_urls(self):
         self.order.contact = "Анна +995555111222"

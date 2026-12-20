@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import Literal
 
 from django.conf import settings
-from openai import OpenAI
 from pydantic import BaseModel
 
 from menu.models import Ingredient, SemiProduct
 from menu.tech_card_import.docx_reader import docx_blocks
 from menu.tech_card_import.markdown import render_markdown
 from menu.tech_card_import.pages_reader import read_pages
+from tortobaza.ai_budget import openai_client
 
 logger = logging.getLogger(__name__)
 
@@ -188,8 +188,8 @@ def recognize_tech_card(filename: str, data: bytes) -> dict:
         bool(settings.OPENAI_API_KEY),
     )
     started = time.monotonic()
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=TECH_CARD_TIMEOUT_SECONDS)
     for attempt in range(TECH_CARD_ATTEMPTS):
+        client = openai_client("tech_card", TECH_CARD_TIMEOUT_SECONDS)
         response = client.responses.parse(
             model=TECH_CARD_MODEL,
             instructions=TECH_CARD_PROMPT,

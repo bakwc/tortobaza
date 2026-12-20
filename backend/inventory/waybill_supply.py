@@ -5,8 +5,6 @@ from decimal import Decimal
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from django.conf import settings
-from openai import OpenAI
 from pydantic import BaseModel
 from rest_framework.exceptions import ValidationError
 
@@ -15,6 +13,7 @@ from inventory.models import Supplier, Supply, SupplyLine, WaybillIngredientAlia
 from inventory.services import apply_supply
 from menu.models import Ingredient
 from rsge.models import Waybill, WaybillGood
+from tortobaza.ai_budget import openai_client
 
 _TB = ZoneInfo("Asia/Tbilisi")
 WAYBILL_MATCH_MODEL = "gpt-6-luna"
@@ -168,7 +167,7 @@ def match_waybill_goods(goods: list[WaybillGood]) -> dict[int, list[dict]]:
         },
         ensure_ascii=False,
     )
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=WAYBILL_MATCH_TIMEOUT_SECONDS)
+    client = openai_client("waybill_match", WAYBILL_MATCH_TIMEOUT_SECONDS)
     response = client.responses.parse(
         model=WAYBILL_MATCH_MODEL,
         instructions=WAYBILL_MATCH_PROMPT,

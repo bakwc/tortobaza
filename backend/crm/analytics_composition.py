@@ -3,13 +3,12 @@ import json
 import re
 from decimal import Decimal
 
-from django.conf import settings
 from django.db import transaction
-from openai import OpenAI
 
 from crm.analytics import weight_kg
 from crm.analytics_fillings import canonical_filling, canonical_names, normalize_text, stored_filling
 from crm.models import AnalyticsOrderComposition, AnalyticsOrderCompositionItem, CrmOrder
+from tortobaza.ai_budget import openai_client
 
 _MODEL = "gpt-6-luna"
 _WEIGHT_Q = Decimal("0.001")
@@ -372,7 +371,7 @@ def _price(text: str) -> Decimal:
 
 
 def _llm_items(order: CrmOrder) -> list[dict]:
-    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+    client = openai_client("analytics_composition", None)
     response = client.responses.create(
         model=_MODEL,
         input=_llm_input(order),

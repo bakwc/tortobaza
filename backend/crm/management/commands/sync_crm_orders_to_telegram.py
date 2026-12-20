@@ -50,16 +50,16 @@ from crm.telegram import (
 from crm.telegram_channels import sync_telegram_channels
 from crm.telegram_leads import classify_leads, notify_recent_leads
 from crm.telegram_user import pending_telegram_phones, resolve_phone
-from crm.yandex_maps import resolve_yandex_maps_url
+from crm.yandex_maps import YANDEX_ADDRESS_RESOLVE_MAX_FAILURES, resolve_yandex_maps_url
 from rsge.sync import sync_invoices, sync_waybills
 from rsge.translate import translate_invoices, translate_waybills
+from tortobaza.ai_budget import ai_budget_left
 from tortobaza.db_backup import backup_database
 
 logger = logging.getLogger(__name__)
 
 _TB = ZoneInfo("Asia/Tbilisi")
 
-YANDEX_ADDRESS_RESOLVE_MAX_FAILURES = 3
 GOOGLE_ADDRESS_RESOLVE_MAX_FAILURES = 3
 ROUTE_RESOLVE_MAX_FAILURES = 3
 PREP_LEAD_SHIFT_MINUTES = 10
@@ -98,18 +98,13 @@ class Command(BaseCommand):
             .distinct()
         )
         for address in addresses:
+            if not ai_budget_left("yandex_address"):
+                break
             try:
                 resolve_yandex_maps_url(address)
-                YandexAddressResolveFailure.objects.filter(address=address).delete()
                 GoogleAddressResolveFailure.objects.filter(address=address).delete()
             except Exception:
-                failure, created = YandexAddressResolveFailure.objects.get_or_create(
-                    address=address,
-                    defaults={"failure_count": 1},
-                )
-                if not created:
-                    failure.failure_count += 1
-                    failure.save(update_fields=["failure_count"])
+                pass
         blocked_google_addresses = GoogleAddressResolveFailure.objects.filter(
             failure_count__gte=GOOGLE_ADDRESS_RESOLVE_MAX_FAILURES,
         ).values("address")

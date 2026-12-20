@@ -97,7 +97,7 @@ def line(doc: Invoice, rs_id: int, goods: str) -> InvoiceLine:
 
 
 class WaybillTranslationTests(TestCase):
-    @patch("rsge.translate.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_translates_missing_russian_and_skips_the_next_pass(self, openai_cls):
         bill = waybill()
         cocoa = good(bill, 10, "კაკაო", "კგ")
@@ -132,7 +132,7 @@ class WaybillTranslationTests(TestCase):
         translate_waybills()
         openai_cls.assert_not_called()
 
-    @patch("rsge.translate.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_empty_unit_txt_is_not_sent(self, openai_cls):
         bill = waybill()
         bill.seller_name_ru = "ООО Турса"
@@ -145,7 +145,7 @@ class WaybillTranslationTests(TestCase):
         call = openai_cls.return_value.responses.parse.call_args.kwargs
         self.assertEqual(json.loads(call["input"]), ["კაკაო"])
 
-    @patch("rsge.translate.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_filled_waybill_is_not_selected(self, openai_cls):
         bill = waybill()
         bill.seller_name_ru = "ООО Турса"
@@ -157,7 +157,7 @@ class WaybillTranslationTests(TestCase):
         translate_waybills()
         openai_cls.assert_not_called()
 
-    @patch("rsge.translate.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_empty_model_output_raises(self, openai_cls):
         waybill()
         openai_cls.return_value.responses.parse.return_value.output_parsed = None
@@ -165,7 +165,7 @@ class WaybillTranslationTests(TestCase):
             translate_waybills()
         self.assertEqual(Waybill.objects.get().seller_name_ru, "")
 
-    @patch("rsge.translate.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_length_mismatch_raises(self, openai_cls):
         bill = waybill()
         good(bill, 10, "კაკაო", "")
@@ -178,7 +178,7 @@ class WaybillTranslationTests(TestCase):
 
 
 class InvoiceTranslationTests(TestCase):
-    @patch("rsge.translate.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_translates_missing_russian_and_skips_the_next_pass(self, openai_cls):
         doc = invoice()
         lime = line(doc, 20, "ლაიმი")
@@ -203,7 +203,7 @@ class InvoiceTranslationTests(TestCase):
         translate_invoices()
         openai_cls.assert_not_called()
 
-    @patch("rsge.translate.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_filled_invoice_is_not_selected(self, openai_cls):
         doc = invoice()
         doc.org_name_ru = "ООО Турса"

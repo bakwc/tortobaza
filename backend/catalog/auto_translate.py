@@ -1,14 +1,13 @@
 import json
 import threading
 
-from django.conf import settings
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils.text import slugify
-from openai import OpenAI
 from pydantic import BaseModel
 
 from catalog.models import Category, CategoryLanding, Option, OptionGroup, Product, ProductImage
+from tortobaza.ai_budget import ai_budget_left, openai_client
 
 LANGUAGES = ("en", "ka", "ru")
 TRANSLATE_MODEL = "gpt-6.1-sol"
@@ -85,7 +84,7 @@ def schedule_translation(instances: list[models.Model]) -> None:
 
 
 def request_translations(items: list[dict]) -> dict[str, dict[str, dict[str, str]]]:
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=TRANSLATE_TIMEOUT_SECONDS)
+    client = openai_client("catalog_translate", TRANSLATE_TIMEOUT_SECONDS)
     response = client.responses.parse(
         model=TRANSLATE_MODEL,
         instructions=TRANSLATE_PROMPT,
@@ -147,6 +146,8 @@ def translate_catalog() -> None:
             if pending_fields(instance):
                 targets.append((model, instance.pk))
     for start in range(0, len(targets), CATALOG_BATCH_SIZE):
+        if not ai_budget_left("catalog_translate"):
+            return
         translate_saved(targets[start : start + CATALOG_BATCH_SIZE])
 
 

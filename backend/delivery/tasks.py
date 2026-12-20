@@ -46,15 +46,10 @@ def courier_item_name(item: CrmOrderItem) -> str:
     return name
 
 
-def courier_item_rows(order: CrmOrder) -> list[dict[str, str | None]]:
+def courier_item_rows(order: CrmOrder) -> list[dict[str, str]]:
     rows = []
     for item in order.items.select_related("tech_card").order_by("position", "id"):
-        rows.append(
-            {
-                "name": courier_item_name(item),
-                "price": None if item.price is None else str(item.price),
-            }
-        )
+        rows.append({"name": courier_item_name(item)})
     return rows
 
 

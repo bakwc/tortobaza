@@ -5,7 +5,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from accounts.permissions import grant
-from crm.models import ResolvedYandexAddress
+from crm.models import ResolvedYandexAddress, YandexAddressResolveFailure
 from crm.yandex_maps import YANDEX_MAPS_INSTRUCTIONS, YANDEX_MAPS_MODEL, YANDEX_MAPS_TOOLS
 
 INSTAGRAM_URL = (
@@ -38,7 +38,7 @@ class ResolveYandexAddressApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
-    @patch("crm.yandex_maps.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_cache_hit_does_not_call_openai(self, openai_cls):
         ResolvedYandexAddress.objects.create(
             address="Rustaveli 12, Batumi",
@@ -54,7 +54,7 @@ class ResolveYandexAddressApiTests(TestCase):
         self.assertEqual(response.json(), {"url": "https://yandex.com/maps/?text=Rustaveli"})
         openai_cls.assert_not_called()
 
-    @patch("crm.yandex_maps.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_cache_miss_calls_openai_and_stores(self, openai_cls):
         fake_response = MagicMock()
         fake_response.output_text = "https://yandex.com/maps/?text=Gorgiladze"
@@ -77,7 +77,7 @@ class ResolveYandexAddressApiTests(TestCase):
         self.assertEqual(cached.yandex_url, "https://yandex.com/maps/?text=Gorgiladze")
 
     @patch("crm.google_maps.requests.get")
-    @patch("crm.yandex_maps.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_instagram_address_is_unwrapped_before_openai(self, openai_cls, get):
         response = MagicMock()
         response.url = GOOGLE_CONSENT_URL
@@ -109,7 +109,7 @@ class ResolveYandexAddressApiTests(TestCase):
         self.assertEqual(cached.yandex_url, "https://yandex.com/maps/?text=Tamar")
 
     @patch("crm.google_maps.requests.get")
-    @patch("crm.yandex_maps.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_short_google_link_is_expanded_before_openai(self, openai_cls, get):
         expanded = (
             "https://www.google.com/maps/place/"
@@ -151,7 +151,7 @@ class ResolveYandexAddressApiTests(TestCase):
         )
 
     @patch("crm.google_maps.requests.get")
-    @patch("crm.yandex_maps.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_short_google_link_keeps_original_text_when_expanded(self, openai_cls, get):
         expanded = (
             "https://www.google.com/maps?q=Cartel+Place,+Griboedov+St+21,+Batumi"
@@ -183,7 +183,7 @@ class ResolveYandexAddressApiTests(TestCase):
         )
 
     @patch("crm.google_maps.requests.get")
-    @patch("crm.yandex_maps.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_unexpanded_short_link_is_passed_as_is(self, openai_cls, get):
         short_url = "https://maps.app.goo.gl/FWGhA97D6Gdbc7Kj7"
         response = MagicMock()
@@ -206,32 +206,39 @@ class ResolveYandexAddressApiTests(TestCase):
             input=short_url,
         )
 
-    @patch("crm.yandex_maps.OpenAI")
-    def test_cached_refusal_text_is_resolved_again(self, openai_cls):
-        ResolvedYandexAddress.objects.create(
-            address="https://maps.app.goo.gl/FWGhA97D6Gdbc7Kj7",
-            yandex_url="Не удалось раскрыть короткую ссылку Google Maps.",
-        )
-        fake_response = MagicMock()
-        fake_response.output_text = "https://yandex.com/maps/?text=Sunrise"
-        openai_cls.return_value.responses.create.return_value = fake_response
+    @patch("tortobaza.ai_budget.OpenAI")
+    def test_blocked_address_does_not_call_openai(self, openai_cls):
+        YandexAddressResolveFailure.objects.create(address="Rustaveli 12, Batumi", failure_count=3)
         self.client.force_authenticate(user=self.user)
-        with patch("crm.google_maps.requests.get") as get:
-            response = MagicMock()
-            response.url = (
-                "https://www.google.com/maps/place/"
-                "Sunrise+Development,+Zhiuli+Shartava+Avenue+32,+Batumi"
-            )
-            response.raise_for_status = MagicMock()
-            get.return_value = response
-            api_response = self.client.post(
+        with self.assertRaises(ValueError):
+            self.client.post(
                 "/api/crm/resolve-yandex-address/",
-                {"address": "https://maps.app.goo.gl/FWGhA97D6Gdbc7Kj7"},
+                {"address": "Rustaveli 12, Batumi"},
                 format="json",
             )
-        self.assertEqual(api_response.status_code, 200)
-        openai_cls.return_value.responses.create.assert_called_once()
-        cached = ResolvedYandexAddress.objects.get(
-            address="https://maps.app.goo.gl/FWGhA97D6Gdbc7Kj7",
+        openai_cls.assert_not_called()
+
+    @patch("tortobaza.ai_budget.OpenAI")
+    def test_non_url_output_is_not_cached_and_blocks_address(self, openai_cls):
+        fake_response = MagicMock()
+        fake_response.output_text = "Не удалось открыть ссылку Apple Maps."
+        openai_cls.return_value.responses.create.return_value = fake_response
+        self.client.force_authenticate(user=self.user)
+        with self.assertRaises(ValueError):
+            self.client.post(
+                "/api/crm/resolve-yandex-address/",
+                {"address": "Apple Maps link"},
+                format="json",
+            )
+        self.assertFalse(ResolvedYandexAddress.objects.filter(address="Apple Maps link").exists())
+        self.assertEqual(
+            YandexAddressResolveFailure.objects.get(address="Apple Maps link").failure_count,
+            3,
         )
-        self.assertEqual(cached.yandex_url, "https://yandex.com/maps/?text=Sunrise")
+        with self.assertRaises(ValueError):
+            self.client.post(
+                "/api/crm/resolve-yandex-address/",
+                {"address": "Apple Maps link"},
+                format="json",
+            )
+        openai_cls.return_value.responses.create.assert_called_once()

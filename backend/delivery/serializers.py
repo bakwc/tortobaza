@@ -134,7 +134,7 @@ class DeliveryTaskSerializer(serializers.ModelSerializer):
             phones.append(links)
         return phones
 
-    def get_items(self, task: DeliveryTask) -> list[dict[str, str | None]]:
+    def get_items(self, task: DeliveryTask) -> list[dict[str, str]]:
         return courier_item_rows(task.order)
 
     def get_total_price(self, task: DeliveryTask) -> str:

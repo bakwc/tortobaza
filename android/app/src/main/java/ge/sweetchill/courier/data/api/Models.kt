@@ -35,7 +35,6 @@ data class TaskImage(
 @Serializable
 data class TaskItem(
     val name: String,
-    val price: String?,
 )
 
 @Serializable

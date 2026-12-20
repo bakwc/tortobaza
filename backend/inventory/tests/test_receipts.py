@@ -60,7 +60,7 @@ class RecognizeReceiptTests(TestCase):
         self.assertEqual(schema["type"], "object")
         self.assertNotIn("(?", json.dumps(schema))
 
-    @patch("inventory.receipts.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_maps_model_output(self, openai_cls):
         flour = Ingredient.objects.create(name="Мука", unit=UNIT_GRAM)
         Ingredient.objects.create(name="Скрытая мука", unit=UNIT_GRAM, is_active=False)
@@ -95,14 +95,14 @@ class RecognizeReceiptTests(TestCase):
         self.assertNotIn("Скрытая мука", catalog)
         self.assertTrue(call["input"][0]["content"][1]["image_url"].startswith("data:image/jpeg;base64,"))
 
-    @patch("inventory.receipts.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_unknown_ingredient_id_raises(self, openai_cls):
         Ingredient.objects.create(name="Мука", unit=UNIT_GRAM)
         openai_cls.return_value.responses.parse.return_value.output_parsed = parsed_receipt(999999)
         with self.assertRaises(ValueError):
             recognize_receipt(jpeg_bytes())
 
-    @patch("inventory.receipts.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_empty_model_output_raises(self, openai_cls):
         openai_cls.return_value.responses.parse.return_value.output_parsed = None
         with self.assertRaises(ValueError):

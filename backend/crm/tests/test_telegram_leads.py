@@ -39,7 +39,7 @@ class ClassifyTelegramLeadsTests(TestCase):
             lead=lead,
         )
 
-    @patch("crm.telegram_leads.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_classifies_pending_keyword_matches(self, openai_cls):
         row = self._message("где заказать торт?", True, None)
         openai_cls.return_value.responses.parse.return_value.output_parsed = LeadVerdict(
@@ -63,21 +63,21 @@ class ClassifyTelegramLeadsTests(TestCase):
         self.assertEqual(event["explanation"], "Автор спрашивает, где заказать торт.")
         self.assertTrue(event["at"])
 
-    @patch("crm.telegram_leads.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_skips_already_classified_and_non_keyword(self, openai_cls):
         self._message("где заказать торт?", True, False)
         self._message("просто чат", False, None)
         classify_leads("telegram", False)
         openai_cls.assert_not_called()
 
-    @patch("crm.telegram_leads.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_empty_model_output_raises(self, openai_cls):
         self._message("торт на день рождения", True, None)
         openai_cls.return_value.responses.parse.return_value.output_parsed = None
         with self.assertRaises(RuntimeError):
             classify_leads("telegram", False)
 
-    @patch("crm.telegram_leads.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_skips_other_network(self, openai_cls):
         threads = SocialSource.objects.create(
             network=SocialNetwork.objects.create(slug="threads", name="Threads"),
@@ -100,7 +100,7 @@ class ClassifyTelegramLeadsTests(TestCase):
         row.refresh_from_db()
         self.assertIsNone(row.potential_lead)
 
-    @patch("crm.telegram_leads.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_threads_prompt_includes_geo_location_and_topic(self, openai_cls):
         threads = SocialSource.objects.create(
             network=SocialNetwork.objects.create(slug="threads", name="Threads"),
@@ -137,7 +137,7 @@ class ClassifyTelegramLeadsTests(TestCase):
         self.assertIs(row.processing_history[0]["verdict"], False)
         self.assertEqual(row.processing_history[0]["explanation"], "Автор ищет торт в Минске.")
 
-    @patch("crm.telegram_leads.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_potential_mode_leaves_lead_unset(self, openai_cls):
         threads = SocialSource.objects.create(
             network=SocialNetwork.objects.create(slug="threads", name="Threads"),
@@ -166,7 +166,7 @@ class ClassifyTelegramLeadsTests(TestCase):
         self.assertEqual(row.processing_history[0]["classifier"], "lead")
         self.assertIs(row.processing_history[0]["verdict"], True)
 
-    @patch("crm.telegram_leads.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_verify_leads_uses_thread_context(self, openai_cls):
         threads = SocialSource.objects.create(
             network=SocialNetwork.objects.create(slug="threads", name="Threads"),
@@ -250,7 +250,7 @@ class ClassifyTelegramLeadsTests(TestCase):
         self.assertIs(event["verdict"], False)
         self.assertEqual(event["explanation"], "Автор во Владивостоке.")
 
-    @patch("crm.telegram_leads.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_classifies_each_vertical_with_its_prompt(self, openai_cls):
         beauty = LeadVertical.objects.get(slug="beauty")
         beauty.prompt_classify = "BEAUTY PROMPT one short sentence in Russian"

@@ -118,7 +118,7 @@ class WaybillSupplyApiTests(TestCase):
         response = self.draft(self.waybill)
         self.assertEqual(response.status_code, 403)
 
-    @patch("inventory.waybill_supply.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_saved_alias_skips_the_model(self, openai_cls):
         WaybillIngredientAlias.objects.create(
             seller_tin=self.waybill.seller_tin,
@@ -141,7 +141,7 @@ class WaybillSupplyApiTests(TestCase):
         self.assertEqual(response.json()["supplier_name"], "Молочный")
         self.assertIsNone(response.json()["supplier"])
 
-    @patch("inventory.waybill_supply.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_unmatched_lines_are_sent_once(self, openai_cls):
         boxed = make_good(self.waybill, 11, "ყუთი", "Коробка", "1", "0", "999", "ც")
         WaybillIngredientAlias.objects.create(
@@ -178,7 +178,7 @@ class WaybillSupplyApiTests(TestCase):
         self.assertEqual(lines[0]["suggestions"], [])
         self.assertEqual(lines[1]["suggestions"], [{"ingredient_id": self.flour.pk, "factor": "1", "unit": "g"}])
 
-    @patch("inventory.waybill_supply.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_unknown_ingredient_id_fails(self, openai_cls):
         openai_cls.return_value.responses.parse.return_value.output_parsed = WaybillMatchModel(
             lines=[WaybillGoodMatchModel(good_id=self.milk_good.pk, suggestions=[suggestion(999999, "1", "g")])]
@@ -188,7 +188,7 @@ class WaybillSupplyApiTests(TestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertIn("999999", str(response.json()))
 
-    @patch("inventory.waybill_supply.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_suggestion_unit_comes_from_the_ingredient(self, openai_cls):
         openai_cls.return_value.responses.parse.return_value.output_parsed = WaybillMatchModel(
             lines=[
@@ -206,7 +206,7 @@ class WaybillSupplyApiTests(TestCase):
             [{"ingredient_id": self.flour.pk, "factor": "200", "unit": "g"}],
         )
 
-    @patch("inventory.waybill_supply.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_ten_kg_pack_is_not_twenty_grams(self, openai_cls):
         chocolate = make_good(
             self.waybill,
@@ -237,7 +237,7 @@ class WaybillSupplyApiTests(TestCase):
         self.assertEqual(lines[1]["suggestions"][0]["factor"], "1000")
         self.assertEqual(lines[1]["suggestions"][0]["unit"], "g")
 
-    @patch("inventory.waybill_supply.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_empty_model_output_fails(self, openai_cls):
         openai_cls.return_value.responses.parse.return_value.output_parsed = None
         self.client.force_authenticate(self.admin)
@@ -308,7 +308,7 @@ class WaybillSupplyApiTests(TestCase):
         transaction.refresh_from_db()
         self.assertEqual(transaction.expense_type, FinancialTransaction.EXPENSE_PRODUCTS)
 
-    @patch("inventory.waybill_supply.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_second_waybill_with_the_same_name_is_prefilled(self, openai_cls):
         self.client.force_authenticate(self.admin)
         created = self.create(self.waybill, [supply_line(self.milk_good, self.milk, "10000", False)])
@@ -323,7 +323,7 @@ class WaybillSupplyApiTests(TestCase):
         self.assertEqual(response.json()["lines"][0]["alias"]["ingredient_id"], self.milk.pk)
         self.assertEqual(response.json()["lines"][0]["alias"]["factor"], "1000.000000")
 
-    @patch("inventory.waybill_supply.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_barcode_alias_matches_across_names(self, openai_cls):
         coded = make_good(self.waybill, 12, "რძე", "Молоко", "1", "4", "860000", "ც")
         self.client.force_authenticate(self.admin)
@@ -343,7 +343,7 @@ class WaybillSupplyApiTests(TestCase):
         self.assertEqual(response.json()["lines"][0]["alias"]["ingredient_id"], self.milk.pk)
         self.assertEqual(response.json()["supplier_name"], "Milk Co")
 
-    @patch("inventory.waybill_supply.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_skipped_line_is_remembered(self, openai_cls):
         box = make_good(self.waybill, 13, "ყუთი", "Коробка", "1", "0", "", "ც")
         self.client.force_authenticate(self.admin)

@@ -192,7 +192,7 @@ class ResolveGoogleAddressApiTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     @patch("crm.google_maps.requests.get")
-    @patch("crm.yandex_maps.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_google_cache_hit_does_not_call_requests_or_openai(self, openai_cls, get):
         ResolvedYandexAddress.objects.create(
             address="Rustaveli 12, Batumi",
@@ -214,7 +214,7 @@ class ResolveGoogleAddressApiTests(TestCase):
         openai_cls.assert_not_called()
 
     @patch("crm.google_maps.requests.get")
-    @patch("crm.yandex_maps.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_google_miss_with_yandex_cache_fetches_and_stores(self, openai_cls, get):
         ResolvedYandexAddress.objects.create(
             address="Rustaveli 12, Batumi",
@@ -235,7 +235,7 @@ class ResolveGoogleAddressApiTests(TestCase):
         self.assertEqual(cached.google_url, GOOGLE_URL)
 
     @patch("crm.google_maps.requests.get")
-    @patch("crm.yandex_maps.OpenAI")
+    @patch("tortobaza.ai_budget.OpenAI")
     def test_google_miss_without_yandex_resolves_yandex_then_google(self, openai_cls, get):
         fake_response = MagicMock()
         fake_response.output_text = YANDEX_URL

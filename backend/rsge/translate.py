@@ -1,11 +1,10 @@
 import json
 
-from django.conf import settings
 from django.db.models import Model, Q
-from openai import OpenAI
 from pydantic import BaseModel
 
 from rsge.models import Invoice, Waybill
+from tortobaza.ai_budget import ai_budget_left, openai_client
 
 TRANSLATE_MODEL = "gpt-6.1-sol"
 TRANSLATE_TIMEOUT_SECONDS = 90
@@ -58,7 +57,7 @@ def pending_fields(instance: Model, fields: tuple[str, ...]) -> list[tuple[str, 
 
 
 def translate_strings(strings: list[str]) -> list[str]:
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=TRANSLATE_TIMEOUT_SECONDS)
+    client = openai_client("rsge_translate", TRANSLATE_TIMEOUT_SECONDS)
     response = client.responses.parse(
         model=TRANSLATE_MODEL,
         instructions=TRANSLATE_PROMPT,
@@ -104,6 +103,8 @@ def translate_waybills() -> None:
     query = missing_q("", WAYBILL_FIELDS) | missing_q("goods__", GOOD_FIELDS)
     waybills = Waybill.objects.filter(query).distinct().prefetch_related("goods").order_by("pk")
     for waybill in waybills:
+        if not ai_budget_left("rsge_translate"):
+            return
         rows: list[tuple[Model, tuple[str, ...]]] = [(waybill, WAYBILL_FIELDS)]
         for good in waybill.goods.all():
             rows.append((good, GOOD_FIELDS))
@@ -114,6 +115,8 @@ def translate_invoices() -> None:
     query = missing_q("", INVOICE_FIELDS) | missing_q("lines__", LINE_FIELDS)
     invoices = Invoice.objects.filter(query).distinct().prefetch_related("lines").order_by("pk")
     for invoice in invoices:
+        if not ai_budget_left("rsge_translate"):
+            return
         rows: list[tuple[Model, tuple[str, ...]]] = [(invoice, INVOICE_FIELDS)]
         for line in invoice.lines.all():
             rows.append((line, LINE_FIELDS))

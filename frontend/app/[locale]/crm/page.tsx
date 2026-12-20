@@ -502,6 +502,7 @@ function CrmOrderCard({
   const couriers = couriersQuery.data?.couriers ?? [];
   const requiresReadyPhoto = useCan("require_ready_photo");
   const currentUser = useCurrentUser();
+  const hidePriceBreakdown = currentUser.data?.is_active_courier === true && !canEditOrders;
   const permissions = currentUser.data?.permissions ?? [];
   const canSetStatus = (status: CrmOrderStatus) =>
     canSetCrmOrderStatus(
@@ -1232,7 +1233,7 @@ function CrmOrderCard({
                             {title}
                             {weight}
                           </span>
-                          {headerPrice !== null ? (
+                          {!hidePriceBreakdown && headerPrice !== null ? (
                             <span className="shrink-0 tabular-nums">{formatAed(headerPrice)}</span>
                           ) : null}
                         </p>
@@ -1241,7 +1242,7 @@ function CrmOrderCard({
                             <span className="min-w-0 flex-1">
                               {row.quantity > 1 ? `${row.modifier_name} × ${row.quantity}` : row.modifier_name}
                             </span>
-                            {row.price !== null ? (
+                            {!hidePriceBreakdown && row.price !== null ? (
                               <span className="shrink-0 tabular-nums text-[var(--ink)]">{formatAed(row.price)}</span>
                             ) : null}
                           </p>
@@ -1250,7 +1251,9 @@ function CrmOrderCard({
                           line.price === null ? null : (
                             <p key={line.id} className="flex items-start gap-1.5 text-xs text-[var(--muted-2)]">
                               <span className="min-w-0 flex-1">{line.name}</span>
-                              <span className="shrink-0 tabular-nums text-[var(--ink)]">{formatAed(line.price)}</span>
+                              {!hidePriceBreakdown ? (
+                                <span className="shrink-0 tabular-nums text-[var(--ink)]">{formatAed(line.price)}</span>
+                              ) : null}
                             </p>
                           ),
                         )}
@@ -1310,12 +1313,14 @@ function CrmOrderCard({
                     <p className="mt-0.5 text-base font-bold text-[var(--ink)]">
                       {formatAed(priceNum)}
                     </p>
+                    {hidePriceBreakdown ? null : (
                     <p className="text-[10px] leading-tight text-[var(--muted-2)]">
                       {t("priceSplit", {
                         cake: formatAmount(cakeNum),
                         delivery: formatAmount(deliveryNum),
                       })}
                     </p>
+                    )}
                   </div>
                   <div>
                     <span className="text-xs text-[var(--muted-2)]">{t("prepaid")}</span>

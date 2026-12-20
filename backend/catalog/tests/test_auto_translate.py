@@ -62,7 +62,7 @@ def jpeg() -> SimpleUploadedFile:
 
 
 @patch("catalog.auto_translate.threading.Thread", _ImmediateThread)
-@patch("catalog.auto_translate.OpenAI")
+@patch("tortobaza.ai_budget.OpenAI")
 class AutoTranslateTests(TestCase):
     def setUp(self):
         self.client = APIClient()

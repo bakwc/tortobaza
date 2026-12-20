@@ -91,7 +91,7 @@ class AnalyticsOrderCompositionTests(TestCase):
             cake_price=Decimal("130.00"),
             description="Другой торт × 1 — 10.00\n  Filling: медовик",
         )
-        with patch("crm.analytics_composition.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             sync_analytics_composition(order)
             openai_cls.assert_not_called()
         row = AnalyticsOrderCompositionItem.objects.get()
@@ -126,7 +126,7 @@ class AnalyticsOrderCompositionTests(TestCase):
             ]
         )
         order = _crm(weight="—", filling="—", description=description)
-        with patch("crm.analytics_composition.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             sync_analytics_composition(order)
             openai_cls.assert_not_called()
         rows = list(AnalyticsOrderCompositionItem.objects.order_by("position"))
@@ -195,7 +195,7 @@ class AnalyticsOrderCompositionTests(TestCase):
 
     def test_simple_cake(self):
         order = _crm(weight="700", filling="snickers", description="Как на фото, но без надписи")
-        with patch("crm.analytics_composition.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             sync_analytics_composition(order)
             openai_cls.assert_not_called()
         row = AnalyticsOrderCompositionItem.objects.get()
@@ -234,7 +234,7 @@ class AnalyticsOrderCompositionTests(TestCase):
             ]
         }
         fake = SimpleNamespace(output_text=json.dumps(payload))
-        with patch("crm.analytics_composition.OpenAI") as openai_cls:
+        with patch("tortobaza.ai_budget.OpenAI") as openai_cls:
             openai_cls.return_value.responses.create.return_value = fake
             sync_analytics_composition(order)
             sync_analytics_composition(order)

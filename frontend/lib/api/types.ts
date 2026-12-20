@@ -1574,7 +1574,6 @@ export const DeliveryTaskSchema = z.object({
   items: z.array(
     z.object({
       name: z.string(),
-      price: z.string().nullable(),
     }),
   ),
   total_price: z.string(),

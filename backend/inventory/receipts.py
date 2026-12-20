@@ -9,11 +9,11 @@ from typing import Literal
 import pillow_heif
 from django.conf import settings
 from django.core.files.base import ContentFile
-from openai import OpenAI
 from PIL import Image, ImageOps
 from pydantic import BaseModel
 
 from menu.models import Ingredient
+from tortobaza.ai_budget import openai_client
 
 pillow_heif.register_heif_opener()
 
@@ -108,7 +108,7 @@ def recognize_receipt(jpeg_bytes: bytes) -> dict:
         bool(settings.OPENAI_API_KEY),
     )
     started = time.monotonic()
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=RECEIPT_TIMEOUT_SECONDS)
+    client = openai_client("receipt", RECEIPT_TIMEOUT_SECONDS)
     response = client.responses.parse(
         model=RECEIPT_MODEL,
         instructions=RECEIPT_PROMPT,

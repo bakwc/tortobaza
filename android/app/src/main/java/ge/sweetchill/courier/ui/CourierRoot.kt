@@ -435,13 +435,7 @@ private fun TaskDetailScreen(
                         letterSpacing = 0.8.sp,
                     )
                     for (item in items) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(text = item.name, color = Ink, modifier = Modifier.weight(1f))
-                            Text(text = item.price ?: "", color = Ink, fontWeight = FontWeight.Medium)
-                        }
+                        Text(text = item.name, color = Ink)
                     }
                 }
             }
