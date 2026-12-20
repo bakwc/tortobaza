@@ -55,6 +55,7 @@ _STATUS_LABELS = {
     CrmOrder.STATUS_CLIENT_APPROVED: "Одобрен клиентом",
     CrmOrder.STATUS_IN_DELIVERY: "В доставке",
     CrmOrder.STATUS_DELIVERED: "Доставлен",
+    CrmOrder.STATUS_EATEN_BY_OPOSSUMS: "Поедается Опоссумами",
 }
 
 _COOKING_PAST_STATUSES = {
@@ -62,6 +63,7 @@ _COOKING_PAST_STATUSES = {
     CrmOrder.STATUS_CLIENT_APPROVED,
     CrmOrder.STATUS_IN_DELIVERY,
     CrmOrder.STATUS_DELIVERED,
+    CrmOrder.STATUS_EATEN_BY_OPOSSUMS,
 }
 
 _STATUS_MARKS = {
@@ -72,6 +74,7 @@ _STATUS_MARKS = {
     CrmOrder.STATUS_CLIENT_APPROVED: "🟢",
     CrmOrder.STATUS_IN_DELIVERY: "🟣",
     CrmOrder.STATUS_DELIVERED: "🔵",
+    CrmOrder.STATUS_EATEN_BY_OPOSSUMS: "🩷",
 }
 
 _READY_PHOTO_APPROVED = {
@@ -113,7 +116,7 @@ def _cooking_phrase(status: str, gender: str) -> str:
 
 
 def _delivery_phrase(status: str, gender: str) -> str:
-    if status == CrmOrder.STATUS_DELIVERED:
+    if status in (CrmOrder.STATUS_DELIVERED, CrmOrder.STATUS_EATEN_BY_OPOSSUMS):
         if gender == UserProfile.GENDER_MALE:
             return "доставил"
         return "доставила"
@@ -234,6 +237,7 @@ def build_crm_order_telegram_payload(order: CrmOrder) -> dict:
         payload["delivered_by_telegram_url"] = url
     if (
         order.status != CrmOrder.STATUS_DELIVERED
+        and order.status != CrmOrder.STATUS_EATEN_BY_OPOSSUMS
         and order.status != CrmOrder.STATUS_UNCONFIRMED
     ):
         payload["take_in_work_url"] = _crm_order_take_url(order)
@@ -373,6 +377,7 @@ def build_crm_order_telegram_html(order: CrmOrder) -> str:
     edit_href = html.escape(_crm_order_edit_url(order), quote=True)
     if (
         order.status == CrmOrder.STATUS_DELIVERED
+        or order.status == CrmOrder.STATUS_EATEN_BY_OPOSSUMS
         or order.status == CrmOrder.STATUS_UNCONFIRMED
     ):
         lines.append(f'<a href="{view_href}">смотреть</a> · <a href="{edit_href}">редактировать</a>')
@@ -611,14 +616,35 @@ def _ready_photo_approved(order: CrmOrder) -> bool:
     return order.status in _READY_PHOTO_APPROVED
 
 
+def _ready_photo_caption_key(order: CrmOrder) -> str:
+    if order.status == CrmOrder.STATUS_EATEN_BY_OPOSSUMS:
+        return "opossums"
+    if _ready_photo_approved(order):
+        return "approved"
+    return "waiting"
+
+
+def _ready_photo_caption_status_line(order: CrmOrder) -> str:
+    key = _ready_photo_caption_key(order)
+    if key == "opossums":
+        return "🩷 поедается опоссумом"
+    if key == "approved":
+        return "✅ одобрен"
+    return "🟡 ожидает одобрения"
+
+
+def _stored_ready_photo_caption_key(order: CrmOrder) -> str:
+    if order.ready_photos_caption_key:
+        return order.ready_photos_caption_key
+    if order.ready_photos_approved:
+        return "approved"
+    return "waiting"
+
+
 def _ready_photo_caption(order: CrmOrder) -> str:
     href = html.escape(_crm_order_view_url(order), quote=True)
     label = f"#{order.pk} · {order.date.strftime('%d.%m.%Y')}"
-    lines = [f'<a href="{href}">{label}</a>']
-    if _ready_photo_approved(order):
-        lines.append("✅ одобрен")
-    else:
-        lines.append("🟡 ожидает одобрения")
+    lines = [f'<a href="{href}">{label}</a>', _ready_photo_caption_status_line(order)]
     items = list(order.items.all())
     if items:
         for item in items:
@@ -702,8 +728,12 @@ def sync_ready_photos_to_telegram(order_id: int) -> None:
             .get(pk=order_id)
         )
         approved = _ready_photo_approved(order)
+        caption_key = _ready_photo_caption_key(order)
         if order.ready_photos_posted:
-            if order.ready_photos_message_id is None or order.ready_photos_approved == approved:
+            if (
+                order.ready_photos_message_id is None
+                or _stored_ready_photo_caption_key(order) == caption_key
+            ):
                 return
             list(order.items.all())
             caption = _ready_photo_caption(order)
@@ -719,17 +749,20 @@ def sync_ready_photos_to_telegram(order_id: int) -> None:
     if message_id is not None:
         _edit_ready_photo_caption(chat_id, message_id, caption)
         order.ready_photos_approved = approved
-        order.save(update_fields=["ready_photos_approved", "updated_at"])
+        order.ready_photos_caption_key = caption_key
+        order.save(update_fields=["ready_photos_approved", "ready_photos_caption_key", "updated_at"])
         return
     posted_id = _post_ready_photos(images, chat_id, caption)
     order.ready_photos_posted = True
     order.ready_photos_message_id = posted_id
     order.ready_photos_approved = approved
+    order.ready_photos_caption_key = caption_key
     order.save(
         update_fields=[
             "ready_photos_posted",
             "ready_photos_message_id",
             "ready_photos_approved",
+            "ready_photos_caption_key",
             "updated_at",
         ]
     )

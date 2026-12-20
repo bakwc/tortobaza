@@ -26,7 +26,7 @@ def task_status_from_order(order: CrmOrder) -> str:
         return DeliveryTask.STATUS_TO_DELIVER
     if order.status == CrmOrder.STATUS_IN_DELIVERY:
         return DeliveryTask.STATUS_IN_DELIVERY
-    if order.status == CrmOrder.STATUS_DELIVERED:
+    if order.status in (CrmOrder.STATUS_DELIVERED, CrmOrder.STATUS_EATEN_BY_OPOSSUMS):
         return DeliveryTask.STATUS_DELIVERED
     raise ValidationError({"status": "Order is not eligible for delivery."})
 

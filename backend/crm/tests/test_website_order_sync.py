@@ -327,6 +327,7 @@ class WebsiteOrderCrmSyncTests(TestCase):
             (CrmOrder.STATUS_CLIENT_APPROVED, Order.STATUS_READY),
             (CrmOrder.STATUS_IN_DELIVERY, Order.STATUS_READY),
             (CrmOrder.STATUS_DELIVERED, Order.STATUS_DELIVERED),
+            (CrmOrder.STATUS_EATEN_BY_OPOSSUMS, Order.STATUS_DELIVERED),
         ]
         for crm_status, website_status in cases:
             crm.status = crm_status

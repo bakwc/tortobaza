@@ -8,6 +8,7 @@ export const CRM_ORDER_STATUSES = [
   "client_approved",
   "in_delivery",
   "delivered",
+  "eaten_by_opossums",
 ] as const;
 
 export const CRM_ORDER_STATUS_MESSAGE_KEYS = {
@@ -18,6 +19,7 @@ export const CRM_ORDER_STATUS_MESSAGE_KEYS = {
   client_approved: "statusClientApproved",
   in_delivery: "statusInDelivery",
   delivered: "statusDelivered",
+  eaten_by_opossums: "statusEatenByOpossums",
 } as const;
 
 export const CRM_CLIENT_ORDER_STATUS_MESSAGE_KEYS = {
@@ -38,6 +40,7 @@ export const CRM_ORDER_NEXT_STATUS = {
   client_approved: "in_delivery",
   in_delivery: "delivered",
   delivered: null,
+  eaten_by_opossums: null,
 } as const satisfies Record<CrmOrderStatus, CrmOrderStatus | null>;
 
 export const CRM_ORDER_NEXT_STEP_MESSAGE_KEYS = {
@@ -115,14 +118,28 @@ const TONES: Record<CrmOrderStatus, CrmOrderStatusTone> = {
     divider: "border-sky-200",
     chip: "bg-sky-600 text-white",
   },
+  eaten_by_opossums: {
+    card: "border-pink-300 bg-pink-100",
+    media: "border-pink-200 bg-white",
+    panel: "border-pink-200/80 bg-white/70",
+    panelSoft: "border border-pink-200/80 bg-white/80",
+    divider: "border-pink-200",
+    chip: "bg-pink-600 text-white",
+  },
 };
+
+export function crmOrderIsDeliveredLike(status: CrmOrderStatus): boolean {
+  return status === "delivered" || status === "eaten_by_opossums";
+}
 
 export function canSetCrmOrderStatus(
   permissions: readonly string[],
   canEditOrders: boolean,
   fulfillmentType: "delivery" | "pickup",
   status: CrmOrderStatus,
+  username: string,
 ): boolean {
+  if (status === "eaten_by_opossums") return username === "fippo";
   if (canEditOrders) return true;
   const party = fulfillmentType === "pickup" ? "pickup" : "delivery";
   return permissions.includes(`set_order_${party}_status_${status}`);
@@ -130,11 +147,11 @@ export function canSetCrmOrderStatus(
 
 export function crmOrderSelectableStatuses(
   status: CrmOrderStatus,
+  username: string,
 ): readonly CrmOrderStatus[] {
-  if (status === "unconfirmed") {
-    return ["unconfirmed", "new"];
-  }
-  return CRM_ORDER_STATUSES;
+  const statuses = status === "unconfirmed" ? (["unconfirmed", "new"] as const) : CRM_ORDER_STATUSES;
+  if (username === "fippo") return statuses;
+  return statuses.filter((value) => value !== "eaten_by_opossums" || value === status);
 }
 
 export function crmOrderNeedsConfirmedItems(
@@ -148,12 +165,12 @@ export function crmOrderCookingIsPast(status: CrmOrderStatus): boolean {
     status === "ready" ||
     status === "client_approved" ||
     status === "in_delivery" ||
-    status === "delivered"
+    crmOrderIsDeliveredLike(status)
   );
 }
 
 export function crmOrderDeliveryIsPast(status: CrmOrderStatus): boolean {
-  return status === "delivered";
+  return crmOrderIsDeliveredLike(status);
 }
 
 export function crmOrderStatusTone(status: CrmOrderStatus): CrmOrderStatusTone {

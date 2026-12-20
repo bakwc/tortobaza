@@ -122,7 +122,7 @@ def sync_flowwow_order_status_from_crm(crm_order: CrmOrder, previous_status: str
     if crm_order.status == CrmOrder.STATUS_IN_DELIVERY:
         _post_order_action(_ORDERS_COURIER_LEFT_URL, crm_order.flowwow_order_id)
         return
-    if crm_order.status != CrmOrder.STATUS_DELIVERED:
+    if crm_order.status not in (CrmOrder.STATUS_DELIVERED, CrmOrder.STATUS_EATEN_BY_OPOSSUMS):
         return
     _post_order_action(_ORDERS_FINISH_URL, crm_order.flowwow_order_id)
 

@@ -7,6 +7,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
 
+from accounts.permissions import can_set_order_status
 from crm.bog_personal_statement import import_bog_personal_statement
 from crm.bog_statement import import_bog_statement
 from crm.flowwow import sync_flowwow_order_status_from_crm
@@ -41,6 +42,7 @@ from crm.models import (
     WhatsAppGetNewQr,
     WhatsAppNumberCheck,
 )
+from accounts.permissions import can_set_order_status
 from crm.serializers import confirmation_blocked_by_saved_items
 from crm.transaction_rules import categorize_uncategorized_expenses
 from crm.late_prep_alerts import schedule_crm_order_telegram_sync
@@ -370,6 +372,13 @@ class CrmOrderAdmin(admin.ModelAdmin):
         return obj.contact[:50]
 
     def save_model(self, request, obj, form, change):
+        previous_status = form.initial["status"] if change else None
+        if (
+            obj.status == CrmOrder.STATUS_EATEN_BY_OPOSSUMS
+            and obj.status != previous_status
+            and not can_set_order_status(request.user, obj.fulfillment_type, obj.status)
+        ):
+            raise PermissionDenied
         if change:
             request.crm_order_event_before = snapshot_crm_order(CrmOrder.objects.get(pk=obj.pk))
             sync_flowwow_order_status_from_crm(obj, form.initial["status"])

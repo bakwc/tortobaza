@@ -1,13 +1,16 @@
 from datetime import date, time
 from decimal import Decimal
 
+from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.core.exceptions import PermissionDenied
+from django.test import RequestFactory, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.permissions import grant
 from audit.models import AuditEvent
+from crm.admin import CrmOrderAdmin
 from crm.models import CrmOrder, CrmOrderEvent, ResolvedGoogleAddress
 from delivery.models import DeliveryTask
 
@@ -96,6 +99,85 @@ class OrderSectionPermissionTests(TestCase):
         self.assertEqual(patched.status_code, 200)
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, CrmOrder.STATUS_IN_WORK)
+
+    def _order_payload(self, **overrides):
+        payload = {
+            "date": "2026-08-26",
+            "time_start": "12:00:00",
+            "contact": "Customer",
+            "fulfillment_type": CrmOrder.FULFILLMENT_DELIVERY,
+            "status": CrmOrder.STATUS_NEW,
+            "weight": "2kg",
+            "filling": "Vanilla",
+            "cake_price": "120.00",
+            "delivery_price": "0.00",
+            "prepayment": "30.00",
+            "is_paid": False,
+            "payment_type": CrmOrder.PAYMENT_CASH,
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_only_fippo_can_set_eaten_by_opossums(self):
+        fippo = User.objects.create_user(username="fippo", password="password")
+        grant(fippo, "view_orders", "edit_orders")
+        self.client.force_authenticate(user=self.editor)
+        denied_patch = self.client.patch(
+            f"/api/crm/orders/{self.order.id}/",
+            {"status": CrmOrder.STATUS_EATEN_BY_OPOSSUMS},
+            format="json",
+        )
+        self.assertEqual(denied_patch.status_code, 403)
+        denied_put = self.client.put(
+            f"/api/crm/orders/{self.order.id}/",
+            self._order_payload(status=CrmOrder.STATUS_EATEN_BY_OPOSSUMS),
+            format="multipart",
+        )
+        self.assertEqual(denied_put.status_code, 403)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, CrmOrder.STATUS_NEW)
+        self.client.force_authenticate(user=fippo)
+        allowed = self.client.patch(
+            f"/api/crm/orders/{self.order.id}/",
+            {"status": CrmOrder.STATUS_EATEN_BY_OPOSSUMS},
+            format="json",
+        )
+        self.assertEqual(allowed.status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, CrmOrder.STATUS_EATEN_BY_OPOSSUMS)
+        self.client.force_authenticate(user=self.editor)
+        left = self.client.patch(
+            f"/api/crm/orders/{self.order.id}/",
+            {"status": CrmOrder.STATUS_DELIVERED},
+            format="json",
+        )
+        self.assertEqual(left.status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, CrmOrder.STATUS_DELIVERED)
+
+    def test_client_sees_eaten_by_opossums_as_delivered(self):
+        self.order.status = CrmOrder.STATUS_EATEN_BY_OPOSSUMS
+        self.order.save(update_fields=["status"])
+        response = self.client.get(f"/api/crm/orders/client/{self.order.client_token}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], CrmOrder.STATUS_DELIVERED)
+
+    def test_admin_only_fippo_can_set_eaten_by_opossums(self):
+        model_admin = CrmOrderAdmin(CrmOrder, AdminSite())
+        request = RequestFactory().post("/")
+        request.user = self.editor
+        self.order.status = CrmOrder.STATUS_EATEN_BY_OPOSSUMS
+        form = type("Form", (), {"initial": {"status": CrmOrder.STATUS_NEW}})()
+        with self.assertRaises(PermissionDenied):
+            model_admin.save_model(request, self.order, form, True)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, CrmOrder.STATUS_NEW)
+        fippo = User.objects.create_user(username="fippo", password="password")
+        request.user = fippo
+        self.order.status = CrmOrder.STATUS_EATEN_BY_OPOSSUMS
+        model_admin.save_model(request, self.order, form, True)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, CrmOrder.STATUS_EATEN_BY_OPOSSUMS)
 
     def test_take_in_work_requires_in_work_permission(self):
         self.client.force_authenticate(user=self.viewer)

@@ -70,6 +70,7 @@ import {
   CRM_ORDER_STATUS_MESSAGE_KEYS,
   canSetCrmOrderStatus,
   crmOrderCookingIsPast,
+  crmOrderIsDeliveredLike,
   crmOrderNeedsConfirmedItems,
   crmOrderSelectableStatuses,
   crmOrderStatusTone,
@@ -171,7 +172,7 @@ function CrmBoard() {
     el.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [focusedOrderId, ordersQuery.isLoading, orders.length]);
 
-  const deliveredCount = orders.filter((o) => o.status === "delivered").length;
+  const deliveredCount = orders.filter((o) => crmOrderIsDeliveredLike(o.status)).length;
   const paidCount = orders.filter((o) => o.is_paid).length;
 
   return (
@@ -383,9 +384,10 @@ function CrmOrderStatusMenu({
   const t = useTranslations("crm");
   const canEditOrders = useCan("edit_orders");
   const [open, setOpen] = useState(false);
-  const selectable = crmOrderSelectableStatuses(order.status).filter(
-    (status) => status === order.status || canSetStatus(status),
-  );
+  const selectable = crmOrderSelectableStatuses(
+    order.status,
+    useCurrentUser().data?.username ?? "",
+  ).filter((status) => status === order.status || canSetStatus(status));
   const confirmBlocked =
     order.status === "unconfirmed" && crmOrderNeedsConfirmedItems(order.items);
   if (!canEditOrders && !selectable.some((status) => status !== order.status)) {
@@ -502,7 +504,13 @@ function CrmOrderCard({
   const currentUser = useCurrentUser();
   const permissions = currentUser.data?.permissions ?? [];
   const canSetStatus = (status: CrmOrderStatus) =>
-    canSetCrmOrderStatus(permissions, canEditOrders, order.fulfillment_type, status);
+    canSetCrmOrderStatus(
+      permissions,
+      canEditOrders,
+      order.fulfillment_type,
+      status,
+      currentUser.data?.username ?? "",
+    );
   const canViewDeliveryTime = useCan(
     order.fulfillment_type === "pickup" ? "view_order_pickup_time" : "view_order_delivery_time",
   );
@@ -529,7 +537,7 @@ function CrmOrderCard({
   const [resolvingTarget, setResolvingTarget] = useState<"address" | "yandex" | "google" | null>(
     null,
   );
-  const [collapsed, setCollapsed] = useState(order.status === "delivered" && !focused);
+  const [collapsed, setCollapsed] = useState(crmOrderIsDeliveredLike(order.status) && !focused);
   const expandedByUser = useRef(false);
   const previousStatus = useRef(order.status);
 
@@ -538,7 +546,7 @@ function CrmOrderCard({
       return;
     }
     setCollapsed(false);
-    if (order.status === "delivered") {
+    if (crmOrderIsDeliveredLike(order.status)) {
       expandedByUser.current = true;
     }
   }, [focused, order.status]);
@@ -546,11 +554,11 @@ function CrmOrderCard({
   useEffect(() => {
     const previous = previousStatus.current;
     previousStatus.current = order.status;
-    if (order.status !== "delivered") {
+    if (!crmOrderIsDeliveredLike(order.status)) {
       expandedByUser.current = false;
       return;
     }
-    if (previous !== "delivered" && !expandedByUser.current) {
+    if (!crmOrderIsDeliveredLike(previous) && !expandedByUser.current) {
       setCollapsed(true);
     }
   }, [order.status]);
@@ -620,7 +628,7 @@ function CrmOrderCard({
   const toggleCollapsed = () => {
     setCollapsed((current) => {
       const next = !current;
-      if (order.status === "delivered") {
+      if (crmOrderIsDeliveredLike(order.status)) {
         expandedByUser.current = !next;
       }
       return next;
@@ -1411,7 +1419,7 @@ function CrmOrderCard({
                     <span>{order.delivered_by_name}</span>
                   )}
                   <span>
-                    {order.status === "delivered"
+                    {crmOrderIsDeliveredLike(order.status)
                       ? order.delivered_by_gender === "male"
                         ? t("deliveredBy")
                         : t("deliveredByFemale")

@@ -759,6 +759,7 @@ class CrmTelegramTests(TestCase):
             (CrmOrder.STATUS_CLIENT_APPROVED, "🟢", "Одобрен клиентом"),
             (CrmOrder.STATUS_IN_DELIVERY, "🟣", "В доставке"),
             (CrmOrder.STATUS_DELIVERED, "🔵", "Доставлен"),
+            (CrmOrder.STATUS_EATEN_BY_OPOSSUMS, "🩷", "Поедается Опоссумами"),
         ]
         for status, mark, label in cases:
             order = self._create_order(delta=timedelta(hours=2), status=status)
@@ -1565,3 +1566,25 @@ class CrmTelegramTests(TestCase):
         self.assertEqual(self.calls, [])
         order.refresh_from_db()
         self.assertTrue(order.ready_photos_approved)
+
+    @override_settings(TELEGRAM_READY_CAKES_CHAT_ID="ready-chat")
+    def test_ready_photos_caption_updates_when_eaten_by_opossums(self):
+        order = self._create_order(delta=timedelta(hours=2), status=CrmOrder.STATUS_READY)
+        CrmOrderReadyImage.objects.create(order=order, image=_jpeg("ready.jpg"), position=0)
+        sync_ready_photos_to_telegram(order.id)
+        order.refresh_from_db()
+        message_id = order.ready_photos_message_id
+        self.calls.clear()
+        order.status = CrmOrder.STATUS_EATEN_BY_OPOSSUMS
+        order.save(update_fields=["status"])
+        sync_ready_photos_to_telegram(order.id)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.calls[0]["method"], "editMessageCaption")
+        self.assertEqual(self.calls[0]["payload"]["chat_id"], "ready-chat")
+        self.assertEqual(self.calls[0]["payload"]["message_id"], message_id)
+        self.assertIn("🩷 поедается опоссумом", self.calls[0]["payload"]["caption"])
+        self.assertNotIn("ожидает одобрения", self.calls[0]["payload"]["caption"])
+        self.assertNotIn("✅ одобрен", self.calls[0]["payload"]["caption"])
+        self.calls.clear()
+        sync_ready_photos_to_telegram(order.id)
+        self.assertEqual(self.calls, [])

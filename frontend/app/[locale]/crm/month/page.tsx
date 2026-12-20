@@ -31,7 +31,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useCan, useCanSeeOrderContacts } from "@/hooks/useAuth";
 import { useCrmExpensesByMonth, useCrmOrdersByMonth, useDeleteCrmOrder } from "@/hooks/useCrmOrders";
 import type { CrmDayOrder } from "@/lib/api/types";
-import { CRM_ORDER_STATUS_MESSAGE_KEYS, crmOrderStatusTone } from "@/lib/crmStatus";
+import { CRM_ORDER_STATUS_MESSAGE_KEYS, crmOrderIsDeliveredLike, crmOrderStatusTone } from "@/lib/crmStatus";
 import {
   crmOrderTotal,
   formatAed,
@@ -115,7 +115,7 @@ function CrmMonthBoard() {
   const orders = sortCrmBoardOrders(ordersQuery.data?.orders ?? []);
   const isCurrentMonth = selectedMonth === currentMonth;
 
-  const deliveredCount = orders.filter((o) => o.status === "delivered").length;
+  const deliveredCount = orders.filter((o) => crmOrderIsDeliveredLike(o.status)).length;
   const paidCount = orders.filter((o) => o.is_paid).length;
 
   return (

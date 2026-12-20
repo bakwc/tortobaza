@@ -696,6 +696,12 @@ class CrmOrderClientSerializer(serializers.ModelSerializer):
     def get_phones(self, instance: CrmOrder) -> list[dict[str, str | None]]:
         return order_phones(instance, self.context)
 
+    def to_representation(self, instance: CrmOrder) -> dict:
+        data = super().to_representation(instance)
+        if instance.status == CrmOrder.STATUS_EATEN_BY_OPOSSUMS:
+            data["status"] = CrmOrder.STATUS_DELIVERED
+        return data
+
 
 class CrmOrderUpdateSerializer(serializers.ModelSerializer):
     take_in_work = serializers.BooleanField(write_only=True, required=False)
@@ -863,6 +869,21 @@ class CrmOrderWriteSerializer(serializers.ModelSerializer):
                     blocked = confirmation_blocked_by_saved_items(self.instance)
                 if blocked:
                     raise serializers.ValidationError(_ITEMS_REQUIRED)
+        status = attrs.get("status")
+        if status == CrmOrder.STATUS_EATEN_BY_OPOSSUMS:
+            current = None if self.instance is None else self.instance.status
+            if self.instance is None:
+                fulfillment_type = attrs["fulfillment_type"]
+            elif "fulfillment_type" in attrs:
+                fulfillment_type = attrs["fulfillment_type"]
+            else:
+                fulfillment_type = self.instance.fulfillment_type
+            if status != current and not can_set_order_status(
+                self.context["request"].user,
+                fulfillment_type,
+                status,
+            ):
+                raise PermissionDenied()
         ensure_ready_photos(self.instance, attrs, self.context["request"].user)
         return attrs
 

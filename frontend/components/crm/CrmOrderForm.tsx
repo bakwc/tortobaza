@@ -18,8 +18,10 @@ import { CrmOrderItemsEditor } from "@/components/crm/CrmOrderItemsEditor";
 import { CrmPaymentLinkField } from "@/components/crm/CrmPaymentLinkField";
 import { ImageBatchUploader } from "@/components/crm/ImageBatchUploader";
 import { MondayDatePicker } from "@/components/crm/MondayDatePicker";
+import { SearchSelect } from "@/components/menu/SearchSelect";
 import { apiErrorMessage } from "@/components/menu/ui";
 import { Link, useRouter } from "@/i18n/navigation";
+import { useCurrentUser } from "@/hooks/useAuth";
 import { useCreateCrmOrder, useUpdateCrmOrder } from "@/hooks/useCrmOrders";
 import { useTechCards } from "@/hooks/useStock";
 import { ApiError } from "@/lib/api/client";
@@ -42,7 +44,6 @@ import { formatAed } from "@/lib/format";
 import { resizeImageForUpload } from "@/lib/resizeImage";
 import {
   CRM_ORDER_STATUS_MESSAGE_KEYS,
-  CRM_ORDER_STATUSES,
   crmOrderNeedsConfirmedItems,
   crmOrderSelectableStatuses,
 } from "@/lib/crmStatus";
@@ -210,10 +211,12 @@ export function CrmOrderForm(
   const [serverMessages, setServerMessages] = useState<string[]>([]);
   const [priceErrorIndexes, setPriceErrorIndexes] = useState<number[]>([]);
 
+  const currentUser = useCurrentUser();
+  const username = currentUser.data?.username ?? "";
   const selectableStatuses =
     props.mode === "edit"
-      ? crmOrderSelectableStatuses(props.order.status)
-      : CRM_ORDER_STATUSES;
+      ? crmOrderSelectableStatuses(props.order.status, username)
+      : crmOrderSelectableStatuses("new", username);
 
   const pending = createMutation.isPending || updateMutation.isPending;
   const mutationError = createMutation.error ?? updateMutation.error;
@@ -740,17 +743,21 @@ export function CrmOrderForm(
             />
           </label>
           <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
-            <select
+            <SearchSelect
+              options={selectableStatuses.map((status) => ({
+                value: status,
+                label: t(CRM_ORDER_STATUS_MESSAGE_KEYS[status]),
+              }))}
               value={fields.status}
-              onChange={(event) => setField("status", event.target.value as CrmOrderStatus)}
-              className="h-12 w-full rounded-full border border-[var(--line)] bg-white px-5 text-sm text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/30"
-            >
-              {selectableStatuses.map((status) => (
-                <option key={status} value={status}>
-                  {t(CRM_ORDER_STATUS_MESSAGE_KEYS[status])}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setField("status", value as CrmOrderStatus)}
+              placeholder={t("statusMenu")}
+              required={true}
+              name={null}
+              className=""
+              onCreate={null}
+              createPending={false}
+              keepSelectedOnDigit={false}
+            />
             <Button
               type="button"
               variant={fields.is_paid ? "primary" : "outline"}

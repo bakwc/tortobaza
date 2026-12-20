@@ -1252,6 +1252,7 @@ _PRODUCTION_END = frozenset(
         CrmOrder.STATUS_CLIENT_APPROVED,
         CrmOrder.STATUS_IN_DELIVERY,
         CrmOrder.STATUS_DELIVERED,
+        CrmOrder.STATUS_EATEN_BY_OPOSSUMS,
     }
 )
 

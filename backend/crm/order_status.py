@@ -35,14 +35,14 @@ def apply_order_status(order: CrmOrder, status: str, user: User) -> None:
                     order.delivered_by = user
                 else:
                     raise ValidationError({"status": "Courier is required."})
-        elif status == CrmOrder.STATUS_DELIVERED:
+        elif status in (CrmOrder.STATUS_DELIVERED, CrmOrder.STATUS_EATEN_BY_OPOSSUMS):
             if order.delivered_by_id is None:
                 order.delivered_by = user
     else:
         if status == CrmOrder.STATUS_IN_DELIVERY:
             if order.delivered_by_id is None:
                 order.delivered_by = user
-        elif status == CrmOrder.STATUS_DELIVERED:
+        elif status in (CrmOrder.STATUS_DELIVERED, CrmOrder.STATUS_EATEN_BY_OPOSSUMS):
             order.delivered_by = user
         else:
             order.delivered_by = None

@@ -156,6 +156,7 @@ class CrmOrder(models.Model):
     STATUS_CLIENT_APPROVED = "client_approved"
     STATUS_IN_DELIVERY = "in_delivery"
     STATUS_DELIVERED = "delivered"
+    STATUS_EATEN_BY_OPOSSUMS = "eaten_by_opossums"
     STATUS_CHOICES = [
         (STATUS_UNCONFIRMED, _("Unconfirmed")),
         (STATUS_NEW, _("New")),
@@ -164,6 +165,7 @@ class CrmOrder(models.Model):
         (STATUS_CLIENT_APPROVED, _("Client approved")),
         (STATUS_IN_DELIVERY, _("In delivery")),
         (STATUS_DELIVERED, _("Delivered")),
+        (STATUS_EATEN_BY_OPOSSUMS, _("Eaten by opossums")),
     ]
     status = models.CharField(
         max_length=30,
@@ -304,6 +306,12 @@ class CrmOrder(models.Model):
         verbose_name=_("Ready photos message id"),
     )
     ready_photos_approved = models.BooleanField(default=False, verbose_name=_("Ready photos approved"))
+    ready_photos_caption_key = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        verbose_name=_("Ready photos caption key"),
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Created at"))
     updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Updated at"))
 

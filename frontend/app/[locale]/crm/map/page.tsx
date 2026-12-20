@@ -20,6 +20,7 @@ import { CrmOverflowMenu } from "@/components/crm/CrmOverflowMenu";
 import { MondayDatePicker } from "@/components/crm/MondayDatePicker";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCrmMapOrders } from "@/hooks/useCrmOrders";
+import { crmOrderIsDeliveredLike } from "@/lib/crmStatus";
 import { getTbilisiTodayIsoDate } from "@/lib/format";
 import type { CrmMapOrderRange } from "@/lib/api/types";
 
@@ -80,7 +81,7 @@ function CrmMapBoard() {
   const ordersQuery = useCrmMapOrders(query.range, query.date);
   const orders = ordersQuery.data?.orders ?? [];
   const visibleOrders = hideDelivered
-    ? orders.filter((order) => order.status !== "delivered")
+    ? orders.filter((order) => !crmOrderIsDeliveredLike(order.status))
     : orders;
 
   const setSelectedDate = (next: string) => {
