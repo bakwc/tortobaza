@@ -11,6 +11,8 @@ import java.time.OffsetDateTime
 
 object CourierSync {
     private val json = Json { ignoreUnknownKeys = true }
+    private const val PREFS_NAME = "courier_sync"
+    private const val KEY_LAST_SYNCED_DATE = "last_synced_date"
 
     fun syncNow(context: Context) {
         val app = context.applicationContext as CourierApp
@@ -34,8 +36,32 @@ object CourierSync {
                 app.database.acceptedReminders().deleteForTask(old.id)
             }
         }
+        val lastSyncedDate = lastSyncedDate(app)
+        if (lastSyncedDate != null && lastSyncedDate == response.date) {
+            for (entity in entities) {
+                if (entity.id !in previous) {
+                    NewOrderNotifier.show(app, entity)
+                }
+            }
+        }
+        saveLastSyncedDate(app, response.date)
         ReminderScheduler(context).reschedule()
     }
+
+    fun clearLastSyncedDate(context: Context) {
+        prefs(context).edit().remove(KEY_LAST_SYNCED_DATE).apply()
+    }
+
+    private fun lastSyncedDate(context: Context): String? {
+        return prefs(context).getString(KEY_LAST_SYNCED_DATE, null)
+    }
+
+    private fun saveLastSyncedDate(context: Context, date: String) {
+        prefs(context).edit().putString(KEY_LAST_SYNCED_DATE, date).apply()
+    }
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun toEntity(task: DeliveryTask): TaskEntity {
         return TaskEntity(

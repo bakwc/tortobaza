@@ -192,6 +192,7 @@ fun CourierRoot() {
                         app.tokenStore.clear()
                         app.database.tasks().clear()
                         app.database.acceptedReminders().clear()
+                        CourierSync.clearLastSyncedDate(context)
                         ReminderScheduler(context).reschedule()
                         token = null
                         selectedId = null

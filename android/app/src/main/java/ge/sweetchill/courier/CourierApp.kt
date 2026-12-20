@@ -4,6 +4,7 @@ import android.app.Application
 import ge.sweetchill.courier.data.api.CourierApi
 import ge.sweetchill.courier.data.auth.TokenStore
 import ge.sweetchill.courier.data.db.CourierDatabase
+import ge.sweetchill.courier.sync.NewOrderNotifier
 
 class CourierApp : Application() {
     lateinit var tokenStore: TokenStore
@@ -15,5 +16,6 @@ class CourierApp : Application() {
         tokenStore = TokenStore(this)
         database = CourierDatabase.create(this)
         api = CourierApi { tokenStore.token() }
+        NewOrderNotifier.ensureChannel(this)
     }
 }

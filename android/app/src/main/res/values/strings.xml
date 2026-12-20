@@ -50,6 +50,8 @@
     <string name="comment">Комментарий</string>
     <string name="channel_call">Звонок о выезде</string>
     <string name="channel_location">Геолокация</string>
+    <string name="channel_new_orders">Новые заказы</string>
+    <string name="new_order">Новый заказ</string>
     <string name="location_running">Курьер на линии</string>
     <string name="payment_cash">Наличные</string>
     <string name="payment_terminal">Терминал</string>
