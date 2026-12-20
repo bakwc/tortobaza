@@ -120,7 +120,7 @@ from crm.serializers import (
 )
 from crm.late_prep_alerts import schedule_crm_order_telegram_sync
 from crm.website import sync_website_order_status_from_crm
-from delivery.interface import schedule_order_sync
+from delivery.interface import sync_order_delivery
 from crm.yandex_maps import resolve_yandex_maps_url
 from inventory.services import sync_order_write_off
 from menu.recipes import expand_order_item, item_food_cost, needs_cost
@@ -332,10 +332,11 @@ class CrmOrderListView(APIView):
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
-        order = serializer.save()
-        sync_order_write_off(order)
-        schedule_crm_order_telegram_sync(order.pk)
-        schedule_order_sync(order.pk)
+        with transaction.atomic():
+            order = serializer.save()
+            sync_order_write_off(order)
+            schedule_crm_order_telegram_sync(order.pk)
+            sync_order_delivery(order.pk)
         order = with_order_relations(live_orders()).get(pk=order.pk)
         return Response(
             CrmOrderSerializer(order, context=order_detail_context(request)).data,
@@ -414,11 +415,12 @@ class CrmOrderDetailView(APIView):
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
-        sync_order_write_off(order)
-        sync_website_order_status_from_crm(order)
-        schedule_crm_order_telegram_sync(order.pk)
-        schedule_order_sync(order.pk)
+        with transaction.atomic():
+            serializer.save()
+            sync_order_write_off(order)
+            sync_website_order_status_from_crm(order)
+            schedule_crm_order_telegram_sync(order.pk)
+            sync_order_delivery(order.pk)
         order = with_order_relations(live_orders()).get(pk=order.pk)
         return Response(CrmOrderSerializer(order, context=order_detail_context(request)).data)
 
@@ -431,29 +433,31 @@ class CrmOrderDetailView(APIView):
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
-        sync_order_write_off(order)
-        sync_website_order_status_from_crm(order)
-        schedule_crm_order_telegram_sync(order.pk)
-        schedule_order_sync(order.pk)
+        with transaction.atomic():
+            serializer.save()
+            sync_order_write_off(order)
+            sync_website_order_status_from_crm(order)
+            schedule_crm_order_telegram_sync(order.pk)
+            sync_order_delivery(order.pk)
         order = with_order_relations(live_orders()).get(pk=order.pk)
         return Response(CrmOrderSerializer(order, context=order_detail_context(request)).data)
 
     def delete(self, request, pk: int):
         order = get_object_or_404(live_orders(), pk=pk)
         before = snapshot_crm_order(order)
-        order.deleted = True
-        order.save(update_fields=["deleted", "updated_at"])
-        sync_order_write_off(order)
-        record_crm_order_event(
-            order,
-            CrmOrderEvent.ACTION_DELETED,
-            CrmOrderEvent.SOURCE_CRM,
-            request.user,
-            before,
-        )
-        schedule_crm_order_telegram_sync(order.pk)
-        schedule_order_sync(order.pk)
+        with transaction.atomic():
+            order.deleted = True
+            order.save(update_fields=["deleted", "updated_at"])
+            sync_order_write_off(order)
+            record_crm_order_event(
+                order,
+                CrmOrderEvent.ACTION_DELETED,
+                CrmOrderEvent.SOURCE_CRM,
+                request.user,
+                before,
+            )
+            schedule_crm_order_telegram_sync(order.pk)
+            sync_order_delivery(order.pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

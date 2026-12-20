@@ -4,6 +4,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -36,7 +37,8 @@ class SyncOrderTests(TestCase):
         courier = make_courier("courier")
         make_work_day(courier, date(2026, 10, 24))
         order = make_order()
-        sync_order(order.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            sync_order(order.pk)
         task = DeliveryTask.objects.get(order=order)
         self.assertEqual(task.courier_id, courier.id)
         self.assertEqual(task.status, DeliveryTask.STATUS_WAITING)
@@ -70,7 +72,8 @@ class SyncOrderTests(TestCase):
         order = make_order()
         task = assign_order(order.pk, courier.id, manager)
         self.send.reset_mock()
-        unassign_task(task.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            unassign_task(task.pk)
         self.assertFalse(DeliveryTask.objects.filter(order=order).exists())
         order.refresh_from_db()
         self.assertIsNone(order.delivered_by_id)
@@ -124,7 +127,8 @@ class SyncOrderTests(TestCase):
         order = make_order()
         assign_order(order.pk, courier.id, manager)
         self.send.reset_mock()
-        sync_order(order.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            sync_order(order.pk)
         self.send.assert_not_called()
 
     def test_item_change_pushes_sync(self):
@@ -140,7 +144,8 @@ class SyncOrderTests(TestCase):
             quantity=1,
             price=Decimal("120.00"),
         )
-        sync_order(order.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            sync_order(order.pk)
         self.send.assert_called_with(courier.id, {"type": "sync"})
 
     def test_reassign_pushes_both_couriers(self):
@@ -150,7 +155,8 @@ class SyncOrderTests(TestCase):
         order = make_order()
         assign_order(order.pk, first.id, manager)
         self.send.reset_mock()
-        assign_order(order.pk, second.id, manager)
+        with self.captureOnCommitCallbacks(execute=True):
+            assign_order(order.pk, second.id, manager)
         notified = {call.args[0] for call in self.send.call_args_list}
         self.assertEqual(notified, {first.id, second.id})
 
@@ -184,13 +190,41 @@ class SyncOrderTests(TestCase):
 
 class CrmScheduleOrderSyncTests(TestCase):
     def setUp(self):
+        self.send_patcher = patch("delivery.tasks.send_to_user")
+        self.send = self.send_patcher.start()
+        self.addCleanup(self.send_patcher.stop)
         self.client = APIClient()
         self.user = User.objects.create_user(username="editor", password="password")
         grant(self.user, "edit_orders")
         self.client.force_authenticate(user=self.user)
 
+    def test_patch_client_approved_updates_task_before_response(self):
+        courier = make_courier("courier")
+        order = make_order(status=CrmOrder.STATUS_READY)
+        assign_order(order.pk, courier.id, self.user)
+        response = self.client.patch(
+            f"/api/crm/orders/{order.id}/",
+            {"status": CrmOrder.STATUS_CLIENT_APPROVED},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        task = DeliveryTask.objects.get(order=order)
+        self.assertEqual(task.status, DeliveryTask.STATUS_TO_DELIVER)
+
+    def test_fcm_push_sent_only_after_commit(self):
+        courier = make_courier("courier")
+        order = make_order(status=CrmOrder.STATUS_READY)
+        assign_order(order.pk, courier.id, self.user)
+        self.send.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            with transaction.atomic():
+                set_order_status(order.pk, CrmOrder.STATUS_CLIENT_APPROVED, self.user, "crm")
+                self.send.assert_not_called()
+            self.send.assert_not_called()
+        self.send.assert_called_with(courier.id, {"type": "sync"})
+
     def test_create_update_delete_schedule_order_sync(self):
-        with patch("crm.views.schedule_order_sync") as scheduled:
+        with patch("crm.views.sync_order_delivery") as scheduled:
             created = self.client.post(
                 "/api/crm/orders/",
                 {

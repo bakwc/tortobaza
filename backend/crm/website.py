@@ -3,12 +3,13 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils import timezone
 
 from crm.history import record_crm_order_event, snapshot_crm_order
 from crm.models import CrmOrder, CrmOrderEvent, CrmOrderImage, CrmOrderItem, CrmOrderItemModifier
 from crm.late_prep_alerts import schedule_crm_order_telegram_sync
-from delivery.interface import schedule_order_sync
+from delivery.interface import sync_order_delivery
 from inventory.services import sync_order_write_off
 from menu.models import Modifier, TechCard
 from menu.recipes import order_item_errors
@@ -46,58 +47,60 @@ def create_crm_order_from_website_order(order: Order) -> CrmOrder | None:
     filling = filling_for_website_order(order)
     product_names = [_item_label(item) for item in order.items.all()]
     nickname = order.customer_instagram or order.customer_telegram
-    crm_order = CrmOrder.objects.create(
-        date=start.date(),
-        time_start=start.time().replace(second=0, microsecond=0),
-        time_end=end.time().replace(second=0, microsecond=0),
-        when_ready=False,
-        contact=f"{order.customer_name} {order.customer_phone}".strip(),
-        nickname=nickname,
-        delivery_address=_format_address(order),
-        fulfillment_type=order.fulfillment_type,
-        weight=", ".join(weight_parts) if weight_parts else "—",
-        filling=filling if filling is not None else ", ".join(product_names),
-        description=_build_description(order),
-        cake_price=order.total - order.delivery_fee,
-        delivery_price=order.delivery_fee,
-        prepayment=Decimal("0"),
-        is_paid=False,
-        status=CrmOrder.STATUS_UNCONFIRMED,
-        payment_type=_PAYMENT_MAP[order.payment_method],
-        website_order=order,
-    )
-    _copy_product_images(order, crm_order)
-    _create_crm_items(order, crm_order)
-    sync_order_write_off(crm_order)
-    record_crm_order_event(
-        crm_order,
-        CrmOrderEvent.ACTION_CREATED,
-        CrmOrderEvent.SOURCE_WEBSITE,
-        None,
-        None,
-    )
-    schedule_crm_order_telegram_sync(crm_order.pk)
-    schedule_order_sync(crm_order.pk)
+    with transaction.atomic():
+        crm_order = CrmOrder.objects.create(
+            date=start.date(),
+            time_start=start.time().replace(second=0, microsecond=0),
+            time_end=end.time().replace(second=0, microsecond=0),
+            when_ready=False,
+            contact=f"{order.customer_name} {order.customer_phone}".strip(),
+            nickname=nickname,
+            delivery_address=_format_address(order),
+            fulfillment_type=order.fulfillment_type,
+            weight=", ".join(weight_parts) if weight_parts else "—",
+            filling=filling if filling is not None else ", ".join(product_names),
+            description=_build_description(order),
+            cake_price=order.total - order.delivery_fee,
+            delivery_price=order.delivery_fee,
+            prepayment=Decimal("0"),
+            is_paid=False,
+            status=CrmOrder.STATUS_UNCONFIRMED,
+            payment_type=_PAYMENT_MAP[order.payment_method],
+            website_order=order,
+        )
+        _copy_product_images(order, crm_order)
+        _create_crm_items(order, crm_order)
+        sync_order_write_off(crm_order)
+        record_crm_order_event(
+            crm_order,
+            CrmOrderEvent.ACTION_CREATED,
+            CrmOrderEvent.SOURCE_WEBSITE,
+            None,
+            None,
+        )
+        schedule_crm_order_telegram_sync(crm_order.pk)
+        sync_order_delivery(crm_order.pk)
     return crm_order
 
 
 def mark_crm_order_paid_for_website_order(order: Order) -> None:
     if order.environment == Order.ENV_DEV:
         return
-    crm_order = CrmOrder.objects.get(website_order=order)
-    before = snapshot_crm_order(crm_order)
-    crm_order.is_paid = True
-    crm_order.prepayment = crm_order.total_price
-    crm_order.save(update_fields=["is_paid", "prepayment", "updated_at"])
-    record_crm_order_event(
-        crm_order,
-        CrmOrderEvent.ACTION_UPDATED,
-        CrmOrderEvent.SOURCE_WEBSITE,
-        None,
-        before,
-    )
-    schedule_crm_order_telegram_sync(crm_order.pk)
-    schedule_order_sync(crm_order.pk)
+    with transaction.atomic():
+        crm_order = CrmOrder.objects.get(website_order=order)
+        before = snapshot_crm_order(crm_order)
+        crm_order.is_paid = True
+        crm_order.prepayment = crm_order.total_price
+        crm_order.save(update_fields=["is_paid", "prepayment", "updated_at"])
+        record_crm_order_event(
+            crm_order,
+            CrmOrderEvent.ACTION_UPDATED,
+            CrmOrderEvent.SOURCE_WEBSITE,
+            None,
+            before,
+        )
+        schedule_crm_order_telegram_sync(crm_order.pk)
+        sync_order_delivery(crm_order.pk)
 
 
 def sync_website_order_status_from_crm(crm_order: CrmOrder) -> None:

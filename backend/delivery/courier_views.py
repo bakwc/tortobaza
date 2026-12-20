@@ -28,7 +28,6 @@ from delivery.serializers import (
     DeliveryTaskQuerySerializer,
     DeliveryTaskSerializer,
 )
-from delivery.tasks import sync_order
 
 _TB = ZoneInfo("Asia/Tbilisi")
 
@@ -120,7 +119,6 @@ class CourierTaskInDeliveryView(APIView):
                 request.user,
                 CrmOrderEvent.SOURCE_COURIER,
             )
-            sync_order(task.order_id)
             task = _courier_tasks(request.user).get(pk=pk)
         return Response(DeliveryTaskSerializer(task, context={"request": request}).data)
 
@@ -141,7 +139,6 @@ class CourierTaskDeliveredView(APIView):
                 request.user,
                 CrmOrderEvent.SOURCE_COURIER,
             )
-            sync_order(task.order_id)
             task = _courier_tasks(request.user).get(pk=pk)
         return Response(DeliveryTaskSerializer(task, context={"request": request}).data)
 
@@ -162,7 +159,6 @@ class CourierTaskPaymentView(APIView):
                 request.user,
                 CrmOrderEvent.SOURCE_COURIER,
             )
-            sync_order(task.order_id)
             task = _courier_tasks(request.user).get(pk=pk)
         return Response(DeliveryTaskSerializer(task, context={"request": request}).data)
 

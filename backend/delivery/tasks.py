@@ -92,7 +92,7 @@ def courier_payload_hash(task: DeliveryTask, order: CrmOrder) -> str:
 
 
 def _notify(user_id: int) -> None:
-    send_to_user(user_id, {"type": "sync"})
+    transaction.on_commit(lambda: send_to_user(user_id, {"type": "sync"}))
 
 
 def _order_was_assigned(order_id: int) -> bool:

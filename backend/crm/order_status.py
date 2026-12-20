@@ -68,7 +68,7 @@ def set_delivered_by(order_id: int, user_id: int | None) -> None:
 
 
 def set_order_status(order_id: int, status: str, user: User, source: str) -> CrmOrder:
-    from delivery.interface import schedule_order_sync
+    from delivery.interface import sync_order_delivery
 
     with transaction.atomic():
         order = CrmOrder.objects.select_for_update().get(pk=order_id)
@@ -84,13 +84,13 @@ def set_order_status(order_id: int, status: str, user: User, source: str) -> Crm
         )
         sync_website_order_status_from_crm(order)
         schedule_crm_order_telegram_sync(order.pk)
-        schedule_order_sync(order.pk)
+        sync_order_delivery(order.pk)
         sync_order_write_off(order)
         return order
 
 
 def mark_order_paid(order_id: int, payment_type: str, user: User, source: str) -> CrmOrder:
-    from delivery.interface import schedule_order_sync
+    from delivery.interface import sync_order_delivery
 
     with transaction.atomic():
         order = CrmOrder.objects.select_for_update().get(pk=order_id)
@@ -107,6 +107,6 @@ def mark_order_paid(order_id: int, payment_type: str, user: User, source: str) -
         )
         sync_website_order_status_from_crm(order)
         schedule_crm_order_telegram_sync(order.pk)
-        schedule_order_sync(order.pk)
+        sync_order_delivery(order.pk)
         sync_order_write_off(order)
         return order
