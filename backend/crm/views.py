@@ -518,7 +518,7 @@ class CrmOrderNotifyClientView(APIView):
             )
         lat = request.data["lat"]
         lng = request.data["lng"]
-        content = f"Курьер прибыл maps.google.com/?q={lat},{lng} {car_number}"
+        content = f"Курьер прибыл maps.google.com/?q={lat},{lng} машина {car_number}"
         gateway_response = send_sms(destination, content)
         sms = CrmOrderSms.objects.create(
             order=order,

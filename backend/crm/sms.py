@@ -12,7 +12,7 @@ def send_sms(destination: str, content: str) -> str:
         _SEND_URL,
         data={
             "apikey": settings.SENDER_GE_API_KEY,
-            "smsno": 1,
+            "smsno": 2,
             "destination": destination,
             "content": content,
             "priority": 1,

@@ -43,7 +43,7 @@ class CrmOrderSmsApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         send_sms.assert_called_once_with(
             "599875273",
-            "Курьер прибыл maps.google.com/?q=41.7151,44.8271 CW260CW",
+            "Курьер прибыл maps.google.com/?q=41.7151,44.8271 машина CW260CW",
         )
         sms = CrmOrderSms.objects.get(order=self.order)
         self.assertEqual(sms.destination, "599875273")
