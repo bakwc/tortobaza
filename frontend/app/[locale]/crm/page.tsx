@@ -537,6 +537,7 @@ function CrmOrderCard({
   const [courierDialogStatus, setCourierDialogStatus] = useState<CrmOrderStatus | null>(null);
   const notifyMutation = useNotifyCrmOrderClient();
   const [notifyNotice, setNotifyNotice] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
+  const [locating, setLocating] = useState(false);
   const deleteMutation = useDeleteCrmOrder();
   const resolveYandex = useResolveYandexAddress();
   const resolveGoogle = useResolveGoogleAddress();
@@ -597,38 +598,50 @@ function CrmOrderCard({
   };
   const notifyClient = () => {
     setNotifyNotice(null);
-    navigator.geolocation.getCurrentPosition((position) => {
-      notifyMutation.mutate(
-        {
-          id: order.id,
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        },
-        {
-          onSuccess: () => {
-            setNotifyNotice({ tone: "ok", text: t("notifyClientSent") });
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false);
+        notifyMutation.mutate(
+          {
+            id: order.id,
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
           },
-          onError: (error) => {
-            if (error instanceof ApiError) {
-              const parsed = error.parsed<{ detail: string; retry_after: number }>();
-              if (parsed === null) {
-                throw error;
-              }
-              if (error.status === 429) {
-                setNotifyNotice({
-                  tone: "warn",
-                  text: t("notifyClientCooldown", { seconds: parsed.retry_after }),
-                });
+          {
+            onSuccess: () => {
+              setNotifyNotice({ tone: "ok", text: t("notifyClientSent") });
+            },
+            onError: (error) => {
+              if (error instanceof ApiError) {
+                const parsed = error.parsed<{ detail: string; retry_after: number }>();
+                if (parsed === null) {
+                  throw error;
+                }
+                if (error.status === 429) {
+                  setNotifyNotice({
+                    tone: "warn",
+                    text: t("notifyClientCooldown", { seconds: parsed.retry_after }),
+                  });
+                  return;
+                }
+                setNotifyNotice({ tone: "warn", text: parsed.detail });
                 return;
               }
-              setNotifyNotice({ tone: "warn", text: parsed.detail });
-              return;
-            }
-            throw error;
+              throw error;
+            },
           },
-        },
-      );
-    });
+        );
+      },
+      (error) => {
+        setLocating(false);
+        setNotifyNotice({
+          tone: "warn",
+          text: t(error.code === error.PERMISSION_DENIED ? "notifyClientGeoDenied" : "notifyClientGeoFailed"),
+        });
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
   };
   const activeImage = images[activeImageIndex] ?? images[0];
   const addressUrl = extractAddressUrl(order.delivery_address);
@@ -1550,10 +1563,10 @@ function CrmOrderCard({
                   size="lg"
                   variant="outline"
                   onClick={notifyClient}
-                  disabled={notifyMutation.isPending}
+                  disabled={locating || notifyMutation.isPending}
                   className="h-11 flex-1 px-2 font-semibold whitespace-normal leading-tight lg:h-14 lg:px-8 lg:whitespace-nowrap"
                 >
-                  {notifyMutation.isPending ? (
+                  {locating || notifyMutation.isPending ? (
                     <Spinner className="h-5 w-5" />
                   ) : (
                     <span className="flex items-center gap-1 text-xs lg:gap-2 lg:text-sm">

@@ -367,6 +367,8 @@
     "notifyClient": "Notify client",
     "notifyClientSent": "SMS sent",
     "notifyClientCooldown": "SMS already sent, retry in {seconds} sec",
+    "notifyClientGeoDenied": "Location access denied",
+    "notifyClientGeoFailed": "Could not determine location",
     "nextStepReady": "Ready",
     "nextStepClientApproved": "Client approved",
     "nextStepInDelivery": "To delivery",

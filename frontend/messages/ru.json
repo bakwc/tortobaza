@@ -367,6 +367,8 @@
     "notifyClient": "Сообщить клиенту",
     "notifyClientSent": "SMS отправлено",
     "notifyClientCooldown": "SMS уже отправлено, повторить можно через {seconds} сек",
+    "notifyClientGeoDenied": "Нет доступа к геолокации",
+    "notifyClientGeoFailed": "Не удалось определить местоположение",
     "nextStepReady": "Готов",
     "nextStepClientApproved": "Клиент одобрил",
     "nextStepInDelivery": "В доставку",

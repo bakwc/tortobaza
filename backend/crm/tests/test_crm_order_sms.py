@@ -70,6 +70,17 @@ class CrmOrderSmsApiTests(TestCase):
         self.assertEqual(send_sms.call_count, 1)
         self.assertEqual(CrmOrderSms.objects.filter(order=self.order).count(), 1)
 
+    @patch("crm.views.send_sms", side_effect=RuntimeError("gateway down"))
+    def test_failed_send_keeps_reservation_and_blocks_repeat(self, send_sms):
+        with self.assertRaises(RuntimeError):
+            self.notify()
+        sms = CrmOrderSms.objects.get(order=self.order)
+        self.assertEqual(sms.response, "")
+        second = self.notify()
+        self.assertEqual(second.status_code, 429)
+        self.assertEqual(send_sms.call_count, 1)
+        self.assertEqual(CrmOrderSms.objects.filter(order=self.order).count(), 1)
+
     @patch("crm.views.send_sms", return_value="ok")
     def test_rejects_missing_car_number(self, send_sms):
         profile = self.courier.profile

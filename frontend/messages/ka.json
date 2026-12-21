@@ -367,6 +367,8 @@
     "notifyClient": "კლიენტის შეტყობინება",
     "notifyClientSent": "SMS გაიგზავნა",
     "notifyClientCooldown": "SMS უკვე გაიგზავნა, ხელახლა შეიძლება {seconds} წამში",
+    "notifyClientGeoDenied": "გეოლოკაციაზე წვდომა არ არის",
+    "notifyClientGeoFailed": "მდებარეობის განსაზღვრა ვერ მოხერხდა",
     "nextStepReady": "მზადაა",
     "nextStepClientApproved": "კლიენტმა დაამტკიცა",
     "nextStepInDelivery": "მიწოდებაში",

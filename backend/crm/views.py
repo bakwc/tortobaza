@@ -485,20 +485,6 @@ class CrmOrderNotifyClientView(APIView):
                 {"detail": _("Order is not in delivery.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        last = CrmOrderSms.objects.filter(order=order).order_by("-created_at", "-id").first()
-        if last is not None:
-            elapsed = (timezone.now() - last.created_at).total_seconds()
-            if elapsed < 30:
-                retry_after = int(30 - elapsed)
-                if retry_after < 1:
-                    retry_after = 1
-                return Response(
-                    {
-                        "detail": _("SMS already sent recently."),
-                        "retry_after": retry_after,
-                    },
-                    status=status.HTTP_429_TOO_MANY_REQUESTS,
-                )
         if order.delivered_by_id is None:
             return Response(
                 {"detail": _("Courier is not assigned.")},
@@ -519,14 +505,31 @@ class CrmOrderNotifyClientView(APIView):
         lat = request.data["lat"]
         lng = request.data["lng"]
         content = f"Курьер прибыл maps.google.com/?q={lat},{lng} машина {car_number}"
+        with transaction.atomic():
+            last = CrmOrderSms.objects.filter(order=order).order_by("-created_at", "-id").first()
+            if last is not None:
+                elapsed = (timezone.now() - last.created_at).total_seconds()
+                if elapsed < 30:
+                    retry_after = int(30 - elapsed)
+                    if retry_after < 1:
+                        retry_after = 1
+                    return Response(
+                        {
+                            "detail": _("SMS already sent recently."),
+                            "retry_after": retry_after,
+                        },
+                        status=status.HTTP_429_TOO_MANY_REQUESTS,
+                    )
+            sms = CrmOrderSms.objects.create(
+                order=order,
+                sent_by=request.user,
+                destination=destination,
+                content=content,
+                response="",
+            )
         gateway_response = send_sms(destination, content)
-        sms = CrmOrderSms.objects.create(
-            order=order,
-            sent_by=request.user,
-            destination=destination,
-            content=content,
-            response=gateway_response,
-        )
+        sms.response = gateway_response
+        sms.save(update_fields=["response"])
         return Response({"sent_at": sms.created_at})
 
 
