@@ -42,6 +42,7 @@ class EmployeesApiTests(TestCase):
             "skip_late_alerts": False,
             "shift_start_time": "09:00",
             "earliest_arrival_time": "08:00",
+            "car_number": "CW260CW",
             "groups": [],
         }
 
@@ -91,6 +92,7 @@ class EmployeesApiTests(TestCase):
                 "skip_late_alerts": False,
                 "shift_start_time": "09:00",
                 "earliest_arrival_time": "08:00",
+                "car_number": "CW260CW",
                 "groups": [],
             },
         )
@@ -122,6 +124,7 @@ class EmployeesApiTests(TestCase):
         self.assertTrue(profile.in_schedule)
         self.assertEqual(profile.shift_start_time, time(9, 0))
         self.assertEqual(profile.earliest_arrival_time, time(8, 0))
+        self.assertEqual(profile.car_number, "CW260CW")
 
     def test_blank_password_does_not_reset_user_without_profile(self):
         bare = User.objects.create_user(username="bare", password="password", first_name="A")
@@ -139,6 +142,7 @@ class EmployeesApiTests(TestCase):
         self.assertEqual(row["skip_late_alerts"], False)
         self.assertIsNone(row["shift_start_time"])
         self.assertIsNone(row["earliest_arrival_time"])
+        self.assertEqual(row["car_number"], "")
         self.assertNotIn("password", row)
 
         payload = self.payload("")

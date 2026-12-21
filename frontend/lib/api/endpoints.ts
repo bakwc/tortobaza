@@ -66,6 +66,7 @@ import {
   CrmOrderEventSchema,
   CrmOrderReviewSchema,
   CrmOrderSchema,
+  CrmOrderNotifyClientSchema,
   DeliveryCouriersResponseSchema,
   DeliveryTaskSchema,
   DeliveryTasksResponseSchema,
@@ -147,6 +148,7 @@ import {
   type CrmUnconfirmedOrdersResponse,
   type CrmClientOrdersResponse,
   type CrmOrder,
+  type CrmOrderNotifyClient,
   type DeliveryCouriersResponse,
   type DeliveryTask,
   type DeliveryTasksResponse,
@@ -1226,6 +1228,14 @@ export function endpoints(fetcher: Fetcher) {
         method: "POST",
       });
       return parse(CrmOrderSchema, raw);
+    },
+
+    async notifyCrmOrderClient(id: number, body: { lat: number; lng: number }): Promise<CrmOrderNotifyClient> {
+      const raw = await fetcher<unknown>(`/api/crm/orders/${id}/notify-client/`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      return parse(CrmOrderNotifyClientSchema, raw);
     },
 
     async getCrmOrder(id: number): Promise<CrmOrder> {

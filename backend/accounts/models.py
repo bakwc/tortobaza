@@ -52,6 +52,7 @@ class UserProfile(models.Model):
         blank=True,
         verbose_name=_("Earliest possible arrival"),
     )
+    car_number = models.CharField(max_length=32, blank=True, default="", verbose_name=_("Car number"))
 
     class Meta:
         verbose_name = _("Profile")

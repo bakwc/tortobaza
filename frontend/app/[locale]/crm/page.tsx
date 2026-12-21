@@ -16,6 +16,7 @@ import {
   Gift,
   Lock,
   MapPin,
+  MessageSquare,
   Package,
   PackageCheck,
   Pencil,
@@ -57,6 +58,7 @@ import {
   useDeleteCrmOrder,
   useDeliveryCouriers,
   useDeliveryTasks,
+  useNotifyCrmOrderClient,
   usePatchCrmOrder,
   usePatchDeliveryTask,
   useResolveGoogleAddress,
@@ -77,6 +79,7 @@ import {
 } from "@/lib/crmStatus";
 import { formatAed, formatAmount, getTbilisiTodayIsoDate, sortCrmBoardOrders } from "@/lib/format";
 import { resizeImageForUpload } from "@/lib/resizeImage";
+import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 function formatItemWeight(value: string): string {
@@ -532,6 +535,8 @@ function CrmOrderCard({
   const [readyPreviewIndex, setReadyPreviewIndex] = useState(0);
   const [isClientOrdersOpen, setIsClientOrdersOpen] = useState(false);
   const [courierDialogStatus, setCourierDialogStatus] = useState<CrmOrderStatus | null>(null);
+  const notifyMutation = useNotifyCrmOrderClient();
+  const [notifyNotice, setNotifyNotice] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
   const deleteMutation = useDeleteCrmOrder();
   const resolveYandex = useResolveYandexAddress();
   const resolveGoogle = useResolveGoogleAddress();
@@ -589,6 +594,41 @@ function CrmOrderCard({
       return;
     }
     onSetStatus(status);
+  };
+  const notifyClient = () => {
+    setNotifyNotice(null);
+    navigator.geolocation.getCurrentPosition((position) => {
+      notifyMutation.mutate(
+        {
+          id: order.id,
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        },
+        {
+          onSuccess: () => {
+            setNotifyNotice({ tone: "ok", text: t("notifyClientSent") });
+          },
+          onError: (error) => {
+            if (error instanceof ApiError) {
+              const parsed = error.parsed<{ detail: string; retry_after: number }>();
+              if (parsed === null) {
+                throw error;
+              }
+              if (error.status === 429) {
+                setNotifyNotice({
+                  tone: "warn",
+                  text: t("notifyClientCooldown", { seconds: parsed.retry_after }),
+                });
+                return;
+              }
+              setNotifyNotice({ tone: "warn", text: parsed.detail });
+              return;
+            }
+            throw error;
+          },
+        },
+      );
+    });
   };
   const activeImage = images[activeImageIndex] ?? images[0];
   const addressUrl = extractAddressUrl(order.delivery_address);
@@ -1498,6 +1538,30 @@ function CrmOrderCard({
             <div className="flex items-stretch justify-end gap-2 sm:gap-3">
               {confirmBlocked ? (
                 <p className="text-xs text-amber-800">{t("itemsRequiredToConfirm")}</p>
+              ) : null}
+              {notifyNotice ? (
+                <p className={cn("text-xs", notifyNotice.tone === "ok" ? "text-emerald-800" : "text-amber-800")}>
+                  {notifyNotice.text}
+                </p>
+              ) : null}
+              {order.status === "in_delivery" ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  onClick={notifyClient}
+                  disabled={notifyMutation.isPending}
+                  className="h-11 flex-1 px-2 font-semibold whitespace-normal leading-tight lg:h-14 lg:px-8 lg:whitespace-nowrap"
+                >
+                  {notifyMutation.isPending ? (
+                    <Spinner className="h-5 w-5" />
+                  ) : (
+                    <span className="flex items-center gap-1 text-xs lg:gap-2 lg:text-sm">
+                      <MessageSquare className="h-4 w-4 lg:h-5 lg:w-5" />
+                      {t("notifyClient")}
+                    </span>
+                  )}
+                </Button>
               ) : null}
               {nextStatus && NextStepIcon && canSetStatus(nextStatus) ? (
                 <Button

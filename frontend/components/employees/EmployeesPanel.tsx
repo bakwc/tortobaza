@@ -31,6 +31,7 @@ function emptyDraft(): EmployeeBody {
     groups: [],
     is_active_courier: false,
     bark_device_key: "",
+    car_number: "",
     position: "",
     in_schedule: false,
     skip_late_alerts: false,
@@ -58,6 +59,7 @@ function draftFrom(row: Employee): EmployeeBody {
     groups: row.groups,
     is_active_courier: row.is_active_courier,
     bark_device_key: row.bark_device_key,
+    car_number: row.car_number,
     position: row.position,
     in_schedule: row.in_schedule,
     skip_late_alerts: row.skip_late_alerts,
@@ -224,6 +226,7 @@ export function EmployeesPanel() {
                   groups: draft.groups,
                   is_active_courier: draft.is_active_courier,
                   bark_device_key: draft.bark_device_key.trim(),
+                  car_number: draft.car_number.trim(),
                   position: draft.position.trim(),
                   in_schedule: draft.in_schedule,
                   skip_late_alerts: draft.skip_late_alerts,
@@ -307,6 +310,9 @@ export function EmployeesPanel() {
             </Field>
             <Field label={t("bark")}>
               <Input value={draft.bark_device_key} onChange={(event) => setDraft({ ...draft, bark_device_key: event.target.value })} />
+            </Field>
+            <Field label={t("carNumber")}>
+              <Input value={draft.car_number} onChange={(event) => setDraft({ ...draft, car_number: event.target.value })} />
             </Field>
             <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
               <CheckboxField label={t("canLogin")} checked={draft.can_login} onChange={(value) => setDraft({ ...draft, can_login: value })} />

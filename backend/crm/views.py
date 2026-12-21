@@ -72,12 +72,14 @@ from crm.models import (
     CrmOrderEvent,
     CrmOrderReview,
     CrmOrderReadyImage,
+    CrmOrderSms,
     FinancialAccount,
     FinancialTransaction,
     FlowwowWebhookEvent,
     ResolvedGoogleAddress,
 )
 from crm.paypal_link import assign_crm_payment_link
+from crm.sms import recipient_sms_destination, send_sms
 from crm.rent import daily_rent, monthly_rent
 from crm.serializers import (
     AnalyticsMonthQuerySerializer,
@@ -467,6 +469,65 @@ class CrmOrderDetailView(APIView):
             schedule_crm_order_telegram_sync(order.pk)
             sync_order_delivery(order.pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CrmOrderNotifyClientView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, CrmOrderWritePermission]
+
+    def post(self, request, pk: int):
+        order = get_object_or_404(
+            visible_orders(request.user).select_related("delivered_by__profile"),
+            pk=pk,
+        )
+        if order.status != CrmOrder.STATUS_IN_DELIVERY:
+            return Response(
+                {"detail": _("Order is not in delivery.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        last = CrmOrderSms.objects.filter(order=order).order_by("-created_at", "-id").first()
+        if last is not None:
+            elapsed = (timezone.now() - last.created_at).total_seconds()
+            if elapsed < 30:
+                retry_after = int(30 - elapsed)
+                if retry_after < 1:
+                    retry_after = 1
+                return Response(
+                    {
+                        "detail": _("SMS already sent recently."),
+                        "retry_after": retry_after,
+                    },
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+        if order.delivered_by_id is None:
+            return Response(
+                {"detail": _("Courier is not assigned.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        car_number = order.delivered_by.profile.car_number
+        if car_number == "":
+            return Response(
+                {"detail": _("Courier car number is not set.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        destination = recipient_sms_destination(order)
+        if destination is None:
+            return Response(
+                {"detail": _("Recipient phone is missing.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        lat = request.data["lat"]
+        lng = request.data["lng"]
+        content = f"Курьер прибыл maps.google.com/?q={lat},{lng} {car_number}"
+        gateway_response = send_sms(destination, content)
+        sms = CrmOrderSms.objects.create(
+            order=order,
+            sent_by=request.user,
+            destination=destination,
+            content=content,
+            response=gateway_response,
+        )
+        return Response({"sent_at": sms.created_at})
 
 
 class CrmOrderPaymentLinkView(APIView):

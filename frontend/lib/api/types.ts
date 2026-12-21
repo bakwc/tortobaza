@@ -280,6 +280,7 @@ export const EmployeeSchema = z.object({
   is_active_courier: z.boolean(),
   groups: z.array(z.number()),
   bark_device_key: z.string(),
+  car_number: z.string(),
   position: z.string(),
   in_schedule: z.boolean(),
   skip_late_alerts: z.boolean(),
@@ -471,6 +472,10 @@ export const CrmOrderSchema = z.object({
   ready_images: z.array(CrmOrderImageSchema),
   items: z.array(CrmOrderItemSchema),
   food_cost: z.string().optional(),
+});
+
+export const CrmOrderNotifyClientSchema = z.object({
+  sent_at: z.string(),
 });
 
 export const CrmOrderEventChangeSchema = z.object({
@@ -1420,6 +1425,7 @@ export type EmployeeBody = {
   is_active_courier: boolean;
   groups: number[];
   bark_device_key: string;
+  car_number: string;
   position: string;
   in_schedule: boolean;
   skip_late_alerts: boolean;
@@ -1446,6 +1452,7 @@ export type ScheduleFillBody = {
 };
 export type CrmOrderImage = z.infer<typeof CrmOrderImageSchema>;
 export type CrmOrder = z.infer<typeof CrmOrderSchema>;
+export type CrmOrderNotifyClient = z.infer<typeof CrmOrderNotifyClientSchema>;
 export type CrmOrderReview = z.infer<typeof CrmOrderReviewSchema>;
 export type CrmDayOrder = z.infer<typeof CrmDayOrderSchema>;
 export type CrmClientOrderHistory = z.infer<typeof CrmClientOrderHistorySchema>;

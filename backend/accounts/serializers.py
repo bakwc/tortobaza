@@ -24,6 +24,7 @@ PROFILE_FIELDS = (
     "skip_late_alerts",
     "shift_start_time",
     "earliest_arrival_time",
+    "car_number",
 )
 
 
@@ -107,6 +108,7 @@ class EmployeeSerializer(serializers.Serializer):
         format="%H:%M",
         input_formats=["%H:%M", "%H:%M:%S"],
     )
+    car_number = serializers.CharField(max_length=32, allow_blank=True)
 
     def validate(self, attrs):
         if self.instance is None and not attrs.get("password"):
@@ -177,6 +179,7 @@ class EmployeeSerializer(serializers.Serializer):
             skip_late_alerts = False
             shift_start_time = None
             earliest_arrival_time = None
+            car_number = ""
         else:
             hourly_rate = profile.hourly_rate
             monthly_rate = profile.monthly_rate
@@ -192,6 +195,7 @@ class EmployeeSerializer(serializers.Serializer):
             skip_late_alerts = profile.skip_late_alerts
             shift_start_time = profile.shift_start_time
             earliest_arrival_time = profile.earliest_arrival_time
+            car_number = profile.car_number
         return {
             "id": instance.id,
             "username": instance.username,
@@ -215,6 +219,7 @@ class EmployeeSerializer(serializers.Serializer):
             "skip_late_alerts": skip_late_alerts,
             "shift_start_time": self.fields["shift_start_time"].to_representation(shift_start_time),
             "earliest_arrival_time": self.fields["earliest_arrival_time"].to_representation(earliest_arrival_time),
+            "car_number": car_number,
         }
 
     def _apply_profile(self, profile, validated_data):

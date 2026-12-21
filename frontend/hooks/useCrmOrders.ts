@@ -221,6 +221,13 @@ export function usePatchCrmOrder() {
   });
 }
 
+export function useNotifyCrmOrderClient() {
+  return useMutation({
+    mutationFn: ({ id, lat, lng }: { id: number; lat: number; lng: number }) =>
+      api.notifyCrmOrderClient(id, { lat, lng }),
+  });
+}
+
 export function useCreateCrmPaymentLink() {
   const qc = useQueryClient();
   return useMutation({

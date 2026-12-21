@@ -456,6 +456,30 @@ class CrmOrderEvent(models.Model):
         return f"{self.created_at:%Y-%m-%d %H:%M} {self.action} {self.source} order #{self.order_id}"
 
 
+class CrmOrderSms(models.Model):
+    order = models.ForeignKey(CrmOrder, related_name="sms_messages", on_delete=models.CASCADE)
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="crm_order_sms_messages",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    destination = models.CharField(max_length=32)
+    content = models.TextField()
+    response = models.TextField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["order", "created_at"], name="crm_order_sms_order_at"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.created_at:%Y-%m-%d %H:%M} SMS order #{self.order_id}"
+
+
 class ResolvedYandexAddress(models.Model):
     address = models.TextField(unique=True)
     yandex_url = models.TextField()
