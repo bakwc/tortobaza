@@ -36,7 +36,7 @@ class CrmOrderSmsApiTests(TestCase):
     def notify(self):
         return self.client.post(
             f"/api/crm/orders/{self.order.pk}/notify-client/",
-            {"lat": 41.7151, "lng": 44.8271},
+            {"lat": 41.62125412853894, "lng": 41.59096827150203},
             format="json",
         )
 
@@ -46,7 +46,7 @@ class CrmOrderSmsApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         send_sms.assert_called_once_with(
             "599875273",
-            "Курьер прибыл maps.google.com/?q=41.7151,44.8271 машина CW260CW",
+            "Курьер прибыл maps.google.com/?q=41.62125,41.59097 машина CW260CW",
         )
         sms = CrmOrderSms.objects.get(order=self.order)
         self.assertEqual(sms.destination, "599875273")

@@ -502,8 +502,8 @@ class CrmOrderNotifyClientView(APIView):
                 {"detail": _("Recipient phone is missing.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        lat = request.data["lat"]
-        lng = request.data["lng"]
+        lat = round(float(request.data["lat"]), 5)
+        lng = round(float(request.data["lng"]), 5)
         content = f"Курьер прибыл maps.google.com/?q={lat},{lng} машина {car_number}"
         with transaction.atomic():
             last = CrmOrderSms.objects.filter(order=order).order_by("-created_at", "-id").first()
