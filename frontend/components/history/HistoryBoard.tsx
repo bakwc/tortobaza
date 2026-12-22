@@ -19,6 +19,7 @@ const ORDER_FIELDS: Record<string, string> = {
   when_ready: "timeWhenReady",
   contact: "contact",
   is_gift: "gift",
+  is_problem: "problemOrder",
   nickname: "nickname",
   delivery_address: "deliveryAddress",
   fulfillment_type: "fulfillmentLabel",

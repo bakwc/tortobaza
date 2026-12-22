@@ -25,11 +25,17 @@ import { CrmExpenseStats } from "@/components/crm/CrmExpenseStats";
 import { CrmIncomeStats } from "@/components/crm/CrmIncomeStats";
 import { CrmProfitStats } from "@/components/crm/CrmProfitStats";
 import { CrmOrderActionsMenu } from "@/components/crm/CrmOrderActionsMenu";
+import { CrmProblemBadge } from "@/components/crm/CrmProblemBadge";
 import { CrmOrderTimeSlot } from "@/components/crm/CrmOrderTimeSlot";
 import { CrmOverflowMenu } from "@/components/crm/CrmOverflowMenu";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCan, useCanSeeOrderContacts } from "@/hooks/useAuth";
-import { useCrmExpensesByMonth, useCrmOrdersByMonth, useDeleteCrmOrder } from "@/hooks/useCrmOrders";
+import {
+  useCrmExpensesByMonth,
+  useCrmOrdersByMonth,
+  useDeleteCrmOrder,
+  usePatchCrmOrder,
+} from "@/hooks/useCrmOrders";
 import type { CrmDayOrder } from "@/lib/api/types";
 import { CRM_ORDER_STATUS_MESSAGE_KEYS, crmOrderIsDeliveredLike, crmOrderStatusTone } from "@/lib/crmStatus";
 import {
@@ -333,6 +339,7 @@ function CrmMonthOrderRow({ order }: { order: CrmDayOrder }) {
   const thumb = order.images[0];
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const deleteMutation = useDeleteCrmOrder();
+  const problemMutation = usePatchCrmOrder();
   const tone = crmOrderStatusTone(order.status);
 
   return (
@@ -402,6 +409,7 @@ function CrmMonthOrderRow({ order }: { order: CrmDayOrder }) {
           </div>
           <div className="flex min-w-0 items-center gap-1.5">
             <p className="flex min-w-0 flex-1 items-center gap-1 truncate text-xs font-medium text-[var(--ink)] md:text-sm">
+              {order.is_problem ? <CrmProblemBadge /> : null}
               {order.is_gift ? <Gift className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" /> : null}
               {canSeeOrderContacts ? (
                 <span
@@ -492,6 +500,17 @@ function CrmMonthOrderRow({ order }: { order: CrmDayOrder }) {
         orderId={order.id}
         clientToken={order.client_token}
         reviewToken={null}
+        isProblem={order.is_problem}
+        onToggleProblem={
+          canEditOrders
+            ? () => {
+                problemMutation.mutate({
+                  id: order.id,
+                  body: { is_problem: !order.is_problem },
+                });
+              }
+            : null
+        }
         onDelete={
           canEditOrders
             ? () => {

@@ -333,8 +333,24 @@ class Modifier(models.Model):
 
 
 class TechCardCategory(models.Model):
+    REVIEW_KIND_CAKE = "cake"
+    REVIEW_KIND_PIE = "pie"
+    REVIEW_KIND_DESSERT = "dessert"
+    REVIEW_KIND_CHOICES = [
+        (REVIEW_KIND_CAKE, _("Cake")),
+        (REVIEW_KIND_PIE, _("Pie")),
+        (REVIEW_KIND_DESSERT, _("Dessert")),
+    ]
+
     name = models.CharField(max_length=120, unique=True, verbose_name=_("Name"))
     position = models.PositiveIntegerField(default=0, verbose_name=_("Position"))
+    review_kind = models.CharField(
+        max_length=10,
+        choices=REVIEW_KIND_CHOICES,
+        blank=True,
+        default="",
+        verbose_name=_("Review kind"),
+    )
 
     class Meta:
         ordering = ["position", "name"]

@@ -465,6 +465,8 @@
     "deleteError": "Could not delete the order. Please try again.",
     "clientLink": "Client link",
     "reviewLink": "Review link",
+    "problemOrder": "Problem order",
+    "problemResolved": "Problem resolved",
     "clientPageTitle": "Your order",
     "clientOrderNumber": "#{id}",
     "clientStatusUnconfirmed": "Unconfirmed",

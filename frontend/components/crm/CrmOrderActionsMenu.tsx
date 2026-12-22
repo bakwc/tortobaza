@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { FileText, History, Link2, MoreHorizontal, Star, Trash2 } from "lucide-react";
+import { CircleAlert, FileText, History, Link2, MoreHorizontal, Star, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmOrderHistoryDialog } from "@/components/crm/CrmOrderHistoryDialog";
 import { Link } from "@/i18n/navigation";
@@ -11,11 +11,15 @@ export function CrmOrderActionsMenu({
   orderId,
   clientToken,
   reviewToken,
+  isProblem,
+  onToggleProblem,
   onDelete,
 }: {
   orderId: number;
   clientToken: string | null;
   reviewToken: string | null;
+  isProblem: boolean;
+  onToggleProblem: (() => void) | null;
   onDelete: (() => void) | null;
 }) {
   const t = useTranslations("crm");
@@ -81,6 +85,19 @@ export function CrmOrderActionsMenu({
             <FileText className="h-4 w-4" />
             {t("invoice")}
           </Link>
+          {onToggleProblem ? (
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-[var(--ink)] hover:bg-[var(--cream)]"
+              onClick={() => {
+                setOpen(false);
+                onToggleProblem();
+              }}
+            >
+              <CircleAlert className="h-4 w-4 text-red-600" />
+              {isProblem ? t("problemResolved") : t("problemOrder")}
+            </button>
+          ) : null}
           {onDelete ? (
             <button
               type="button"

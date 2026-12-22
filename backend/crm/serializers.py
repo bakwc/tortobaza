@@ -443,6 +443,7 @@ class CrmOrderSerializer(serializers.ModelSerializer):
             "when_ready",
             "contact",
             "is_gift",
+            "is_problem",
             "phones",
             "nickname",
             "delivery_address",
@@ -714,7 +715,7 @@ class CrmOrderUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CrmOrder
-        fields = ["status", "is_paid", "take_in_work", "payment_type", "ready_images", "courier_id"]
+        fields = ["status", "is_paid", "is_problem", "take_in_work", "payment_type", "ready_images", "courier_id"]
 
     def validate(self, attrs):
         if self.instance is not None and self.instance.status == CrmOrder.STATUS_UNCONFIRMED:

@@ -13,6 +13,7 @@ TRACKED_FIELDS = (
     "when_ready",
     "contact",
     "is_gift",
+    "is_problem",
     "nickname",
     "delivery_address",
     "fulfillment_type",

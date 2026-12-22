@@ -465,6 +465,8 @@
     "deleteError": "Не удалось удалить заказ. Попробуйте ещё раз.",
     "clientLink": "Ссылка для клиента",
     "reviewLink": "Ссылка на оценку",
+    "problemOrder": "Проблемный заказ",
+    "problemResolved": "Проблема решена",
     "clientPageTitle": "Ваш заказ",
     "clientOrderNumber": "№ {id}",
     "clientStatusUnconfirmed": "Не подтвержденный",

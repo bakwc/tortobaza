@@ -465,6 +465,8 @@
     "deleteError": "შეკვეთის წაშლა ვერ მოხერხდა. სცადეთ ხელახლა.",
     "clientLink": "ბმული კლიენტისთვის",
     "reviewLink": "შეფასების ბმული",
+    "problemOrder": "პრობლემური შეკვეთა",
+    "problemResolved": "პრობლემა მოგვარებულია",
     "clientPageTitle": "თქვენი შეკვეთა",
     "clientOrderNumber": "№ {id}",
     "clientStatusUnconfirmed": "დაუდასტურებელი",

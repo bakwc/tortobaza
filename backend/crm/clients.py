@@ -256,6 +256,7 @@ def backfill_clients() -> None:
     for order in crm_models.CrmOrder.objects.order_by("date", "id").defer(
         "review_token",
         "ready_photos_caption_key",
+        "is_problem",
     ):
         attach_order_to_client(order)
 

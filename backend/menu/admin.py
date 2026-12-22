@@ -131,8 +131,8 @@ class TechCardModifierLineInline(admin.TabularInline):
 
 @admin.register(TechCardCategory)
 class TechCardCategoryAdmin(admin.ModelAdmin):
-    list_display = ["name", "position"]
-    list_editable = ["position"]
+    list_display = ["name", "position", "review_kind"]
+    list_editable = ["position", "review_kind"]
     search_fields = ["name"]
 
 

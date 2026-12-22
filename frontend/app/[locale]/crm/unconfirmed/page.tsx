@@ -8,11 +8,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { CrmAuthGate } from "@/components/crm/CrmAuthGate";
 import { CrmDeleteOrderDialog } from "@/components/crm/CrmDeleteOrderDialog";
 import { CrmOrderActionsMenu } from "@/components/crm/CrmOrderActionsMenu";
+import { CrmProblemBadge } from "@/components/crm/CrmProblemBadge";
 import { CrmOrderTimeSlot } from "@/components/crm/CrmOrderTimeSlot";
 import { CrmOverflowMenu } from "@/components/crm/CrmOverflowMenu";
 import { Link } from "@/i18n/navigation";
 import { useCan, useCanSeeOrderContacts } from "@/hooks/useAuth";
-import { useCrmUnconfirmedOrders, useDeleteCrmOrder } from "@/hooks/useCrmOrders";
+import { useCrmUnconfirmedOrders, useDeleteCrmOrder, usePatchCrmOrder } from "@/hooks/useCrmOrders";
 import type { CrmOrder } from "@/lib/api/types";
 import { CRM_ORDER_STATUS_MESSAGE_KEYS, crmOrderStatusTone } from "@/lib/crmStatus";
 import {
@@ -144,6 +145,7 @@ function CrmUnconfirmedOrderRow({ order }: { order: CrmOrder }) {
   const thumb = order.images[0];
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const deleteMutation = useDeleteCrmOrder();
+  const problemMutation = usePatchCrmOrder();
   const tone = crmOrderStatusTone(order.status);
 
   return (
@@ -213,6 +215,7 @@ function CrmUnconfirmedOrderRow({ order }: { order: CrmOrder }) {
           </div>
           <div className="flex min-w-0 items-center gap-1.5">
             <p className="flex min-w-0 flex-1 items-center gap-1 truncate text-xs font-medium text-[var(--ink)] md:text-sm">
+              {order.is_problem ? <CrmProblemBadge /> : null}
               {order.is_gift ? <Gift className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" /> : null}
               {canSeeOrderContacts ? (
                 <span
@@ -295,6 +298,17 @@ function CrmUnconfirmedOrderRow({ order }: { order: CrmOrder }) {
         orderId={order.id}
         clientToken={order.client_token}
         reviewToken={null}
+        isProblem={order.is_problem}
+        onToggleProblem={
+          canEditOrders
+            ? () => {
+                problemMutation.mutate({
+                  id: order.id,
+                  body: { is_problem: !order.is_problem },
+                });
+              }
+            : null
+        }
         onDelete={
           canEditOrders
             ? () => {

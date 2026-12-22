@@ -15,6 +15,7 @@ from crm.morning_arrival_alerts import notify_morning_arrival
 from crm.cash_transactions import sync_cash_paid_order_transactions
 from crm.paypal_order_links import sync_paypal_order_links
 from crm.paypal_transactions import sync_paypal_transactions
+from crm.review_sms import send_due_review_sms
 from crm.flowwow import sync_flowwow_orders
 from crm.flowwow_catalog import sync_flowwow_catalog_if_stale
 from crm.flowwow_bog_transfers import sync_flowwow_bog_transfers
@@ -250,6 +251,7 @@ class Command(BaseCommand):
         notify_courier_departures(timezone.now())
         notify_late_preps(timezone.now())
         notify_morning_arrival(timezone.now())
+        send_due_review_sms(timezone.now())
         backup_database(now)
         sync_telegram_channels()
         classify_leads("telegram", False)

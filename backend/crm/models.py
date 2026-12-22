@@ -117,6 +117,7 @@ class CrmOrder(models.Model):
     when_ready = models.BooleanField(default=False, verbose_name=_("When ready"))
     contact = models.TextField(verbose_name=_("Contact"))
     is_gift = models.BooleanField(default=False, verbose_name=_("Gift"))
+    is_problem = models.BooleanField(default=False, verbose_name=_("Problem order"))
     nickname = models.CharField(max_length=100, blank=True, verbose_name=_("Nickname"))
     phones = models.JSONField(default=list, verbose_name=_("Phones"))
     client = models.ForeignKey(
@@ -468,12 +469,20 @@ class CrmOrderSms(models.Model):
     destination = models.CharField(max_length=32)
     content = models.TextField()
     response = models.TextField()
+    review_requested = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [
             models.Index(fields=["order", "created_at"], name="crm_order_sms_order_at"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order"],
+                condition=models.Q(review_requested=True),
+                name="uniq_crm_order_sms_review_requested",
+            ),
         ]
 
     def __str__(self) -> str:

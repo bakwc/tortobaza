@@ -439,6 +439,7 @@ export const CrmOrderSchema = z.object({
   when_ready: z.boolean(),
   contact: z.string(),
   is_gift: z.boolean(),
+  is_problem: z.boolean(),
   phones: z.array(CrmPhoneSchema),
   nickname: z.string(),
   delivery_address: z.string(),
@@ -1541,6 +1542,7 @@ export type CrmOrderStatus = CrmOrder["status"];
 export type UpdateCrmOrderBody = {
   status?: CrmOrderStatus;
   is_paid?: boolean;
+  is_problem?: boolean;
   take_in_work?: boolean;
   payment_type?: CrmOrderPaymentType;
   courier_id?: number;
