@@ -58,7 +58,7 @@ def review_sms_content(order: CrmOrder) -> str:
             continue
         if item.tech_card.category.review_kind:
             kinds.add(item.tech_card.category.review_kind)
-    link = f"{settings.SITE_URL}/r/{order.review_token}"
+    link = f"{settings.SITE_URL.removeprefix('https://')}/r/{order.review_token}"
     for kind in _KIND_PRIORITY:
         if kind in kinds:
             return f"Здравствуйте! Как вам {_KIND_WORDS[kind]}? Оцените заказ: {link}"
