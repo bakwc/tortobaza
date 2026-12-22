@@ -1,7 +1,9 @@
 import requests
 from django.conf import settings
+from django.db import transaction
 
-from crm.models import CrmOrder
+from accounts.models import UserProfile
+from crm.models import CrmOrder, CrmOrderSms
 
 _SEND_URL = "https://sender.ge/api/send.php"
 _TIMEOUT = 10
@@ -36,3 +38,29 @@ def recipient_sms_destination(order: CrmOrder) -> str | None:
     if chosen.startswith("995"):
         return chosen[3:]
     return chosen
+
+
+def schedule_in_delivery_sms(order: CrmOrder) -> None:
+    destination = recipient_sms_destination(order)
+    phone = (
+        UserProfile.objects.filter(user_id=order.delivered_by_id)
+        .values_list("phone", flat=True)
+        .first()
+    )
+    if destination is None or phone is None or phone == "":
+        return
+    content = f"Ваш заказ доставляется, телефон курьера {phone}"
+
+    def send() -> None:
+        sms = CrmOrderSms.objects.create(
+            order=order,
+            sent_by=None,
+            destination=destination,
+            content=content,
+            response="",
+        )
+        gateway_response = send_sms(destination, content)
+        sms.response = gateway_response
+        sms.save(update_fields=["response"])
+
+    transaction.on_commit(send)

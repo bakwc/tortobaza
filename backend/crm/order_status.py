@@ -7,6 +7,7 @@ from crm.flowwow import sync_flowwow_order_status_from_crm
 from crm.history import record_crm_order_event, snapshot_crm_order
 from crm.late_prep_alerts import schedule_crm_order_telegram_sync
 from crm.models import CrmOrder, CrmOrderEvent
+from crm.sms import schedule_in_delivery_sms
 from crm.website import sync_website_order_status_from_crm
 from inventory.services import sync_order_write_off
 
@@ -35,6 +36,8 @@ def apply_order_status(order: CrmOrder, status: str, user: User) -> None:
                     order.delivered_by = user
                 else:
                     raise ValidationError({"status": "Courier is required."})
+            if previous_status != CrmOrder.STATUS_IN_DELIVERY:
+                schedule_in_delivery_sms(order)
         elif status in (CrmOrder.STATUS_DELIVERED, CrmOrder.STATUS_EATEN_BY_OPOSSUMS):
             if order.delivered_by_id is None:
                 order.delivered_by = user
