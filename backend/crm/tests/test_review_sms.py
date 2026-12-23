@@ -103,7 +103,7 @@ class ReviewSmsTests(TestCase):
         send_sms = self._send(_at(19, 0))
         send_sms.assert_called_once_with(
             "599875273",
-            f"Здравствуйте! Как вам торт? Оцените заказ: sweet-chill.ge/r/{order.review_token}",
+            f"Как вам торт? Оцените заказ: http://sweet-chill.ge/r/{order.review_token}",
         )
         sms = CrmOrderSms.objects.get(order=order)
         self.assertTrue(sms.review_requested)
@@ -126,7 +126,7 @@ class ReviewSmsTests(TestCase):
         send_sms = self._send(_at(12, 10, day=23))
         send_sms.assert_called_once_with(
             "555111222",
-            f"Здравствуйте! Оцените заказ: sweet-chill.ge/r/{order.review_token}",
+            f"Оцените пожалуйста заказ: http://sweet-chill.ge/r/{order.review_token}",
         )
 
     def test_pickup_uses_same_schedule(self):
@@ -141,7 +141,7 @@ class ReviewSmsTests(TestCase):
         send_sms = self._send(_at(19, 0))
         send_sms.assert_called_once_with(
             "555111222",
-            f"Здравствуйте! Оцените заказ: sweet-chill.ge/r/{order.review_token}",
+            f"Оцените пожалуйста заказ: http://sweet-chill.ge/r/{order.review_token}",
         )
 
     def test_gift_without_sender_is_skipped(self):
@@ -280,19 +280,19 @@ class ReviewSmsTests(TestCase):
         contents = {call.args[0]: call.args[1] for call in send_sms.call_args_list}
         self.assertEqual(
             contents["599875273"],
-            f"Здравствуйте! Как вам пирог? Оцените заказ: sweet-chill.ge/r/{pie_order.review_token}",
+            f"Как вам пирог? Оцените заказ: http://sweet-chill.ge/r/{pie_order.review_token}",
         )
         self.assertEqual(
             contents["599000002"],
-            f"Здравствуйте! Как вам десерт? Оцените заказ: sweet-chill.ge/r/{dessert_order.review_token}",
+            f"Как вам десерт? Оцените заказ: http://sweet-chill.ge/r/{dessert_order.review_token}",
         )
         self.assertEqual(
             contents["599000003"],
-            f"Здравствуйте! Как вам торт? Оцените заказ: sweet-chill.ge/r/{mixed.review_token}",
+            f"Как вам торт? Оцените заказ: http://sweet-chill.ge/r/{mixed.review_token}",
         )
         self.assertEqual(
             contents["599000004"],
-            f"Здравствуйте! Оцените заказ: sweet-chill.ge/r/{other.review_token}",
+            f"Оцените пожалуйста заказ: http://sweet-chill.ge/r/{other.review_token}",
         )
 
 
