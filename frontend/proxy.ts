@@ -15,7 +15,7 @@ export default function proxy(request: NextRequest) {
 
   if (!localeMatch) {
     if (pathname.startsWith("/r/")) {
-      return handleI18nRouting(request);
+      return NextResponse.redirect(new URL(`/ru${pathname}`, request.url), 308);
     }
     const destination =
       pathname === "/"
