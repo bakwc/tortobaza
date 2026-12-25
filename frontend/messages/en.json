@@ -293,6 +293,7 @@
     "paymentBog": "BOG Transfer",
     "paymentTbank": "T-Bank Transfer",
     "paymentFlowwow": "Flowwow",
+    "paymentWolt": "Wolt",
     "paymentCrypto": "Cryptocurrency",
     "paymentPaypal": "PayPal",
     "paymentOnline": "Online on website",
@@ -512,6 +513,7 @@
     "historyFieldDeliveredBy": "Delivered by",
     "historyFieldWebsiteOrder": "Website order",
     "historyFieldFlowwowOrder": "Flowwow order",
+    "historyFieldWoltOrder": "Wolt order",
     "historyFieldDeleted": "Deleted",
     "historyYes": "Yes",
     "historyNo": "No",
@@ -1157,6 +1159,7 @@
       "bog": "BOG Transfer",
       "tbank": "T-Bank Transfer",
       "flowwow": "Flowwow",
+      "wolt": "Wolt",
       "crypto": "Cryptocurrency",
       "paypal": "PayPal",
       "online": "Online on website"

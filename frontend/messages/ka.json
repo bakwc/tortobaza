@@ -293,6 +293,7 @@
     "paymentBog": "BOG Transfer",
     "paymentTbank": "T-Bank Transfer",
     "paymentFlowwow": "Flowwow",
+    "paymentWolt": "Wolt",
     "paymentCrypto": "კრიპტოვალუტა",
     "paymentPaypal": "PayPal",
     "paymentOnline": "ონლაინ საიტზე",
@@ -512,6 +513,7 @@
     "historyFieldDeliveredBy": "მიაწოდა",
     "historyFieldWebsiteOrder": "საიტის შეკვეთა",
     "historyFieldFlowwowOrder": "Flowwow შეკვეთა",
+    "historyFieldWoltOrder": "Wolt შეკვეთა",
     "historyFieldDeleted": "წაშლილია",
     "historyYes": "დიახ",
     "historyNo": "არა",
@@ -1157,6 +1159,7 @@
       "bog": "BOG გადარიცხვა",
       "tbank": "T-Bank გადარიცხვა",
       "flowwow": "Flowwow",
+      "wolt": "Wolt",
       "crypto": "კრიპტოვალუტა",
       "paypal": "PayPal",
       "online": "ონლაინ საიტზე"

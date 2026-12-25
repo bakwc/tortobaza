@@ -95,6 +95,7 @@ class CrmOrder(models.Model):
     PAYMENT_BOG = "bog"
     PAYMENT_TBANK = "tbank"
     PAYMENT_FLOWWOW = "flowwow"
+    PAYMENT_WOLT = "wolt"
     PAYMENT_CRYPTO = "crypto"
     PAYMENT_PAYPAL = "paypal"
     PAYMENT_ONLINE = "online"
@@ -106,6 +107,7 @@ class CrmOrder(models.Model):
         (PAYMENT_BOG, _("BOG Transfer")),
         (PAYMENT_TBANK, _("T-Bank Transfer")),
         (PAYMENT_FLOWWOW, _("Flowwow")),
+        (PAYMENT_WOLT, _("Wolt")),
         (PAYMENT_CRYPTO, _("Cryptocurrency")),
         (PAYMENT_PAYPAL, _("PayPal")),
         (PAYMENT_ONLINE, _("Online on website")),
@@ -241,6 +243,7 @@ class CrmOrder(models.Model):
         verbose_name=_("Website order"),
     )
     flowwow_order_id = models.IntegerField(unique=True, null=True, blank=True, verbose_name=_("Flowwow order id"))
+    wolt_order_id = models.IntegerField(unique=True, null=True, blank=True, verbose_name=_("Wolt order id"))
     flowwow_synced_description = models.TextField(
         blank=True,
         default="",
@@ -382,7 +385,7 @@ class CrmOrder(models.Model):
         super().save(*args, **kwargs)
         if address_changed:
             DeliveryRouteResolveFailure.objects.filter(order_id=self.pk).delete()
-        should_attach = (
+        should_attach = self.wolt_order_id is None and (
             update_fields is None
             or "contact" in update_fields
             or "nickname" in update_fields
@@ -793,6 +796,39 @@ class FlowwowFilling(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+class WoltProduct(models.Model):
+    name = models.CharField(max_length=500, unique=True, verbose_name=_("Name"))
+    tech_card = models.ForeignKey(
+        "menu.TechCard",
+        related_name="wolt_products",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=_("Tech card"),
+    )
+    weight_kg = models.DecimalField(
+        max_digits=6,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        verbose_name=_("Weight, kg"),
+    )
+    modifiers = models.ManyToManyField(
+        "menu.Modifier",
+        blank=True,
+        related_name="wolt_products",
+        verbose_name=_("Modifiers"),
+    )
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("Wolt product")
+        verbose_name_plural = _("Wolt products")
+
+    def __str__(self) -> str:
+        return self.name
 
 
 class FinancialAccount(models.Model):

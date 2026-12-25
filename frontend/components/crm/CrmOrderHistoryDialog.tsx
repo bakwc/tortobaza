@@ -35,6 +35,7 @@ const HISTORY_FIELDS = [
   "payment_date",
   "website_order_id",
   "flowwow_order_id",
+  "wolt_order_id",
   "deleted",
   "images",
 ] as const;
@@ -66,6 +67,7 @@ const HISTORY_FIELD_KEYS = {
   payment_date: "paymentDate",
   website_order_id: "historyFieldWebsiteOrder",
   flowwow_order_id: "historyFieldFlowwowOrder",
+  wolt_order_id: "historyFieldWoltOrder",
   deleted: "historyFieldDeleted",
   images: "imagesSection",
 } as const;
@@ -126,6 +128,7 @@ function paymentTypeLabel(type: string, t: (key: string) => string): string {
   if (type === "bog") return t("paymentBog");
   if (type === "tbank") return t("paymentTbank");
   if (type === "flowwow") return t("paymentFlowwow");
+  if (type === "wolt") return t("paymentWolt");
   if (type === "crypto") return t("paymentCrypto");
   if (type === "paypal") return t("paymentPaypal");
   if (type === "online") return t("paymentOnline");

@@ -39,6 +39,7 @@ const ORDER_FIELDS: Record<string, string> = {
   payment_date: "paymentDate",
   website_order_id: "historyFieldWebsiteOrder",
   flowwow_order_id: "historyFieldFlowwowOrder",
+  wolt_order_id: "historyFieldWoltOrder",
   deleted: "historyFieldDeleted",
   images: "imagesSection",
 };

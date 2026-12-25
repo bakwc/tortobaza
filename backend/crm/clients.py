@@ -257,6 +257,7 @@ def backfill_clients() -> None:
         "review_token",
         "ready_photos_caption_key",
         "is_problem",
+        "wolt_order_id",
     ):
         attach_order_to_client(order)
 

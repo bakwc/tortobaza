@@ -293,6 +293,7 @@
     "paymentBog": "Перевод BOG",
     "paymentTbank": "Перевод T-Bank",
     "paymentFlowwow": "Flowwow",
+    "paymentWolt": "Wolt",
     "paymentCrypto": "Криптовалюта",
     "paymentPaypal": "PayPal",
     "paymentOnline": "Онлайн на сайте",
@@ -512,6 +513,7 @@
     "historyFieldDeliveredBy": "Доставил",
     "historyFieldWebsiteOrder": "Заказ с сайта",
     "historyFieldFlowwowOrder": "Заказ Flowwow",
+    "historyFieldWoltOrder": "Заказ Wolt",
     "historyFieldDeleted": "Удалён",
     "historyYes": "Да",
     "historyNo": "Нет",
@@ -1157,6 +1159,7 @@
       "bog": "Перевод BOG",
       "tbank": "Перевод T-Bank",
       "flowwow": "Flowwow",
+      "wolt": "Wolt",
       "crypto": "Криптовалюта",
       "paypal": "PayPal",
       "online": "Онлайн на сайте"

@@ -464,7 +464,7 @@ export const CrmOrderSchema = z.object({
   delivery_price: z.string().nullable(),
   prepayment: z.string().nullable(),
   is_paid: z.boolean(),
-  payment_type: z.enum(["unknown", "cash", "terminal", "tbc", "bog", "tbank", "flowwow", "crypto", "paypal", "online"]).nullable(),
+  payment_type: z.enum(["unknown", "cash", "terminal", "tbc", "bog", "tbank", "flowwow", "wolt", "crypto", "paypal", "online"]).nullable(),
   payment_date: z.string().nullable(),
   payment_url: z.string().nullable(),
   created_at: z.string(),
@@ -745,7 +745,7 @@ export const AnalyticsOverviewChannelSchema = z.object({
 });
 
 export const AnalyticsOverviewPaymentSchema = z.object({
-  type: z.enum(["unknown", "cash", "terminal", "tbc", "bog", "tbank", "flowwow", "crypto", "paypal", "online"]),
+  type: z.enum(["unknown", "cash", "terminal", "tbc", "bog", "tbank", "flowwow", "wolt", "crypto", "paypal", "online"]),
   orders: z.number(),
   revenue: z.string(),
 });
@@ -1285,6 +1285,7 @@ export const FinanceOrderLinkSchema = z.object({
     "bog",
     "tbank",
     "flowwow",
+    "wolt",
     "crypto",
     "paypal",
     "online",
@@ -1364,7 +1365,7 @@ export const CrmClientOrderSchema = z.object({
   delivery_price: z.string(),
   prepayment: z.string(),
   is_paid: z.boolean(),
-  payment_type: z.enum(["unknown", "cash", "terminal", "tbc", "bog", "tbank", "flowwow", "crypto", "paypal", "online"]),
+  payment_type: z.enum(["unknown", "cash", "terminal", "tbc", "bog", "tbank", "flowwow", "wolt", "crypto", "paypal", "online"]),
   images: z.array(CrmOrderImageSchema),
   google_maps_url: z.string().nullable(),
 });

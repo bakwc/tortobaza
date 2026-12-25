@@ -3,8 +3,10 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.forms.models import BaseInlineFormSet
 from django.shortcuts import redirect
+from django.template.defaultfilters import linebreaksbr
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from accounts.permissions import can_set_order_status
@@ -41,6 +43,7 @@ from crm.models import (
     TelegramNumberCheck,
     WhatsAppGetNewQr,
     WhatsAppNumberCheck,
+    WoltProduct,
 )
 from accounts.permissions import can_set_order_status
 from crm.serializers import confirmation_blocked_by_saved_items
@@ -50,6 +53,7 @@ from delivery.interface import sync_order_delivery
 from crm.telegram_channels import refresh_keyword_matches
 from crm.telegram_user import resolve_phone
 from crm.website import sync_website_order_status_from_crm
+from crm.wolt_statement import import_wolt_statement
 from orders.email import schedule_order_confirmed_email
 from crm.whatsapp import check_number, get_new_qr
 from inventory.services import sync_order_write_off
@@ -274,9 +278,20 @@ class CrmOrderAdmin(admin.ModelAdmin):
     ]
     list_display_links = ["id", "date"]
     list_filter = ["date", "fulfillment_type", "status", "is_paid", "payment_type", "deleted"]
-    search_fields = ["id", "contact", "nickname", "delivery_address", "filling", "description", "internal_description", "weight"]
+    search_fields = [
+        "id",
+        "contact",
+        "nickname",
+        "delivery_address",
+        "filling",
+        "description",
+        "internal_description",
+        "weight",
+        "wolt_order_id",
+    ]
     date_hierarchy = "date"
     inlines = [CrmOrderImageInline]
+    change_list_template = "admin/crm/crmorder/change_list.html"
     readonly_fields = [
         "id",
         "created_at",
@@ -289,7 +304,62 @@ class CrmOrderAdmin(admin.ModelAdmin):
         "telegram_posted_time_end",
         "telegram_posted_when_ready",
         "telegram_posted_items",
+        "wolt_order_id",
     ]
+
+    def get_urls(self):
+        urls = [
+            path(
+                "upload-wolt/",
+                self.admin_site.admin_view(self.upload_wolt_view),
+                name="crm_crmorder_upload_wolt",
+            ),
+        ]
+        return urls + super().get_urls()
+
+    def upload_wolt_view(self, request):
+        request.current_app = self.admin_site.name
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+        if request.method == "POST":
+            form = BogStatementUploadForm(request.POST, request.FILES)
+            if form.is_valid():
+                result = import_wolt_statement(form.cleaned_data["file"], request.user)
+                if result.error:
+                    self.message_user(
+                        request,
+                        format_html(
+                            '{} <a href="{}">{}</a>',
+                            linebreaksbr(result.error),
+                            reverse(f"{self.admin_site.name}:crm_woltproduct_changelist"),
+                            _("Wolt products"),
+                        ),
+                        level=messages.ERROR,
+                    )
+                else:
+                    self.message_user(
+                        request,
+                        _("Imported %(created)s orders, skipped %(skipped)s existing, %(rejected)s rejected.")
+                        % {
+                            "created": result.created,
+                            "skipped": result.skipped,
+                            "rejected": result.rejected,
+                        },
+                    )
+                    return redirect(f"{self.admin_site.name}:crm_crmorder_changelist")
+        else:
+            form = BogStatementUploadForm()
+        context = {
+            **self.admin_site.each_context(request),
+            "form": form,
+            "opts": self.model._meta,
+            "title": _("Upload Wolt statement"),
+        }
+        return TemplateResponse(
+            request,
+            "admin/crm/financialtransaction/upload_bog.html",
+            context,
+        )
     fieldsets = (
         (
             _("Schedule"),
@@ -335,7 +405,7 @@ class CrmOrderAdmin(admin.ModelAdmin):
         (
             _("Metadata"),
             {
-                "fields": ("id", "deleted", "created_at", "updated_at"),
+                "fields": ("id", "wolt_order_id", "deleted", "created_at", "updated_at"),
                 "classes": ("collapse",),
             },
         ),
@@ -453,6 +523,15 @@ class FlowwowSubcategoryTechCardAdmin(admin.ModelAdmin):
     @admin.display(description=_("Subcategory"))
     def subcategory_name(self, obj: FlowwowSubcategoryTechCard) -> str:
         return str(FlowwowSubcategory.objects.get(sub_category_id=obj.sub_category_id))
+
+
+@admin.register(WoltProduct)
+class WoltProductAdmin(admin.ModelAdmin):
+    list_display = ["name", "tech_card", "weight_kg"]
+    list_filter = [TechCardAssignedFilter]
+    search_fields = ["name"]
+    autocomplete_fields = ["tech_card"]
+    filter_horizontal = ["modifiers"]
 
 
 @admin.register(FlowwowFilling)

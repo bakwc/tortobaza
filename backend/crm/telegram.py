@@ -37,6 +37,7 @@ _PAYMENT_LABELS = {
     CrmOrder.PAYMENT_BOG: "BOG",
     CrmOrder.PAYMENT_TBANK: "T-Bank",
     CrmOrder.PAYMENT_FLOWWOW: "Flowwow",
+    CrmOrder.PAYMENT_WOLT: "Wolt",
     CrmOrder.PAYMENT_CRYPTO: "Криптовалюта",
     CrmOrder.PAYMENT_PAYPAL: "PayPal",
     CrmOrder.PAYMENT_ONLINE: "Онлайн на сайте",

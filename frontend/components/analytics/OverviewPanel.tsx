@@ -31,6 +31,7 @@ const PAYMENT_LABELS: Record<AnalyticsOverviewPayment["type"], string> = {
   bog: "paymentTypes.bog",
   tbank: "paymentTypes.tbank",
   flowwow: "paymentTypes.flowwow",
+  wolt: "paymentTypes.wolt",
   crypto: "paymentTypes.crypto",
   paypal: "paymentTypes.paypal",
   online: "paymentTypes.online",

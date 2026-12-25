@@ -33,6 +33,7 @@ TRACKED_FIELDS = (
     "payment_date",
     "website_order_id",
     "flowwow_order_id",
+    "wolt_order_id",
     "deleted",
 )
 

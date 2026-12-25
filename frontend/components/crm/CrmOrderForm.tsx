@@ -364,6 +364,7 @@ export function CrmOrderForm(
     { value: "bog", label: t("paymentBog") },
     { value: "tbank", label: t("paymentTbank") },
     { value: "flowwow", label: t("paymentFlowwow") },
+    { value: "wolt", label: t("paymentWolt") },
     { value: "crypto", label: t("paymentCrypto") },
     { value: "paypal", label: t("paymentPaypal") },
     { value: "online", label: t("paymentOnline") },

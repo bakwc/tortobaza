@@ -1524,3 +1524,60 @@ msgstr "Каталог: просмотр"
 
 msgid "Catalog: edit"
 msgstr "Каталог: редактирование"
+
+msgid "Wolt"
+msgstr "Wolt"
+
+msgid "Wolt order id"
+msgstr "ID заказа Wolt"
+
+msgid "Wolt product"
+msgstr "Товар Wolt"
+
+msgid "Wolt products"
+msgstr "Товары Wolt"
+
+msgid "Upload Wolt statement"
+msgstr "Загрузить выписку Wolt"
+
+#, python-format
+msgid ""
+"Imported %(created)s orders, skipped %(skipped)s existing, %(rejected)s "
+"rejected."
+msgstr "Импортировано заказов: %(created)s, пропущено уже загруженных: %(skipped)s, отклонённых Wolt: %(rejected)s."
+
+#, python-format
+msgid "Wolt items without a tech card: %(items)s"
+msgstr "Позиции Wolt без техкарты: %(items)s"
+
+#, python-format
+msgid "Row %(row_number)s: unknown delivery status %(status)s"
+msgstr "Строка %(row_number)s: неизвестный статус доставки %(status)s"
+
+#, python-format
+msgid "Row %(row_number)s: invalid order number"
+msgstr "Строка %(row_number)s: неверный номер заказа"
+
+#, python-format
+msgid "Row %(row_number)s: invalid delivery time"
+msgstr "Строка %(row_number)s: неверное время доставки"
+
+#, python-format
+msgid "Row %(row_number)s: currency is not GEL"
+msgstr "Строка %(row_number)s: валюта не GEL"
+
+#, python-format
+msgid "Row %(row_number)s: invalid price"
+msgstr "Строка %(row_number)s: неверная цена"
+
+#, python-format
+msgid "Row %(row_number)s: cannot parse items"
+msgstr "Строка %(row_number)s: не удалось разобрать позиции"
+
+#, python-format
+msgid "Row %(row_number)s: items total does not match price"
+msgstr "Строка %(row_number)s: сумма позиций не совпадает с ценой"
+
+#, python-format
+msgid "Row %(row_number)s: duplicate order number"
+msgstr "Строка %(row_number)s: номер заказа повторяется"

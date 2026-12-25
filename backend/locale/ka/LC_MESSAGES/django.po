@@ -167,3 +167,64 @@ msgstr "კატალოგი: რედაქტირება"
 #, python-format
 msgid "Your order #%(number)s is confirmed."
 msgstr "თქვენი შეკვეთა #%(number)s დადასტურებულია."
+
+msgid "Wolt"
+msgstr "Wolt"
+
+msgid "Wolt order id"
+msgstr "Wolt-ის შეკვეთის ID"
+
+msgid "Wolt product"
+msgstr "Wolt-ის პროდუქტი"
+
+msgid "Wolt products"
+msgstr "Wolt-ის პროდუქტები"
+
+msgid "Upload Wolt statement"
+msgstr "Wolt-ის ამონაწერის ატვირთვა"
+
+#, python-format
+msgid ""
+"Imported %(created)s orders, skipped %(skipped)s existing, %(rejected)s "
+"rejected."
+msgstr "იმპორტირებულია %(created)s შეკვეთა, გამოტოვებულია უკვე არსებული %(skipped)s, უარყოფილი %(rejected)s."
+
+#, python-format
+msgid "Wolt items without a tech card: %(items)s"
+msgstr "Wolt-ის პოზიციები ტექნოლოგიური ბარათის გარეშე: %(items)s"
+
+#, python-format
+msgid "Row %(row_number)s: unknown delivery status %(status)s"
+msgstr "სტრიქონი %(row_number)s: უცნობი მიწოდების სტატუსი %(status)s"
+
+#, python-format
+msgid "Row %(row_number)s: invalid order number"
+msgstr "სტრიქონი %(row_number)s: არასწორი შეკვეთის ნომერი"
+
+#, python-format
+msgid "Row %(row_number)s: invalid delivery time"
+msgstr "სტრიქონი %(row_number)s: არასწორი მიწოდების დრო"
+
+#, python-format
+msgid "Row %(row_number)s: currency is not GEL"
+msgstr "სტრიქონი %(row_number)s: ვალუტა არ არის GEL"
+
+#, python-format
+msgid "Row %(row_number)s: invalid price"
+msgstr "სტრიქონი %(row_number)s: არასწორი ფასი"
+
+#, python-format
+msgid "Row %(row_number)s: cannot parse items"
+msgstr "სტრიქონი %(row_number)s: პოზიციების წაკითხვა ვერ მოხერხდა"
+
+#, python-format
+msgid "Row %(row_number)s: items total does not match price"
+msgstr "სტრიქონი %(row_number)s: პოზიციების ჯამი არ ემთხვევა ფასს"
+
+#, python-format
+msgid "Row %(row_number)s: duplicate order number"
+msgstr "სტრიქონი %(row_number)s: შეკვეთის ნომერი მეორდება"
+
+#, python-format
+msgid "Missing columns: %(columns)s"
+msgstr "აკლია სვეტები: %(columns)s"
