@@ -138,6 +138,7 @@
     "scheduledTitle": "Scheduled time",
     "scheduledDesc": "Pick a date and hour window",
     "dateLabel": "Date",
+    "holidayOrdersClosed": "We are not accepting orders from December 30 through January 3 inclusive.",
     "basketSidebar": "Basket",
     "subtotal": "Subtotal",
     "discount": "Discount",

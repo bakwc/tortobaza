@@ -138,6 +138,7 @@
     "scheduledTitle": "По расписанию",
     "scheduledDesc": "Выберите дату и интервал времени",
     "dateLabel": "Дата",
+    "holidayOrdersClosed": "С 30 декабря по 3 января включительно заказы не принимаем.",
     "basketSidebar": "Корзина",
     "subtotal": "Промежуточный итог",
     "discount": "Скидка",

@@ -79,7 +79,10 @@ export function TimeslotPicker({
       {error ? <p className="text-sm text-[var(--danger)]">{t("timeslotError")}</p> : null}
 
       {data && data.dates.length === 0 ? (
-        <p className="text-sm text-[var(--ink)]/60">{t("timeslotNoWindows")}</p>
+        <>
+          <p className="text-sm text-[var(--ink)]/60">{t("timeslotNoWindows")}</p>
+          <p className="text-sm text-[var(--ink)]/60">{t("holidayOrdersClosed")}</p>
+        </>
       ) : null}
 
       {data && data.dates.length > 0 ? (
@@ -119,6 +122,7 @@ export function TimeslotPicker({
                 {formatTimeslotDateLabel(activeDate, locale)}
               </p>
             ) : null}
+            <p className="text-sm text-[var(--ink)]/60">{t("holidayOrdersClosed")}</p>
           </div>
 
           {slots.length > 0 ? (
