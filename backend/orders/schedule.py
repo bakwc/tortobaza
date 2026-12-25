@@ -25,6 +25,8 @@ EXPRESS_FIRST_SLOT_START = time(12, 30)
 EXPRESS_LAST_SLOT_START = time(21, 30)
 EXPRESS_SLOT_STEP = timedelta(minutes=30)
 SCHEDULE_MAX_DAYS_AHEAD = 60
+WEBSITE_ORDERS_CLOSED_FROM = date(2026, 12, 30)
+WEBSITE_ORDERS_CLOSED_TO = date(2027, 1, 3)
 HEAVY_CAKE_KG = Decimal("1.5")
 HEAVY_LATE_CUTOFF = time(18, 0)
 HEAVY_NEXT_DAY_START_HOUR = 14
@@ -79,6 +81,10 @@ def ceiling_to_hour(local_dt: datetime) -> datetime:
 
 def cutoff_dt_on_date(local_date: date) -> datetime:
     return datetime.combine(local_date, time(CUTOFF_HOUR, 0), tzinfo=_TB)
+
+
+def website_orders_closed_on(day: date) -> bool:
+    return WEBSITE_ORDERS_CLOSED_FROM <= day <= WEBSITE_ORDERS_CLOSED_TO
 
 
 _TIER_FROM_RANK: dict[int, str] = {v: k for k, v in _DELIVERY_RANK.items()}
@@ -219,9 +225,17 @@ def build_fulfillment_options(cart: Cart) -> dict:
     min_d = _min_booking_date(tier, today_d, local_now)
     late_heavy = local_now.time() > HEAVY_LATE_CUTOFF and _cart_requires_late_next_day(cart)
 
+    if website_orders_closed_on(today_d):
+        return {
+            "timezone": TIMEZONE_LABEL,
+            "dates": [],
+        }
+
     date_entries: list[dict] = []
     for delta in range(0, SCHEDULE_MAX_DAYS_AHEAD + 1):
         target = min_d + timedelta(days=delta)
+        if website_orders_closed_on(target):
+            continue
         if tier == TIER_EXPRESS:
             slots_repr = express_slots_for_date(target, local_now, late_heavy)
         else:

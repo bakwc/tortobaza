@@ -402,3 +402,75 @@ class ScheduleRulesTests(TestCase):
         )
         self.assertEqual(start.astimezone(_TB).time(), time(16, 30))
         self.assertEqual(end.astimezone(_TB).time(), time(17, 0))
+
+    @patch("django.utils.timezone.now")
+    def test_closed_holiday_dates_are_skipped_before_closure(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 12, 29, 10, 0)
+        self._add_item(self.prod_same)
+        dates = [entry["date"] for entry in build_fulfillment_options(self.cart)["dates"]]
+        self.assertIn("2026-12-29", dates)
+        self.assertNotIn("2026-12-30", dates)
+        self.assertNotIn("2026-12-31", dates)
+        self.assertNotIn("2027-01-01", dates)
+        self.assertNotIn("2027-01-02", dates)
+        self.assertNotIn("2027-01-03", dates)
+        self.assertIn("2027-01-04", dates)
+
+    @patch("django.utils.timezone.now")
+    def test_website_orders_closed_on_december_thirtieth(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 12, 30, 10, 0)
+        self._add_item(self.prod_same)
+        self.assertEqual(build_fulfillment_options(self.cart)["dates"], [])
+
+    @patch("django.utils.timezone.now")
+    def test_website_orders_closed_on_january_third(self, mock_now):
+        mock_now.return_value = self._frozen_now(2027, 1, 3, 10, 0)
+        self._add_item(self.prod_same)
+        self.assertEqual(build_fulfillment_options(self.cart)["dates"], [])
+
+    @patch("django.utils.timezone.now")
+    def test_website_orders_reopen_on_january_fourth(self, mock_now):
+        mock_now.return_value = self._frozen_now(2027, 1, 4, 10, 0)
+        self._add_item(self.prod_same)
+        opts = build_fulfillment_options(self.cart)
+        self.assertEqual(opts["dates"][0]["date"], "2027-01-04")
+
+    @patch("django.utils.timezone.now")
+    def test_closed_holiday_slot_is_rejected(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 12, 29, 10, 0)
+        self._add_item(self.prod_same)
+        with self.assertRaises(serializers.ValidationError):
+            resolve_schedule_selection(
+                self.cart,
+                "slot",
+                date(2026, 12, 31),
+                time(14, 0),
+                time(15, 0),
+            )
+
+    @patch("django.utils.timezone.now")
+    def test_order_during_closure_is_rejected(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 12, 31, 10, 0)
+        self._add_item(self.prod_same)
+        with self.assertRaises(serializers.ValidationError):
+            resolve_schedule_selection(
+                self.cart,
+                "slot",
+                date(2027, 1, 4),
+                time(14, 0),
+                time(15, 0),
+            )
+
+    @patch("django.utils.timezone.now")
+    def test_january_fourth_slot_resolves_before_closure(self, mock_now):
+        mock_now.return_value = self._frozen_now(2026, 12, 29, 10, 0)
+        self._add_item(self.prod_same)
+        start, end = resolve_schedule_selection(
+            self.cart,
+            "slot",
+            date(2027, 1, 4),
+            time(14, 0),
+            time(15, 0),
+        )
+        self.assertEqual(start.astimezone(_TB).date(), date(2027, 1, 4))
+        self.assertEqual(end.astimezone(_TB).time(), time(15, 0))
