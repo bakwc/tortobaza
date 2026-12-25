@@ -166,6 +166,7 @@ class AnalyticsOverviewTests(TestCase):
         )
         self.assertEqual(report["channels"][2]["website"], {"orders": 1, "revenue": "8.00"})
         self.assertEqual(report["channels"][2]["direct"], {"orders": 1, "revenue": "30.00"})
+        self.assertEqual(report["channels"][2]["wolt"], {"orders": 0, "revenue": "0.00"})
         self.assertEqual(
             [(row["type"], row["orders"], row["revenue"]) for row in report["payments"]],
             [
@@ -175,6 +176,34 @@ class AnalyticsOverviewTests(TestCase):
                 (CrmOrder.PAYMENT_TERMINAL, 1, "4.00"),
             ],
         )
+
+    def test_wolt_is_a_separate_channel(self):
+        _order(
+            date=date(2026, 10, 5),
+            cake_price=Decimal("20.00"),
+            payment_type=CrmOrder.PAYMENT_WOLT,
+            wolt_order_id=331,
+        )
+        _order(
+            date=date(2026, 10, 6),
+            cake_price=Decimal("15.00"),
+            payment_type=CrmOrder.PAYMENT_WOLT,
+        )
+        _order(
+            date=date(2026, 10, 7),
+            cake_price=Decimal("10.00"),
+            wolt_order_id=332,
+        )
+        _order(
+            date=date(2026, 10, 8),
+            cake_price=Decimal("30.00"),
+            payment_type=CrmOrder.PAYMENT_TBC,
+        )
+        report = overview(date(2026, 10, 25))
+        self.assertEqual(report["channels"][0]["wolt"], {"orders": 3, "revenue": "45.00"})
+        self.assertEqual(report["channels"][0]["direct"], {"orders": 1, "revenue": "30.00"})
+        self.assertEqual(report["channels"][0]["flowwow"], {"orders": 0, "revenue": "0.00"})
+        self.assertEqual(report["channels"][0]["website"], {"orders": 0, "revenue": "0.00"})
 
     def test_kilograms_from_items_when_weight_text_is_missing(self):
         from_items = _order(date=date(2026, 10, 5), cake_price=Decimal("36.00"), weight="")
@@ -576,6 +605,7 @@ class AnalyticsPaceTests(TestCase):
         self.assertEqual(january["days"][0]["flowwow"], "10.00")
         self.assertEqual(january["days"][0]["website"], "0.00")
         self.assertEqual(january["days"][0]["direct"], "0.00")
+        self.assertEqual(january["days"][0]["wolt"], "0.00")
         self.assertEqual(january["days"][1]["revenue"], "15.00")
         self.assertEqual(january["days"][1]["orders"], 2)
         self.assertEqual(january["days"][1]["repeat_orders"], 2)
@@ -586,6 +616,7 @@ class AnalyticsPaceTests(TestCase):
         self.assertEqual(january["days"][2]["orders"], 3)
         self.assertEqual(january["days"][2]["repeat_orders"], 2)
         self.assertEqual(january["days"][2]["direct"], "13.00")
+        self.assertEqual(january["days"][2]["wolt"], "0.00")
         self.assertEqual(december["days"][14]["revenue"], "7.00")
         self.assertEqual(december["days"][14]["orders"], 1)
         self.assertEqual(december["days"][14]["repeat_orders"], 1)
@@ -599,6 +630,21 @@ class AnalyticsPaceTests(TestCase):
         self.assertEqual(november["days"][0]["repeat_orders"], 0)
         self.assertEqual(november["days"][29]["revenue"], "5.00")
         self.assertEqual(november["days"][29]["orders"], 1)
+
+    def test_wolt_revenue_is_tracked_separately(self):
+        _order(
+            date=date(2026, 1, 1),
+            cake_price=Decimal("10.00"),
+            payment_type=CrmOrder.PAYMENT_WOLT,
+            wolt_order_id=331,
+        )
+        _order(date=date(2026, 1, 2), cake_price=Decimal("5.00"), payment_type=CrmOrder.PAYMENT_CASH)
+        report = pace("2026-01", date(2026, 1, 2))
+        january = report["months"][0]
+        self.assertEqual(january["days"][0]["wolt"], "10.00")
+        self.assertEqual(january["days"][0]["direct"], "0.00")
+        self.assertEqual(january["days"][1]["wolt"], "10.00")
+        self.assertEqual(january["days"][1]["direct"], "5.00")
 
     def test_same_day_order_is_not_a_repeat_order(self):
         client = "555111111"

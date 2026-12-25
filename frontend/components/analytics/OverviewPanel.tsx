@@ -13,6 +13,7 @@ import {
   COLOR_NEW,
   COLOR_ORDERS,
   COLOR_REVENUE,
+  COLOR_WOLT,
   ChartFrame,
   Metric,
   Note,
@@ -131,6 +132,7 @@ export function OverviewPanel() {
     label: points[index].label,
     partial: points[index].partial,
     flowwow: Number(row.flowwow[channelMetric]),
+    wolt: Number(row.wolt[channelMetric]),
     website: Number(row.website[channelMetric]),
     direct: Number(row.direct[channelMetric]),
   }));
@@ -317,6 +319,11 @@ export function OverviewPanel() {
               ))}
             </Bar>
             <Bar dataKey="flowwow" name={t("channelFlowwow")} stackId="channel" fill={COLOR_REVENUE}>
+              {channels.map((row) => (
+                <Cell key={row.label} fillOpacity={row.partial ? 0.45 : 1} />
+              ))}
+            </Bar>
+            <Bar dataKey="wolt" name={t("channelWolt")} stackId="channel" fill={COLOR_WOLT}>
               {channels.map((row) => (
                 <Cell key={row.label} fillOpacity={row.partial ? 0.45 : 1} />
               ))}

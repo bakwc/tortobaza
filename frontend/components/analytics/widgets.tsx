@@ -7,6 +7,7 @@ import { formatAmount, formatMoney } from "@/lib/format";
 export const COLOR_ORDERS = "#5b8fa8";
 export const COLOR_REVENUE = "#cc767f";
 export const COLOR_NEW = "#3f6b58";
+export const COLOR_WOLT = "#2a9d8f";
 export const COLOR_USUAL = "#666666";
 export const COLOR_HEAVY = "#b34a3a";
 export const AXIS_TICK = { fontSize: 12, fill: "#666666" };

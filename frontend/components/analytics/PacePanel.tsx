@@ -21,8 +21,8 @@ import {
 } from "@/components/analytics/widgets";
 
 type PaceMonth = AnalyticsPace["months"][number];
-type PaceKey = "revenue" | "orders" | "repeat_orders" | "created_orders" | "flowwow" | "website" | "direct";
-type Channel = "flowwow" | "website" | "direct";
+type PaceKey = "revenue" | "orders" | "repeat_orders" | "created_orders" | "flowwow" | "wolt" | "website" | "direct";
+type Channel = "flowwow" | "wolt" | "website" | "direct";
 
 type PacePoint = {
   day: number;
@@ -37,8 +37,9 @@ const SERIES = [
   { key: "m2", color: "#5b8fa8", width: 2, opacity: 0.8, dash: "5 4" },
 ] as const;
 
-const CHANNELS: { channel: Channel; label: "channelFlowwow" | "channelWebsite" | "channelDirect" }[] = [
+const CHANNELS: { channel: Channel; label: "channelFlowwow" | "channelWolt" | "channelWebsite" | "channelDirect" }[] = [
   { channel: "flowwow", label: "channelFlowwow" },
+  { channel: "wolt", label: "channelWolt" },
   { channel: "website", label: "channelWebsite" },
   { channel: "direct", label: "channelDirect" },
 ];

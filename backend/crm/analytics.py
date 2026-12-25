@@ -173,7 +173,7 @@ def _pace_month(
     count = 0
     repeat = 0
     created_count = 0
-    channels = {"flowwow": Decimal("0"), "website": Decimal("0"), "direct": Decimal("0")}
+    channels = {"flowwow": Decimal("0"), "wolt": Decimal("0"), "website": Decimal("0"), "direct": Decimal("0")}
     days = []
     cursor = start
     while cursor <= end:
@@ -192,6 +192,7 @@ def _pace_month(
                 "orders": count,
                 "repeat_orders": repeat,
                 "flowwow": _money(channels["flowwow"]),
+                "wolt": _money(channels["wolt"]),
                 "website": _money(channels["website"]),
                 "direct": _money(channels["direct"]),
                 "created_orders": created_count,
@@ -363,6 +364,8 @@ def _month_key(day: date) -> str:
 def _channel(order: CrmOrder) -> str:
     if order.flowwow_order_id is not None or order.payment_type == CrmOrder.PAYMENT_FLOWWOW:
         return "flowwow"
+    if order.wolt_order_id is not None or order.payment_type == CrmOrder.PAYMENT_WOLT:
+        return "wolt"
     if order.website_order_id is not None:
         return "website"
     return "direct"
@@ -406,7 +409,7 @@ def _overview_months(orders: list[CrmOrder], months: list[str], current_month: s
 
 
 def _overview_channels(orders: list[CrmOrder], months: list[str]) -> list[dict]:
-    names = ("flowwow", "website", "direct")
+    names = ("flowwow", "wolt", "website", "direct")
     counts: dict[str, dict[str, int]] = {name: defaultdict(int) for name in names}
     revenue: dict[str, dict[str, Decimal]] = {name: defaultdict(lambda: Decimal("0")) for name in names}
     for order in orders:

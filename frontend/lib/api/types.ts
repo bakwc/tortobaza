@@ -740,6 +740,7 @@ export const AnalyticsChannelSliceSchema = z.object({
 export const AnalyticsOverviewChannelSchema = z.object({
   month: z.string(),
   flowwow: AnalyticsChannelSliceSchema,
+  wolt: AnalyticsChannelSliceSchema,
   website: AnalyticsChannelSliceSchema,
   direct: AnalyticsChannelSliceSchema,
 });
@@ -799,6 +800,7 @@ export const AnalyticsPaceDaySchema = z.object({
   orders: z.number(),
   repeat_orders: z.number(),
   flowwow: z.string(),
+  wolt: z.string(),
   website: z.string(),
   direct: z.string(),
   created_orders: z.number(),
