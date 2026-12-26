@@ -92,6 +92,24 @@ class CrmTelegramTests(TestCase):
         )
         self.card_sms_patcher.start()
         self.addCleanup(self.card_sms_patcher.stop)
+        self.wolt_reports_patcher = patch(
+            "crm.management.commands.sync_crm_orders_to_telegram.import_wolt_reports",
+            lambda: None,
+        )
+        self.wolt_reports_patcher.start()
+        self.addCleanup(self.wolt_reports_patcher.stop)
+        self.wolt_order_links_patcher = patch(
+            "crm.management.commands.sync_crm_orders_to_telegram.sync_wolt_order_links",
+            lambda: None,
+        )
+        self.wolt_order_links_patcher.start()
+        self.addCleanup(self.wolt_order_links_patcher.stop)
+        self.wolt_bog_transfers_patcher = patch(
+            "crm.management.commands.sync_crm_orders_to_telegram.sync_wolt_bog_transfers",
+            lambda: None,
+        )
+        self.wolt_bog_transfers_patcher.start()
+        self.addCleanup(self.wolt_bog_transfers_patcher.stop)
         self.flowwow_sync_patcher = patch(
             "crm.management.commands.sync_crm_orders_to_telegram.sync_flowwow_orders"
         )

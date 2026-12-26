@@ -26,6 +26,9 @@ from crm.liberty_online_links import sync_liberty_online_order_links
 from crm.liberty_terminal_links import sync_liberty_terminal_order_links
 from crm.tbc_order_links import sync_tbc_order_links
 from crm.tbank_order_links import sync_tbank_order_links
+from crm.wolt_bog_transfers import sync_wolt_bog_transfers
+from crm.wolt_order_links import sync_wolt_order_links
+from crm.wolt_reports import import_wolt_reports
 from crm.google_maps import (
     SWEET_CHILL_COORDS,
     coords_from_google_url,
@@ -256,3 +259,6 @@ class Command(BaseCommand):
         sync_telegram_channels()
         classify_leads("telegram", False)
         notify_recent_leads("telegram")
+        import_wolt_reports()
+        sync_wolt_order_links()
+        sync_wolt_bog_transfers()

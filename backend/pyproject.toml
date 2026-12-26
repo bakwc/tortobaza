@@ -21,6 +21,7 @@ pyobjc-framework-quartz = { version = "^12.2.2", markers = "sys_platform == 'dar
 pillow-heif = "^1.8.1"
 django-hijack = ">=3.7.9,<3.8"
 firebase-admin = "^7.8.0"
+pypdf = "^7.4.2"
 
 [build-system]
 requires = ["poetry-core"]

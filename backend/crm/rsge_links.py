@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from crm.internal_transfers import normalize_iban
 from crm.models import FinancialTransaction
+from crm.wolt_reports import ACCOUNT_NAME as WOLT_ACCOUNT_NAME
 from inventory.models import Supply, SupplyTransaction
 from rsge.models import Invoice, InvoiceLine, Waybill
 
@@ -382,7 +383,9 @@ def _unlinked_expenses(field: str) -> list[FinancialTransaction]:
         FinancialTransaction.objects.filter(
             kind=FinancialTransaction.KIND_EXPENSE,
             **{f"{field}__isnull": True},
-        ).order_by("date", "pk")
+        )
+        .exclude(account__name=WOLT_ACCOUNT_NAME)
+        .order_by("date", "pk")
     )
 
 

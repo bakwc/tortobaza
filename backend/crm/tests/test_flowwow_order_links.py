@@ -173,6 +173,9 @@ class SyncFlowwowOrderLinksTests(TestCase):
         )
         self.assertEqual(FinancialTransaction.crm_orders.through.objects.count(), 2)
 
+    @patch("crm.management.commands.sync_crm_orders_to_telegram.import_wolt_reports", lambda: None)
+    @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_wolt_order_links", lambda: None)
+    @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_wolt_bog_transfers", lambda: None)
     @patch("crm.management.commands.sync_crm_orders_to_telegram.import_card_sms", lambda: None)
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_invoices", lambda: None)
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_waybills", lambda: None)

@@ -320,6 +320,29 @@ class SyncRsgeDocumentLinksTests(TestCase):
         self.assertEqual(gagra.financial_transactions.count(), 0)
         self.assertEqual(kokoladze.financial_transactions.count(), 0)
 
+    def test_wolt_account_expense_stays_unlinked(self):
+        wolt = FinancialAccount.objects.create(name="Wolt", kind=FinancialAccount.KIND_VIRTUAL)
+        waybill = _waybill(1, "90", date(2026, 12, 16), Decimal("12.08"), "შპს ბიკო", "ООО Бико", "445568476", "", None)
+        invoice = _invoice(
+            1,
+            "ეა-86",
+            "2171335",
+            date(2026, 12, 16),
+            date(2026, 12, 16),
+            Decimal("12.08"),
+            "შპს ბიკო",
+            "445568476",
+            "",
+        )
+        transaction = _expense(wolt, date(2026, 12, 16), Decimal("12.08"), "Wolt", "")
+
+        sync_rsge_document_links()
+
+        self.assertEqual(transaction.waybills.count(), 0)
+        self.assertEqual(transaction.invoices.count(), 0)
+        self.assertEqual(waybill.financial_transactions.count(), 0)
+        self.assertEqual(invoice.financial_transactions.count(), 0)
+
     def test_wolt_invoice_stays_unlinked(self):
         account = _account()
         invoice = _invoice(
@@ -587,6 +610,9 @@ class SyncRsgeDocumentLinksTests(TestCase):
         self.assertEqual(pending.waybills.count(), 0)
         self.assertEqual(FinancialTransaction.waybills.through.objects.count(), 1)
 
+    @patch("crm.management.commands.sync_crm_orders_to_telegram.import_wolt_reports", lambda: None)
+    @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_wolt_order_links", lambda: None)
+    @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_wolt_bog_transfers", lambda: None)
     @patch("crm.management.commands.sync_crm_orders_to_telegram.import_card_sms", lambda: None)
     @patch("crm.management.commands.sync_crm_orders_to_telegram.translate_catalog", lambda: None)
     @patch("crm.management.commands.sync_crm_orders_to_telegram.translate_invoices", lambda: None)
