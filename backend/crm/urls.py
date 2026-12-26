@@ -2,6 +2,7 @@ from django.urls import path
 
 from crm.telegram_views import (
     FlowwowStatementUploadView,
+    WoltStatementUploadView,
     LeadVerticalDetailView,
     LeadVerticalListView,
     SocialKeywordDetailView,
@@ -106,6 +107,11 @@ urlpatterns = [
         "finance/flowwow-statement/",
         FlowwowStatementUploadView.as_view(),
         name="finance-flowwow-statement",
+    ),
+    path(
+        "crm/wolt-statement/",
+        WoltStatementUploadView.as_view(),
+        name="crm-wolt-statement",
     ),
     path("crm/analytics/overview/", AnalyticsOverviewView.as_view(), name="crm-analytics-overview"),
     path("crm/analytics/pace/", AnalyticsPaceView.as_view(), name="crm-analytics-pace"),

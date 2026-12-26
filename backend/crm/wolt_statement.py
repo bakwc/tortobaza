@@ -73,7 +73,7 @@ class _ResolvedProduct:
     modifiers: list[Modifier] = field(default_factory=list)
 
 
-def import_wolt_statement(file, user: User) -> WoltStatementImportResult:
+def import_wolt_statement(file, user: User | None) -> WoltStatementImportResult:
     orders, rejected, error = parse_wolt_statement(file)
     if error:
         return WoltStatementImportResult(created=0, skipped=0, rejected=0, error=error)
@@ -309,7 +309,7 @@ def _words_match(left: str, right: str) -> bool:
     )
 
 
-def _create_order(parsed: ParsedWoltOrder, products: dict[str, _ResolvedProduct], user: User) -> None:
+def _create_order(parsed: ParsedWoltOrder, products: dict[str, _ResolvedProduct], user: User | None) -> None:
     label = f"Wolt #{parsed.order_id}"
     description = [label]
     for item in parsed.items:

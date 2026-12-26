@@ -30,6 +30,19 @@ FLOWWOW_FINANCE_URL = "https://flowwow.com/admin/finance/index"
 FLOWWOW_STATEMENT_URL = "https://flowwow.com/admin/finance/makeTransactionModernList"
 FLOWWOW_UPLOAD_URL = "https://sweet-chill.ge/api/finance/flowwow-statement/"
 FLOWWOW_READY_EXPRESSION = """(() => document.querySelector("#created-from-history") !== null)()"""
+WOLT_MERCHANT_URL = "https://merchant.wolt.com/"
+WOLT_VENUES_URL = "https://restaurant-api.wolt.com/v1/merchant-admin/venues"
+WOLT_CSV_URL = "https://merchant-gateway.wolt.com/merchant-analytics-api/v2/venues/{}/purchases/csv"
+WOLT_UPLOAD_URL = "https://sweet-chill.ge/api/crm/wolt-statement/"
+WOLT_CSV_HEADER = "Order placed,Order number,Delivery status,Delivery time,Delivery type,Items,POS IDs,Price,Cash Amount,Courier Tip Amount,Currency,Review score,Review comment,Review attributions,Venue"
+WOLT_READY_EXPRESSION = """(() => {
+  const raw = localStorage.getItem("auth-data");
+  if (!raw) {
+    return false;
+  }
+  const auth = JSON.parse(raw);
+  return typeof auth.accessToken === "string" && auth.accessToken.length > 0;
+})()"""
 TBILISI = zoneinfo.ZoneInfo("Asia/Tbilisi")
 ERROR_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "error.log")
 RESTART_SLEEP_S = 60
@@ -474,6 +487,161 @@ def sync_flowwow_statement(conn, buffer, counter, token):
     post_flowwow_statement(token, data)
 
 
+def wolt_period():
+    start, today = flowwow_period()
+    return start, today + datetime.timedelta(days=1)
+
+
+def wolt_venues_expression():
+    return (
+        """(() => {
+  const auth = JSON.parse(localStorage.getItem("auth-data"));
+  const xhr = new XMLHttpRequest();
+  xhr.open("GET", %s, false);
+  xhr.setRequestHeader("Accept", "application/json, text/plain, */*");
+  xhr.setRequestHeader("Authorization", "Bearer " + auth.accessToken);
+  xhr.send(null);
+  return {status: xhr.status, text: xhr.responseText};
+})()"""
+        % json.dumps(WOLT_VENUES_URL)
+    )
+
+
+def wolt_csv_expression(venue_id, start_date, end_date):
+    url = WOLT_CSV_URL.format(venue_id) + "?" + urllib.parse.urlencode(
+        {"start_date": start_date, "end_date": end_date}
+    )
+    return (
+        """(() => {
+  const auth = JSON.parse(localStorage.getItem("auth-data"));
+  const xhr = new XMLHttpRequest();
+  xhr.open("GET", %s, false);
+  xhr.setRequestHeader("Accept", "application/json, text/plain, */*");
+  xhr.setRequestHeader("Accept-Language", "en");
+  xhr.setRequestHeader("Authorization", "Bearer " + auth.accessToken);
+  xhr.send(null);
+  return {status: xhr.status, text: xhr.responseText};
+})()"""
+        % json.dumps(url)
+    )
+
+
+def wait_wolt_merchant(conn, buffer, counter, tab_id):
+    deadline = time.monotonic() + POLL_DEADLINE_S
+    while True:
+        result = call(
+            conn,
+            buffer,
+            counter,
+            "tabs.evaluate",
+            {
+                "tabId": tab_id,
+                "expression": WOLT_READY_EXPRESSION,
+                "timeoutMs": TIMEOUT_MS,
+            },
+        )
+        if result["value"]:
+            return
+        if time.monotonic() >= deadline:
+            close_tab(conn, buffer, counter, tab_id)
+            raise RuntimeError("wolt merchant page")
+        time.sleep(POLL_S)
+
+
+def download_wolt_statement(conn, buffer, counter):
+    start_date, end_date = wolt_period()
+    log(f"wolt {start_date.isoformat()} {end_date.isoformat()}")
+    created = call(
+        conn,
+        buffer,
+        counter,
+        "tabs.create",
+        {"url": WOLT_MERCHANT_URL, "active": True},
+    )
+    tab_id = created["id"]
+    wait_wolt_merchant(conn, buffer, counter, tab_id)
+    venues_result = call(
+        conn,
+        buffer,
+        counter,
+        "tabs.evaluate",
+        {
+            "tabId": tab_id,
+            "expression": wolt_venues_expression(),
+            "timeoutMs": TIMEOUT_MS,
+        },
+    )
+    venues_payload = venues_result["value"]
+    if venues_payload["status"] != 200:
+        close_tab(conn, buffer, counter, tab_id)
+        raise RuntimeError(f"wolt venues {venues_payload['status']}")
+    venues = json.loads(venues_payload["text"])["results"]
+    if len(venues) != 1:
+        close_tab(conn, buffer, counter, tab_id)
+        raise RuntimeError(f"wolt venues {len(venues)}")
+    venue_id = venues[0]["id"]
+    csv_result = call(
+        conn,
+        buffer,
+        counter,
+        "tabs.evaluate",
+        {
+            "tabId": tab_id,
+            "expression": wolt_csv_expression(
+                venue_id,
+                start_date.isoformat(),
+                end_date.isoformat(),
+            ),
+            "timeoutMs": TIMEOUT_MS,
+        },
+    )
+    close_tab(conn, buffer, counter, tab_id)
+    payload = csv_result["value"]
+    if payload["status"] != 200:
+        raise RuntimeError(f"wolt download {payload['status']}")
+    data = payload["text"].encode("utf-8")
+    header = payload["text"].split("\n", 1)[0].strip()
+    if header != WOLT_CSV_HEADER:
+        raise RuntimeError("wolt download is not csv")
+    return data
+
+
+def post_wolt_statement(token, data):
+    boundary = uuid.uuid4().hex
+    filename = "wolt.csv"
+    body = (
+        (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+            "Content-Type: text/csv\r\n"
+            "\r\n"
+        ).encode("utf-8")
+        + data
+        + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    )
+    request = urllib.request.Request(
+        WOLT_UPLOAD_URL,
+        data=body,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Content-Type": "multipart/form-data; boundary=" + boundary,
+        },
+        method="POST",
+    )
+    status, raw = read_http(request)
+    if status != 200:
+        raise RuntimeError(f"wolt upload {status}")
+    payload = json.loads(raw.decode("utf-8"))
+    log(
+        f"wolt upload created {payload['created']} skipped {payload['skipped']} rejected {payload['rejected']}"
+    )
+
+
+def sync_wolt_statement(conn, buffer, counter, token):
+    data = download_wolt_statement(conn, buffer, counter)
+    post_wolt_statement(token, data)
+
+
 def flowwow_slot(now):
     local = now.astimezone(TBILISI)
     if local.hour >= 22:
@@ -765,6 +933,7 @@ def run_forever(token):
         slot = flowwow_slot(datetime.datetime.now(datetime.timezone.utc))
         if slot != last_flowwow_slot:
             sync_flowwow_statement(conn, buffer, counter, token)
+            sync_wolt_statement(conn, buffer, counter, token)
             last_flowwow_slot = slot
         queries = load_queries(token)
         heavy = [row for row in queries if row["kind"] == "heavy"]
@@ -775,12 +944,14 @@ def run_forever(token):
             slot = flowwow_slot(datetime.datetime.now(datetime.timezone.utc))
             if slot != last_flowwow_slot:
                 sync_flowwow_statement(conn, buffer, counter, token)
+                sync_wolt_statement(conn, buffer, counter, token)
                 last_flowwow_slot = slot
             run_cycle(conn, buffer, counter, token, light, "лёгкий")
         cycle_pause()
         slot = flowwow_slot(datetime.datetime.now(datetime.timezone.utc))
         if slot != last_flowwow_slot:
             sync_flowwow_statement(conn, buffer, counter, token)
+            sync_wolt_statement(conn, buffer, counter, token)
             last_flowwow_slot = slot
 
 

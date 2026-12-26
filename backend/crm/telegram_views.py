@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 
 from accounts.permissions import SectionPermission
 from crm.flowwow_statement import import_flowwow_statement
+from crm.wolt_statement import import_wolt_statement
 from crm.models import (
     LeadVertical,
     SocialKeyword,
@@ -489,3 +490,17 @@ class FlowwowStatementUploadView(APIView):
         if result.error:
             return Response({"error": result.error}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"created": result.created, "skipped": result.skipped})
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class WoltStatementUploadView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        if not _ingest_authorized(request):
+            return Response(status=status.HTTP_403_FORBIDDEN)
+        result = import_wolt_statement(request.FILES["file"], None)
+        if result.error:
+            return Response({"error": result.error}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"created": result.created, "skipped": result.skipped, "rejected": result.rejected})
