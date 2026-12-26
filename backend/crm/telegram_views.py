@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import SectionPermission
+from crm.flowwow_statement import import_flowwow_statement
 from crm.models import (
     LeadVertical,
     SocialKeyword,
@@ -474,3 +475,17 @@ class SocialSearchQueryIngestView(APIView):
             return Response(status=status.HTTP_403_FORBIDDEN)
         qs = SocialSearchQuery.objects.filter(enabled=True)
         return Response(self.serializer_class(qs, many=True).data)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class FlowwowStatementUploadView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        if not _ingest_authorized(request):
+            return Response(status=status.HTTP_403_FORBIDDEN)
+        result = import_flowwow_statement(request.FILES["file"])
+        if result.error:
+            return Response({"error": result.error}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"created": result.created, "skipped": result.skipped})

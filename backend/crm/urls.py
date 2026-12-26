@@ -1,6 +1,7 @@
 from django.urls import path
 
 from crm.telegram_views import (
+    FlowwowStatementUploadView,
     LeadVerticalDetailView,
     LeadVerticalListView,
     SocialKeywordDetailView,
@@ -101,6 +102,11 @@ urlpatterns = [
         name="crm-social-search-query-detail",
     ),
     path("webhooks/flowwow/", FlowwowWebhookView.as_view(), name="flowwow-webhook"),
+    path(
+        "finance/flowwow-statement/",
+        FlowwowStatementUploadView.as_view(),
+        name="finance-flowwow-statement",
+    ),
     path("crm/analytics/overview/", AnalyticsOverviewView.as_view(), name="crm-analytics-overview"),
     path("crm/analytics/pace/", AnalyticsPaceView.as_view(), name="crm-analytics-pace"),
     path("crm/analytics/load/", AnalyticsLoadView.as_view(), name="crm-analytics-load"),

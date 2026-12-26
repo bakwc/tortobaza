@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import base64
+import calendar
 import datetime
 import json
 import os
@@ -11,6 +13,8 @@ import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
+import zoneinfo
 
 HOST = "127.0.0.1"
 PORT = 47221
@@ -22,6 +26,11 @@ POTENTIAL_URL = "https://sweet-chill.ge/api/social/networks/threads/potential-le
 CONTEXT_URL = "https://sweet-chill.ge/api/social/messages/{}/context/"
 VERIFY_URL = "https://sweet-chill.ge/api/social/networks/threads/verify-leads/"
 PROFILE_URL = "https://www.threads.com/@{}"
+FLOWWOW_FINANCE_URL = "https://flowwow.com/admin/finance/index"
+FLOWWOW_STATEMENT_URL = "https://flowwow.com/admin/finance/makeTransactionModernList"
+FLOWWOW_UPLOAD_URL = "https://sweet-chill.ge/api/finance/flowwow-statement/"
+FLOWWOW_READY_EXPRESSION = """(() => document.querySelector("#created-from-history") !== null)()"""
+TBILISI = zoneinfo.ZoneInfo("Asia/Tbilisi")
 ERROR_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "error.log")
 RESTART_SLEEP_S = 60
 SSL_CONTEXT = ssl.create_default_context(cafile="/etc/ssl/cert.pem")
@@ -336,6 +345,145 @@ def verify_leads(token):
     log(f"verify-leads {status}")
 
 
+def months_ago(day, months):
+    month = day.month - months
+    year = day.year
+    while month <= 0:
+        month += 12
+        year -= 1
+    last = calendar.monthrange(year, month)[1]
+    return datetime.date(year, month, min(day.day, last))
+
+
+def flowwow_period():
+    today = datetime.datetime.now(TBILISI).date()
+    return months_ago(today, 2), today
+
+
+def flowwow_download_expression(created_from, created_to):
+    return (
+        """(() => {
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", %s, false);
+  xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+  xhr.overrideMimeType("text/plain; charset=x-user-defined");
+  xhr.send(%s);
+  const raw = xhr.responseText;
+  let binary = "";
+  for (let i = 0; i < raw.length; i++) {
+    binary += String.fromCharCode(raw.charCodeAt(i) & 0xff);
+  }
+  return {status: xhr.status, b64: btoa(binary)};
+})()"""
+        % (
+            json.dumps(FLOWWOW_STATEMENT_URL),
+            json.dumps("created-from=" + created_from + "&created-to=" + created_to),
+        )
+    )
+
+
+def wait_flowwow_finance(conn, buffer, counter, tab_id):
+    deadline = time.monotonic() + POLL_DEADLINE_S
+    while True:
+        result = call(
+            conn,
+            buffer,
+            counter,
+            "tabs.evaluate",
+            {
+                "tabId": tab_id,
+                "expression": FLOWWOW_READY_EXPRESSION,
+                "timeoutMs": TIMEOUT_MS,
+            },
+        )
+        if result["value"]:
+            return
+        if time.monotonic() >= deadline:
+            close_tab(conn, buffer, counter, tab_id)
+            raise RuntimeError("flowwow finance page")
+        time.sleep(POLL_S)
+
+
+def download_flowwow_statement(conn, buffer, counter):
+    created_from, created_to = flowwow_period()
+    log(f"flowwow {created_from.isoformat()} {created_to.isoformat()}")
+    created = call(
+        conn,
+        buffer,
+        counter,
+        "tabs.create",
+        {"url": FLOWWOW_FINANCE_URL, "active": True},
+    )
+    tab_id = created["id"]
+    wait_flowwow_finance(conn, buffer, counter, tab_id)
+    result = call(
+        conn,
+        buffer,
+        counter,
+        "tabs.evaluate",
+        {
+            "tabId": tab_id,
+            "expression": flowwow_download_expression(
+                created_from.isoformat(),
+                created_to.isoformat(),
+            ),
+            "timeoutMs": TIMEOUT_MS,
+        },
+    )
+    close_tab(conn, buffer, counter, tab_id)
+    payload = result["value"]
+    if payload["status"] != 200:
+        raise RuntimeError(f"flowwow download {payload['status']}")
+    data = base64.b64decode(payload["b64"])
+    if data[:2] != b"PK":
+        raise RuntimeError("flowwow download is not xlsx")
+    return data
+
+
+def post_flowwow_statement(token, data):
+    boundary = uuid.uuid4().hex
+    filename = "flowwow.xlsx"
+    body = (
+        (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+            "Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\r\n"
+            "\r\n"
+        ).encode("utf-8")
+        + data
+        + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    )
+    request = urllib.request.Request(
+        FLOWWOW_UPLOAD_URL,
+        data=body,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Content-Type": "multipart/form-data; boundary=" + boundary,
+        },
+        method="POST",
+    )
+    status, raw = read_http(request)
+    if status != 200:
+        raise RuntimeError(f"flowwow upload {status}")
+    payload = json.loads(raw.decode("utf-8"))
+    log(f"flowwow upload created {payload['created']} skipped {payload['skipped']}")
+
+
+def sync_flowwow_statement(conn, buffer, counter, token):
+    data = download_flowwow_statement(conn, buffer, counter)
+    post_flowwow_statement(token, data)
+
+
+def flowwow_slot(now):
+    local = now.astimezone(TBILISI)
+    if local.hour >= 22:
+        return local.date(), 22
+    if local.hour >= 10:
+        return local.date(), 10
+    previous = local.date() - datetime.timedelta(days=1)
+    return previous, 22
+
+
 def load_tab(conn, buffer, counter, url, label, run):
     while True:
         log(f"{label} {url}")
@@ -612,15 +760,28 @@ def run_forever(token):
     conn.settimeout(BRIDGE_TIMEOUT_S)
     buffer = bytearray()
     counter = [1]
+    last_flowwow_slot = None
     while True:
+        slot = flowwow_slot(datetime.datetime.now(datetime.timezone.utc))
+        if slot != last_flowwow_slot:
+            sync_flowwow_statement(conn, buffer, counter, token)
+            last_flowwow_slot = slot
         queries = load_queries(token)
         heavy = [row for row in queries if row["kind"] == "heavy"]
         light = [row for row in queries if row["kind"] == "light"]
         run_cycle(conn, buffer, counter, token, heavy, "тяжёлый")
         for _ in range(random.randint(2, 3)):
             cycle_pause()
+            slot = flowwow_slot(datetime.datetime.now(datetime.timezone.utc))
+            if slot != last_flowwow_slot:
+                sync_flowwow_statement(conn, buffer, counter, token)
+                last_flowwow_slot = slot
             run_cycle(conn, buffer, counter, token, light, "лёгкий")
         cycle_pause()
+        slot = flowwow_slot(datetime.datetime.now(datetime.timezone.utc))
+        if slot != last_flowwow_slot:
+            sync_flowwow_statement(conn, buffer, counter, token)
+            last_flowwow_slot = slot
 
 
 def main():
