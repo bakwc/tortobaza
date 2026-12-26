@@ -11,7 +11,15 @@ from rest_framework.test import APIClient
 from accounts.models import UserProfile
 from accounts.permissions import grant
 from attendance.models import AttendanceEvent
-from crm.models import CrmOrder, CrmOrderItem, CrmOrderItemLine, CrmSettings
+from crm.models import (
+    CrmOrder,
+    CrmOrderItem,
+    CrmOrderItemLine,
+    CrmSettings,
+    ExchangeRateSnapshot,
+    FinancialAccount,
+    FinancialTransaction,
+)
 from menu.tests.fixtures import MenuFixture
 
 _TB = ZoneInfo("Asia/Tbilisi")
@@ -66,6 +74,7 @@ class CrmExpensesApiTests(TestCase):
                 "salary": "3.43",
                 "rent": "0.00",
                 "food_cost": "0.00",
+                "commissions": "0.00",
                 "employees": [
                     {
                         "id": fixed.id,
@@ -90,6 +99,7 @@ class CrmExpensesApiTests(TestCase):
                 "salary": "80.00",
                 "rent": "0.00",
                 "food_cost": "0.00",
+                "commissions": "0.00",
                 "employees": [
                     {
                         "id": self.worker.id,
@@ -117,6 +127,7 @@ class CrmExpensesApiTests(TestCase):
         self.assertEqual(data["salary"], "160.00")
         self.assertEqual(data["rent"], "0.00")
         self.assertEqual(data["food_cost"], "0.00")
+        self.assertEqual(data["commissions"], "0.00")
         self.assertEqual(
             data["employees"],
             [
@@ -130,6 +141,7 @@ class CrmExpensesApiTests(TestCase):
                 "salary": "80.00",
                 "rent": "0.00",
                 "food_cost": "0.00",
+                "commissions": "0.00",
                 "employees": [
                     {
                         "id": self.worker.id,
@@ -146,6 +158,7 @@ class CrmExpensesApiTests(TestCase):
                 "salary": "80.00",
                 "rent": "0.00",
                 "food_cost": "0.00",
+                "commissions": "0.00",
                 "employees": [
                     {"id": other.id, "name": "other", "hours": "4.00", "money": "80.00"}
                 ],
@@ -164,6 +177,7 @@ class CrmExpensesApiTests(TestCase):
         self.assertEqual(data["salary"], "80.00")
         self.assertEqual(data["rent"], "0.00")
         self.assertEqual(data["food_cost"], "0.00")
+        self.assertEqual(data["commissions"], "0.00")
         self.assertEqual(
             data["employees"],
             [
@@ -192,6 +206,7 @@ class CrmExpensesApiTests(TestCase):
                 "salary": "80.00",
                 "rent": "100.00",
                 "food_cost": "0.00",
+                "commissions": "0.00",
                 "employees": [
                     {
                         "id": self.worker.id,
@@ -217,6 +232,7 @@ class CrmExpensesApiTests(TestCase):
         self.assertEqual(data["salary"], "80.00")
         self.assertEqual(data["rent"], "3000.00")
         self.assertEqual(data["food_cost"], "0.00")
+        self.assertEqual(data["commissions"], "0.00")
         self.assertEqual(
             data["employees"],
             [
@@ -234,6 +250,7 @@ class CrmExpensesApiTests(TestCase):
                 "salary": "80.00",
                 "rent": "100.00",
                 "food_cost": "0.00",
+                "commissions": "0.00",
                 "employees": [
                     {
                         "id": self.worker.id,
@@ -262,6 +279,7 @@ class CrmExpensesApiTests(TestCase):
                 "salary": "30.00",
                 "rent": "0.00",
                 "food_cost": "0.00",
+                "commissions": "0.00",
                 "employees": [
                     {
                         "id": self.worker.id,
@@ -298,14 +316,17 @@ class CrmExpensesApiTests(TestCase):
         )
         self.assertEqual(data["by_date"]["2026-10-28"]["salary"], "0.00")
         self.assertEqual(data["by_date"]["2026-10-28"]["food_cost"], "0.00")
+        self.assertEqual(data["by_date"]["2026-10-28"]["commissions"], "0.00")
         self.assertEqual(data["by_date"]["2026-10-28"]["employees"], [])
         self.assertEqual(data["food_cost"], "0.00")
+        self.assertEqual(data["commissions"], "0.00")
         self.assertEqual(
             data["by_date"]["2026-10-29"],
             {
                 "salary": "30.00",
                 "rent": "0.00",
                 "food_cost": "0.00",
+                "commissions": "0.00",
                 "employees": [
                     {
                         "id": self.worker.id,
@@ -358,10 +379,162 @@ class CrmExpensesApiTests(TestCase):
         day = self.client.get("/api/crm/expenses/", {"date": "2026-06-15"})
         self.assertEqual(day.status_code, 200)
         self.assertEqual(day.json()["food_cost"], "11.00")
+        self.assertEqual(day.json()["commissions"], "0.00")
         month = self.client.get("/api/crm/expenses/", {"month": "2026-06"})
         self.assertEqual(month.status_code, 200)
         data = month.json()
         self.assertEqual(data["food_cost"], "11.00")
+        self.assertEqual(data["commissions"], "0.00")
         self.assertEqual(data["by_date"]["2026-06-15"]["food_cost"], "11.00")
+        self.assertEqual(data["by_date"]["2026-06-15"]["commissions"], "0.00")
         self.assertEqual(data["by_date"]["2026-06-15"]["salary"], "0.00")
         self.assertNotIn("2026-06-16", data["by_date"])
+
+    def _order(self, day: date, contact: str, deleted: bool) -> CrmOrder:
+        return CrmOrder.objects.create(
+            date=day,
+            contact=contact,
+            weight="1 kg",
+            cake_price=Decimal("100.00"),
+            deleted=deleted,
+        )
+
+    def _account(self, name: str, currency: str) -> FinancialAccount:
+        return FinancialAccount.objects.create(
+            name=name,
+            kind=FinancialAccount.KIND_VIRTUAL,
+            currency=currency,
+        )
+
+    def _tx(
+        self,
+        account: FinancialAccount,
+        day: date,
+        amount: str,
+        kind: str,
+        expense_type: str,
+    ) -> FinancialTransaction:
+        return FinancialTransaction.objects.create(
+            account=account,
+            date=day,
+            amount=Decimal(amount),
+            kind=kind,
+            expense_type=expense_type,
+        )
+
+    def test_commissions_sum_linked_negative_transactions_on_order_date(self):
+        account = self._account("Wolt", "GEL")
+        order = self._order(self.day, "Anna", False)
+        fee = self._tx(
+            account,
+            date(2026, 6, 20),
+            "-4.50",
+            FinancialTransaction.KIND_EXPENSE,
+            FinancialTransaction.EXPENSE_FEES,
+        )
+        bonus = self._tx(
+            account,
+            date(2026, 6, 21),
+            "-1.25",
+            FinancialTransaction.KIND_EXPENSE,
+            FinancialTransaction.EXPENSE_FEES,
+        )
+        fee.crm_orders.add(order)
+        bonus.crm_orders.add(order)
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get("/api/crm/expenses/", {"date": "2026-06-15"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["commissions"], "5.75")
+
+    def test_positive_linked_transaction_is_not_a_commission(self):
+        account = self._account("Wolt", "GEL")
+        order = self._order(self.day, "Anna", False)
+        income = self._tx(account, self.day, "32.00", FinancialTransaction.KIND_INCOME, "")
+        income.crm_orders.add(order)
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get("/api/crm/expenses/", {"date": "2026-06-15"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["commissions"], "0.00")
+
+    def test_unlinked_commission_is_excluded(self):
+        account = self._account("Wolt", "GEL")
+        self._order(self.day, "Anna", False)
+        self._tx(
+            account,
+            self.day,
+            "-3.00",
+            FinancialTransaction.KIND_EXPENSE,
+            FinancialTransaction.EXPENSE_FEES,
+        )
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get("/api/crm/expenses/", {"date": "2026-06-15"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["commissions"], "0.00")
+
+    def test_deleted_order_commission_is_excluded(self):
+        account = self._account("Wolt", "GEL")
+        order = self._order(self.day, "Anna", True)
+        fee = self._tx(
+            account,
+            self.day,
+            "-2.00",
+            FinancialTransaction.KIND_EXPENSE,
+            FinancialTransaction.EXPENSE_FEES,
+        )
+        fee.crm_orders.add(order)
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get("/api/crm/expenses/", {"date": "2026-06-15"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["commissions"], "0.00")
+
+    def test_paypal_usd_commission_converts_to_gel(self):
+        ExchangeRateSnapshot.objects.create(
+            rates_date=date(2026, 6, 15),
+            rates={"USD": "2.50"},
+        )
+        account = self._account("PayPal", "USD")
+        order = self._order(self.day, "Anna", False)
+        fee = self._tx(
+            account,
+            date(2026, 6, 18),
+            "-10.00",
+            FinancialTransaction.KIND_EXPENSE,
+            FinancialTransaction.EXPENSE_FEES,
+        )
+        fee.crm_orders.add(order)
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get("/api/crm/expenses/", {"date": "2026-06-15"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["commissions"], "25.00")
+
+    def test_month_commissions_and_by_date(self):
+        account = self._account("Wolt", "GEL")
+        first = self._order(self.day, "Anna", False)
+        second = self._order(date(2026, 6, 16), "Boris", False)
+        first_fee = self._tx(
+            account,
+            date(2026, 6, 20),
+            "-4.00",
+            FinancialTransaction.KIND_EXPENSE,
+            FinancialTransaction.EXPENSE_FEES,
+        )
+        second_fee = self._tx(
+            account,
+            date(2026, 6, 21),
+            "-1.50",
+            FinancialTransaction.KIND_EXPENSE,
+            FinancialTransaction.EXPENSE_FEES,
+        )
+        first_fee.crm_orders.add(first)
+        second_fee.crm_orders.add(second)
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get("/api/crm/expenses/", {"month": "2026-06"})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["commissions"], "5.50")
+        self.assertEqual(data["by_date"]["2026-06-15"]["commissions"], "4.00")
+        self.assertEqual(data["by_date"]["2026-06-15"]["salary"], "0.00")
+        self.assertEqual(data["by_date"]["2026-06-15"]["food_cost"], "0.00")
+        self.assertEqual(data["by_date"]["2026-06-16"]["commissions"], "1.50")
+        self.assertEqual(data["by_date"]["2026-06-16"]["salary"], "0.00")
+        self.assertEqual(data["by_date"]["2026-06-16"]["food_cost"], "0.00")

@@ -650,6 +650,7 @@ export const CrmExpensesBreakdownSchema = z.object({
   salary: z.string(),
   rent: z.string(),
   food_cost: z.string(),
+  commissions: z.string(),
   employees: z.array(CrmSalaryEmployeeSchema),
 });
 
@@ -658,6 +659,7 @@ export const CrmExpensesDaySchema = z.object({
   salary: z.string(),
   rent: z.string(),
   food_cost: z.string(),
+  commissions: z.string(),
   employees: z.array(CrmSalaryEmployeeSchema),
 });
 
@@ -666,6 +668,7 @@ export const CrmExpensesMonthSchema = z.object({
   salary: z.string(),
   rent: z.string(),
   food_cost: z.string(),
+  commissions: z.string(),
   employees: z.array(CrmSalaryEmployeeSchema),
   by_date: z.record(z.string(), CrmExpensesBreakdownSchema),
 });

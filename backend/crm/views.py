@@ -46,6 +46,7 @@ from attendance.salary import (
 from catalog.crop import crop_tuple
 from catalog.models import Product
 from catalog.responsive_urls import detail_image, gallery_image
+from crm.analytics import _cashflow_gel
 from crm.analytics import clients as analytics_clients
 from crm.clients import client_order_counts, client_orders
 from crm.analytics import cashflow as analytics_cashflow
@@ -73,6 +74,7 @@ from crm.models import (
     CrmOrderReview,
     CrmOrderReadyImage,
     CrmOrderSms,
+    ExchangeRateSnapshot,
     FinancialAccount,
     FinancialTransaction,
     FlowwowWebhookEvent,
@@ -729,6 +731,41 @@ def food_cost_by_date(start_date: date, end_date: date) -> dict[date, Decimal]:
     return totals
 
 
+def commissions_by_date(start_date: date, end_date: date) -> dict[date, Decimal]:
+    orders = list(
+        CrmOrder.objects.filter(deleted=False, date__gte=start_date, date__lte=end_date).only(
+            "id",
+            "date",
+        )
+    )
+    if not orders:
+        return {}
+    order_dates = {order.id: order.date for order in orders}
+    through = FinancialTransaction.crm_orders.through
+    pairs = through.objects.filter(crmorder_id__in=order_dates).values_list(
+        "crmorder_id",
+        "financialtransaction_id",
+    )
+    order_id_for_tx: dict[int, int] = {}
+    for order_id, tx_id in pairs:
+        current = order_id_for_tx.get(tx_id)
+        if current is None or order_id < current:
+            order_id_for_tx[tx_id] = order_id
+    if not order_id_for_tx:
+        return {}
+    snapshot = ExchangeRateSnapshot.objects.order_by("-fetched_at", "-pk").first()
+    rates = None if snapshot is None else snapshot.rates
+    totals: dict[date, Decimal] = {}
+    for tx in FinancialTransaction.objects.select_related("account").filter(
+        pk__in=order_id_for_tx,
+        amount__lt=0,
+    ):
+        gel = _cashflow_gel(-tx.amount, tx.account.currency, rates)
+        day = order_dates[order_id_for_tx[tx.pk]]
+        totals[day] = totals.get(day, Decimal("0.00")) + gel
+    return totals
+
+
 class CrmExpensesView(APIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated, SectionPermission("finance")]
@@ -746,19 +783,22 @@ class CrmExpensesView(APIView):
             result = compute_all_salaries(start_date, end_date)
             rent_day = daily_rent(start_date)
             costs = food_cost_by_date(start_date, end_date)
-            days = set(result["by_date"]) | set(costs)
+            commissions = commissions_by_date(start_date, end_date)
+            days = set(result["by_date"]) | set(costs) | set(commissions)
             serializer = CrmExpensesMonthSerializer(
                 {
                     "month": month,
                     "salary": result["total_money"],
                     "rent": monthly_rent(),
                     "food_cost": sum(costs.values(), Decimal("0.00")),
+                    "commissions": sum(commissions.values(), Decimal("0.00")),
                     "employees": result["employees"],
                     "by_date": {
                         day.isoformat(): {
                             "salary": result["by_date"].get(day, Decimal("0.00")),
                             "rent": rent_day,
                             "food_cost": costs.get(day, Decimal("0.00")),
+                            "commissions": commissions.get(day, Decimal("0.00")),
                             "employees": result["employees_by_date"].get(day, []),
                         }
                         for day in days
@@ -771,12 +811,14 @@ class CrmExpensesView(APIView):
         ).date()
         result = compute_all_salaries(target_date, target_date)
         costs = food_cost_by_date(target_date, target_date)
+        commissions = commissions_by_date(target_date, target_date)
         serializer = CrmExpensesDaySerializer(
             {
                 "date": target_date,
                 "salary": result["total_money"],
                 "rent": daily_rent(target_date),
                 "food_cost": costs.get(target_date, Decimal("0.00")),
+                "commissions": commissions.get(target_date, Decimal("0.00")),
                 "employees": result["employees"],
             }
         )

@@ -9,19 +9,21 @@ export function CrmProfitStats({
   salary,
   rent,
   foodCost,
+  commissions,
   compact,
 }: {
   orders: { cake_price: string | null; delivery_price: string | null }[];
   salary: string | undefined;
   rent: string | undefined;
   foodCost: string | undefined;
+  commissions: string | undefined;
   compact: boolean;
 }) {
   const allowed = useCan("view_finance");
   if (!allowed) {
     return null;
   }
-  if (salary === undefined || rent === undefined || foodCost === undefined) {
+  if (salary === undefined || rent === undefined || foodCost === undefined || commissions === undefined) {
     return null;
   }
 
@@ -31,6 +33,7 @@ export function CrmProfitStats({
       salary={salary}
       rent={rent}
       foodCost={foodCost}
+      commissions={commissions}
       compact={compact}
     />
   );
@@ -41,12 +44,14 @@ function CrmProfitBadge({
   salary,
   rent,
   foodCost,
+  commissions,
   compact,
 }: {
   orders: { cake_price: string | null; delivery_price: string | null }[];
   salary: string;
   rent: string;
   foodCost: string;
+  commissions: string;
   compact: boolean;
 }) {
   const priced = orders.filter((order) => order.cake_price !== null && order.delivery_price !== null);
@@ -54,7 +59,11 @@ function CrmProfitBadge({
     return null;
   }
   const income = sumCrmCakePrices(priced);
-  const expenses = Number.parseFloat(salary) + Number.parseFloat(rent) + Number.parseFloat(foodCost);
+  const expenses =
+    Number.parseFloat(salary) +
+    Number.parseFloat(rent) +
+    Number.parseFloat(foodCost) +
+    Number.parseFloat(commissions);
   const delta = income - expenses;
 
   return (

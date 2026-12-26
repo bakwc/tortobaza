@@ -219,6 +219,7 @@ function CrmMonthBoard() {
             salary={expensesQuery.data?.salary}
             rent={expensesQuery.data?.rent}
             foodCost={expensesQuery.data?.food_cost}
+            commissions={expensesQuery.data?.commissions}
             compact={false}
           />
           <CrmIncomeStats orders={orders} compact={false} detailed={true} />
@@ -226,6 +227,7 @@ function CrmMonthBoard() {
             salary={expensesQuery.data?.salary}
             rent={expensesQuery.data?.rent}
             foodCost={expensesQuery.data?.food_cost}
+            commissions={expensesQuery.data?.commissions}
             employees={expensesQuery.data?.employees}
             compact={false}
             detailed={true}
@@ -283,6 +285,11 @@ function CrmMonthBoard() {
                         ? (expensesQuery.data.by_date[group.date]?.food_cost ?? "0.00")
                         : undefined
                     }
+                    commissions={
+                      expensesQuery.data
+                        ? (expensesQuery.data.by_date[group.date]?.commissions ?? "0.00")
+                        : undefined
+                    }
                     compact={true}
                   />
                   <CrmIncomeStats orders={group.orders} compact={true} detailed={false} />
@@ -301,6 +308,11 @@ function CrmMonthBoard() {
                     foodCost={
                       expensesQuery.data
                         ? (expensesQuery.data.by_date[group.date]?.food_cost ?? "0.00")
+                        : undefined
+                    }
+                    commissions={
+                      expensesQuery.data
+                        ? (expensesQuery.data.by_date[group.date]?.commissions ?? "0.00")
                         : undefined
                     }
                     employees={

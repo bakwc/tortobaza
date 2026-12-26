@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Cake, House, Users } from "lucide-react";
+import { Cake, House, Percent, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCan } from "@/hooks/useAuth";
 import type { CrmSalaryEmployee } from "@/lib/api/types";
@@ -12,6 +12,7 @@ export function CrmExpenseStats({
   salary,
   rent,
   foodCost,
+  commissions,
   employees,
   compact,
   detailed,
@@ -19,6 +20,7 @@ export function CrmExpenseStats({
   salary: string | undefined;
   rent: string | undefined;
   foodCost: string | undefined;
+  commissions: string | undefined;
   employees: CrmSalaryEmployee[] | undefined;
   compact: boolean;
   detailed: boolean;
@@ -27,7 +29,13 @@ export function CrmExpenseStats({
   if (!allowed) {
     return null;
   }
-  if (salary === undefined || rent === undefined || foodCost === undefined || employees === undefined) {
+  if (
+    salary === undefined ||
+    rent === undefined ||
+    foodCost === undefined ||
+    commissions === undefined ||
+    employees === undefined
+  ) {
     return null;
   }
 
@@ -36,6 +44,7 @@ export function CrmExpenseStats({
       salary={salary}
       rent={rent}
       foodCost={foodCost}
+      commissions={commissions}
       employees={employees}
       compact={compact}
       detailed={detailed}
@@ -47,6 +56,7 @@ function CrmExpenseBadge({
   salary,
   rent,
   foodCost,
+  commissions,
   employees,
   compact,
   detailed,
@@ -54,6 +64,7 @@ function CrmExpenseBadge({
   salary: string;
   rent: string;
   foodCost: string;
+  commissions: string;
   employees: CrmSalaryEmployee[];
   compact: boolean;
   detailed: boolean;
@@ -61,7 +72,11 @@ function CrmExpenseBadge({
   const t = useTranslations("crm");
   const [detailsOpen, setDetailsOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
-  const total = Number.parseFloat(salary) + Number.parseFloat(rent) + Number.parseFloat(foodCost);
+  const total =
+    Number.parseFloat(salary) +
+    Number.parseFloat(rent) +
+    Number.parseFloat(foodCost) +
+    Number.parseFloat(commissions);
   const iconClass = compact ? "h-3 w-3" : "h-3.5 w-3.5";
 
   useEffect(() => {
@@ -107,7 +122,10 @@ function CrmExpenseBadge({
             {formatAedWhole(rent)}
             <span>+</span>
             <Cake className={iconClass} />
-            {formatAedWhole(foodCost)})
+            {formatAedWhole(foodCost)}
+            <span>+</span>
+            <Percent className={iconClass} />
+            {formatAedWhole(commissions)})
           </span>
         ) : null}
       </button>
@@ -145,6 +163,8 @@ function CrmExpenseBadge({
           </span>
           <span className="col-span-2 border-t border-[var(--line)] pt-1">{t("expensesFoodCost")}</span>
           <span className="border-t border-[var(--line)] pt-1 tabular-nums">{formatAed(foodCost)}</span>
+          <span className="col-span-2 border-t border-[var(--line)] pt-1">{t("expensesCommissions")}</span>
+          <span className="border-t border-[var(--line)] pt-1 tabular-nums">{formatAed(commissions)}</span>
         </span>
       ) : null}
     </span>

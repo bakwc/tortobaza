@@ -269,6 +269,7 @@ function CrmBoard() {
             salary={expensesQuery.data?.salary}
             rent={expensesQuery.data?.rent}
             foodCost={expensesQuery.data?.food_cost}
+            commissions={expensesQuery.data?.commissions}
             compact={false}
           />
           <CrmIncomeStats orders={orders} compact={false} detailed={true} />
@@ -276,6 +277,7 @@ function CrmBoard() {
             salary={expensesQuery.data?.salary}
             rent={expensesQuery.data?.rent}
             foodCost={expensesQuery.data?.food_cost}
+            commissions={expensesQuery.data?.commissions}
             employees={expensesQuery.data?.employees}
             compact={false}
             detailed={true}
