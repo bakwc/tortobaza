@@ -658,6 +658,60 @@ class CrmTelegramTests(TestCase):
         sync_crm_order_to_telegram(order.pk)
         self.assertEqual(self.calls, [])
 
+    def test_delivered_wolt_unposted_does_not_post(self):
+        order = self._create_order(
+            delta=timedelta(hours=2),
+            wolt_order_id=318,
+            payment_type=CrmOrder.PAYMENT_WOLT,
+            status=CrmOrder.STATUS_DELIVERED,
+        )
+        sync_crm_order_to_telegram(order.pk)
+        self.assertEqual(self.calls, [])
+        order.refresh_from_db()
+        self.assertIsNone(order.telegram_message_id)
+
+    def test_delivered_wolt_already_posted_still_edits(self):
+        order = self._create_order(
+            delta=timedelta(hours=2),
+            wolt_order_id=319,
+            payment_type=CrmOrder.PAYMENT_WOLT,
+            status=CrmOrder.STATUS_DELIVERED,
+        )
+        order.telegram_message_id = 1
+        order.telegram_payload_hash = crm_order_telegram_hash(order)
+        order.telegram_posted_date = order.date
+        order.telegram_posted_time_start = order.time_start
+        order.telegram_posted_time_end = order.time_end
+        order.telegram_posted_delivery_address = order.delivery_address
+        order.telegram_posted_items = crm_order_telegram_items(order)
+        order.save(
+            update_fields=[
+                "telegram_message_id",
+                "telegram_payload_hash",
+                "telegram_posted_date",
+                "telegram_posted_time_start",
+                "telegram_posted_time_end",
+                "telegram_posted_delivery_address",
+                "telegram_posted_items",
+            ]
+        )
+        order.is_paid = True
+        order.save(update_fields=["is_paid", "updated_at"])
+        sync_crm_order_to_telegram(order.pk)
+        self.assertEqual([c["method"] for c in self.calls], ["editMessageText"])
+        self.assertIn("Оплачен:</b> да", self.calls[0]["payload"]["text"])
+
+    def test_delivered_without_wolt_id_posts(self):
+        order = self._create_order(
+            delta=timedelta(hours=2),
+            status=CrmOrder.STATUS_DELIVERED,
+        )
+        sync_crm_order_to_telegram(order.pk)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.calls[0]["method"], "sendMessage")
+        order.refresh_from_db()
+        self.assertIsNotNone(order.telegram_message_id)
+
     def test_command_posts_unposted_in_window(self):
         posted = self._create_order(delta=timedelta(hours=2))
         posted.telegram_message_id = 1

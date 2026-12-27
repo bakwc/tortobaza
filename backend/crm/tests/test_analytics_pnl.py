@@ -5,9 +5,10 @@ from unittest.mock import patch
 from django.test import TestCase
 
 from crm.analytics import pnl
-from crm.models import FinancialAccount, FinancialTransaction
+from crm.models import CrmOrder, FinancialAccount, FinancialTransaction
 from inventory.models import StockMovement, Supply, SupplyLine, SupplyTransaction
 from menu.models import UNIT_GRAM, Ingredient
+from orders.models import Order
 from tortobaza.finance_db import use_finance_db
 
 
@@ -51,6 +52,26 @@ def _movement(ingredient: Ingredient, day: date, kind: str, quantity: str, unit_
     )
 
 
+def _order(**kwargs) -> CrmOrder:
+    fields = {
+        "date": date(2026, 10, 10),
+        "contact": "Customer",
+        "cake_price": Decimal("10.00"),
+    }
+    fields.update(kwargs)
+    return CrmOrder.objects.create(**fields)
+
+
+def _website_order() -> Order:
+    return Order.objects.create(
+        fulfillment_type=Order.FULFILLMENT_PICKUP,
+        payment_method=Order.PAYMENT_CASH,
+        customer_name="Site",
+        customer_phone="555000000",
+        customer_email="site@example.com",
+    )
+
+
 def _paid_supply(
     ingredient: Ingredient,
     day: date,
@@ -84,7 +105,7 @@ class PnlTests(TestCase):
 
         report = pnl("2026-10")
 
-        self.assertEqual(report["income"], {"lines": [{"key": "cash", "amount": "100.00"}], "total": "100.00"})
+        self.assertEqual(report["income"], {"lines": [{"key": "unlinked", "amount": "100.00"}], "total": "100.00"})
         self.assertEqual(report["expenses"]["lines"], [{"key": "rent", "amount": "-6.00"}])
         self.assertEqual(
             report["expenses"]["cogs"],
@@ -225,3 +246,59 @@ class PnlTests(TestCase):
         self.assertEqual(october["profit"], "-15.00")
         self.assertEqual(november["expenses"]["lines"], [{"key": "ceo_compensation", "amount": "-8.00"}])
         self.assertEqual(november["profit"], "-8.00")
+
+    def test_income_channels_from_linked_orders(self):
+        account = _account()
+        flowwow = _tx(account, date(2026, 10, 10), "40.00", FinancialTransaction.KIND_INCOME, FinancialTransaction.INCOME_ONLINE, "")
+        wolt = _tx(account, date(2026, 10, 11), "50.00", FinancialTransaction.KIND_INCOME, FinancialTransaction.INCOME_ONLINE, "")
+        website = _tx(account, date(2026, 10, 12), "60.00", FinancialTransaction.KIND_INCOME, FinancialTransaction.INCOME_TERMINAL, "")
+        direct = _tx(account, date(2026, 10, 13), "70.00", FinancialTransaction.KIND_INCOME, FinancialTransaction.INCOME_CASH, "")
+        unlinked = _tx(account, date(2026, 10, 14), "15.00", FinancialTransaction.KIND_INCOME, FinancialTransaction.INCOME_TRANSFER, "")
+        flowwow.crm_orders.add(_order(cake_price=Decimal("40.00"), flowwow_order_id=9, payment_type=CrmOrder.PAYMENT_FLOWWOW))
+        wolt.crm_orders.add(_order(cake_price=Decimal("50.00"), wolt_order_id=8, payment_type=CrmOrder.PAYMENT_WOLT))
+        website.crm_orders.add(_order(cake_price=Decimal("60.00"), website_order=_website_order()))
+        direct.crm_orders.add(_order(cake_price=Decimal("70.00")))
+        self.assertEqual(unlinked.crm_orders.count(), 0)
+
+        report = pnl("2026-10")
+
+        self.assertEqual(
+            report["income"],
+            {
+                "lines": [
+                    {"key": "flowwow", "amount": "40.00"},
+                    {"key": "wolt", "amount": "50.00"},
+                    {"key": "website", "amount": "60.00"},
+                    {"key": "direct", "amount": "70.00"},
+                    {"key": "unlinked", "amount": "15.00"},
+                ],
+                "total": "235.00",
+            },
+        )
+        line_total = sum((Decimal(line["amount"]) for line in report["income"]["lines"]), Decimal("0"))
+        self.assertEqual(line_total, Decimal(report["income"]["total"]))
+        self.assertEqual(report["profit"], "235.00")
+
+    def test_mixed_channel_payment_splits_by_order_revenue(self):
+        account = _account()
+        payment = _tx(account, date(2026, 10, 29), "179.22", FinancialTransaction.KIND_INCOME, FinancialTransaction.INCOME_TERMINAL, "")
+        payment.crm_orders.add(
+            _order(cake_price=Decimal("104.00"), website_order=_website_order(), payment_type=CrmOrder.PAYMENT_TERMINAL),
+            _order(cake_price=Decimal("80.00"), payment_type=CrmOrder.PAYMENT_TERMINAL),
+        )
+
+        report = pnl("2026-10")
+
+        self.assertEqual(
+            report["income"],
+            {
+                "lines": [
+                    {"key": "website", "amount": "101.30"},
+                    {"key": "direct", "amount": "77.92"},
+                ],
+                "total": "179.22",
+            },
+        )
+        line_total = sum((Decimal(line["amount"]) for line in report["income"]["lines"]), Decimal("0"))
+        self.assertEqual(line_total, Decimal(report["income"]["total"]))
+        self.assertEqual(report["profit"], "179.22")

@@ -1349,6 +1349,7 @@
     "pnlAmount": "Сумма",
     "pnlIncome": "Доходы",
     "pnlIncomeTotal": "Итого доходы",
+    "pnlIncomeUnlinked": "Без канала",
     "pnlExpenses": "Расходы",
     "pnlExpensesTotal": "Итого расходы",
     "pnlCogs": "Себестоимость",

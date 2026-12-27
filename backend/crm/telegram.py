@@ -855,6 +855,11 @@ def sync_crm_order_to_telegram(order_id: int) -> None:
         if not posted_before:
             if order.deleted:
                 return
+            if (
+                order.wolt_order_id is not None
+                and order.status == CrmOrder.STATUS_DELIVERED
+            ):
+                return
             now = timezone.now()
             if not crm_order_in_telegram_window(order, now):
                 return

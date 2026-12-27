@@ -1349,6 +1349,7 @@
     "pnlAmount": "თანხა",
     "pnlIncome": "შემოსავლები",
     "pnlIncomeTotal": "სულ შემოსავლები",
+    "pnlIncomeUnlinked": "არხის გარეშე",
     "pnlExpenses": "ხარჯები",
     "pnlExpensesTotal": "სულ ხარჯები",
     "pnlCogs": "თვითღირებულება",

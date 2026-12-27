@@ -33,6 +33,25 @@ export function PnlPanel() {
   );
 }
 
+function incomeLabel(key: string, t: ReturnType<typeof useTranslations>): string {
+  if (key === "flowwow") {
+    return t("channelFlowwow");
+  }
+  if (key === "wolt") {
+    return t("channelWolt");
+  }
+  if (key === "website") {
+    return t("channelWebsite");
+  }
+  if (key === "direct") {
+    return t("channelDirect");
+  }
+  if (key === "unlinked") {
+    return t("pnlIncomeUnlinked");
+  }
+  throw new Error(key);
+}
+
 function cogsLabel(key: string, t: ReturnType<typeof useTranslations>): string {
   if (key === "unlinked_products") {
     return t("pnlCogsUnlinkedProducts");
@@ -72,7 +91,7 @@ function PnlTable({ report }: { report: AnalyticsPnl }) {
           {report.income.lines.map((line) => (
             <Line
               key={`in-${line.key}`}
-              label={line.key === "" ? t("cashflowUnclassifiedIncome") : finance(`incomeTypes.${line.key}`)}
+              label={incomeLabel(line.key, t)}
               amount={line.amount}
               strong={false}
               pad="pl-8"

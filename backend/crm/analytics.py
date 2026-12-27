@@ -1940,6 +1940,13 @@ _PNL_SKIPPED_KINDS = (
     FinancialTransaction.KIND_WITHDRAWAL,
     FinancialTransaction.KIND_TRANSFER,
 )
+_PNL_INCOME_CHANNELS = (
+    "flowwow",
+    "wolt",
+    "website",
+    "direct",
+    "unlinked",
+)
 
 
 def _pnl_movement_sum(movements: QuerySet[StockMovement]) -> Decimal:
@@ -1976,13 +1983,39 @@ def _pnl_supply_gap(start: date, end: date, rates: dict[str, str] | None) -> Dec
     return gap.quantize(_MONEY, rounding=ROUND_HALF_UP)
 
 
+def _pnl_apply_income(inflows: dict[str, Decimal], orders: list[CrmOrder], gel: Decimal) -> None:
+    if not orders:
+        inflows["unlinked"] += gel
+        return
+    weights = {key: Decimal("0") for key in _PNL_INCOME_CHANNELS if key != "unlinked"}
+    present = []
+    for order in orders:
+        channel = _channel(order)
+        if channel not in present:
+            present.append(channel)
+        weights[channel] += _order_revenue(order)
+    if len(present) == 1:
+        inflows[present[0]] += gel
+        return
+    ordered = [key for key in _PNL_INCOME_CHANNELS if key in present]
+    total_weight = Decimal("0")
+    for key in ordered:
+        total_weight += weights[key]
+    allocated = Decimal("0")
+    for key in ordered[:-1]:
+        share = (gel * weights[key] / total_weight).quantize(_MONEY, rounding=ROUND_HALF_UP)
+        inflows[key] += share
+        allocated += share
+    inflows[ordered[-1]] += gel - allocated
+
+
 def pnl(month: str) -> dict:
     start, end = _month_bounds(month)
     next_start = end + timedelta(days=1)
     next_cutoff = date(next_start.year, next_start.month, 3)
     snapshot = ExchangeRateSnapshot.objects.order_by("-fetched_at", "-pk").first()
     rates = None if snapshot is None else snapshot.rates
-    inflows = {key: Decimal("0") for key in _CASHFLOW_INCOME_TYPES}
+    inflows = {key: Decimal("0") for key in _PNL_INCOME_CHANNELS}
     outflows = {key: Decimal("0") for key in _PNL_EXPENSE_TYPES}
     unclassified = {key: Decimal("0") for key in _CASHFLOW_UNCLASSIFIED_KEYS}
     unlinked_products = Decimal("0")
@@ -1998,6 +2031,7 @@ def pnl(month: str) -> dict:
         )
         .filter(supply_transaction__isnull=True)
         .select_related("account")
+        .prefetch_related("crm_orders")
     )
     for tx in rows:
         if tx.kind in _PNL_SKIPPED_KINDS:
@@ -2013,8 +2047,7 @@ def pnl(month: str) -> dict:
             continue
         gel = _cashflow_gel(tx.amount, tx.account.currency, rates)
         if tx.kind == FinancialTransaction.KIND_INCOME:
-            key = tx.income_type if tx.income_type in inflows else _CASHFLOW_UNTYPED
-            inflows[key] += gel
+            _pnl_apply_income(inflows, list(tx.crm_orders.all()), gel)
         elif tx.kind == FinancialTransaction.KIND_EXPENSE:
             if tx.expense_type == FinancialTransaction.EXPENSE_PRODUCTS:
                 unlinked_products += gel
@@ -2050,7 +2083,7 @@ def pnl(month: str) -> dict:
     unclassified_total = _cashflow_total(unclassified)
     return {
         "income": {
-            "lines": _cashflow_lines(_CASHFLOW_INCOME_TYPES, inflows),
+            "lines": _cashflow_lines(_PNL_INCOME_CHANNELS, inflows),
             "total": _money(income_total),
         },
         "expenses": {
