@@ -587,6 +587,52 @@ export const CrmClientDetailSchema = CrmClientSchema.extend({
   orders: z.array(CrmClientOrderHistorySchema),
 });
 
+export const CrmClientReviewSchema = z.object({
+  id: z.number(),
+  rating: z.number().int(),
+  text: z.string(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  order_id: z.number(),
+  order_date: z.string(),
+  client_id: z.number().nullable(),
+  client_name: z.string().nullable(),
+  contact: z.string(),
+  nickname: z.string(),
+});
+
+export const CrmClientReviewsResponseSchema = z.object({
+  page: z.number(),
+  pages: z.number(),
+  results: z.array(CrmClientReviewSchema),
+});
+
+export const CrmClientReviewSmsReviewSchema = z.object({
+  rating: z.number().int(),
+  text: z.string(),
+});
+
+export const CrmClientReviewSmsSchema = z.object({
+  id: z.number(),
+  created_at: z.string(),
+  destination: z.string(),
+  content: z.string(),
+  order_id: z.number(),
+  order_date: z.string(),
+  client_id: z.number().nullable(),
+  client_name: z.string().nullable(),
+  contact: z.string(),
+  nickname: z.string(),
+  review_left: z.boolean(),
+  review: CrmClientReviewSmsReviewSchema.nullable(),
+});
+
+export const CrmClientReviewSmsResponseSchema = z.object({
+  page: z.number(),
+  pages: z.number(),
+  results: z.array(CrmClientReviewSmsSchema),
+});
+
 export const CrmOrdersResponseSchema = z.object({
   date: z.string(),
   orders: z.array(CrmDayOrderSchema),
@@ -1473,6 +1519,11 @@ export type CrmGalleryResponse = z.infer<typeof CrmGalleryResponseSchema>;
 export type CrmClient = z.infer<typeof CrmClientSchema>;
 export type CrmClientsResponse = z.infer<typeof CrmClientsResponseSchema>;
 export type CrmClientDetail = z.infer<typeof CrmClientDetailSchema>;
+export type CrmClientReview = z.infer<typeof CrmClientReviewSchema>;
+export type CrmClientReviewsResponse = z.infer<typeof CrmClientReviewsResponseSchema>;
+export type CrmClientReviewSmsReview = z.infer<typeof CrmClientReviewSmsReviewSchema>;
+export type CrmClientReviewSms = z.infer<typeof CrmClientReviewSmsSchema>;
+export type CrmClientReviewSmsResponse = z.infer<typeof CrmClientReviewSmsResponseSchema>;
 export type CrmClientWriteBody = {
   name: string;
   nickname: string;

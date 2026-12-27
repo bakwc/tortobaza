@@ -40,6 +40,8 @@ from crm.views import (
     CrmOrderReviewView,
     CrmClientDetailView,
     CrmClientListView,
+    CrmClientReviewListView,
+    CrmClientReviewSmsListView,
     CrmGalleryView,
     CrmOrderDetailView,
     CrmOrderEventsView,
@@ -167,6 +169,8 @@ urlpatterns = [
     ),
     path("crm/gallery/", CrmGalleryView.as_view(), name="crm-gallery"),
     path("crm/clients/", CrmClientListView.as_view(), name="crm-client-list"),
+    path("crm/clients/reviews/", CrmClientReviewListView.as_view(), name="crm-client-review-list"),
+    path("crm/clients/review-sms/", CrmClientReviewSmsListView.as_view(), name="crm-client-review-sms-list"),
     path("crm/clients/<int:pk>/", CrmClientDetailView.as_view(), name="crm-client-detail"),
     path(
         "crm/reviews/<str:token>/",

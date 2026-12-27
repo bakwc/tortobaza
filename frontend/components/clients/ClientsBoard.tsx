@@ -3,7 +3,7 @@
 import { Suspense, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { SectionShell, type SectionTab } from "@/components/menu/SectionShell";
+import { ClientsShell } from "@/components/clients/ClientsShell";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useCrmClients } from "@/hooks/useClients";
@@ -88,8 +88,6 @@ function ClientsBoardContent() {
     },
     true,
   );
-  const tabs: SectionTab[] = [{ key: "clients", href: "/clients", label: t("title") }];
-
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -110,7 +108,7 @@ function ClientsBoardContent() {
   };
 
   return (
-    <SectionShell active="clients" permission="view_clients" tabs={tabs}>
+    <ClientsShell section="clients">
       <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="grid gap-1 text-sm text-[var(--ink)]">
           {t("name")}
@@ -255,6 +253,6 @@ function ClientsBoardContent() {
           </div>
         </div>
       ) : null}
-    </SectionShell>
+    </ClientsShell>
   );
 }

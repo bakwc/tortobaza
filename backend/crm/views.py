@@ -90,7 +90,10 @@ from crm.serializers import (
     CrmMapOrderSerializer,
     CLIENT_ORDERING,
     CrmClientOrderHistorySerializer,
+    CrmClientPageQuerySerializer,
     CrmClientQuerySerializer,
+    CrmClientReviewListSerializer,
+    CrmClientReviewSmsListSerializer,
     CrmClientSerializer,
     CrmClientWriteSerializer,
     CrmOrderClientSerializer,
@@ -1416,6 +1419,62 @@ class CrmClientDetailView(APIView):
             context={"request": request},
         ).data
         return Response(data)
+
+
+class CrmClientReviewListView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("clients")]
+
+    def get(self, request):
+        query_serializer = CrmClientPageQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        page_number = query_serializer.validated_data.get("page", 1)
+        reviews = (
+            CrmOrderReview.objects.filter(order__deleted=False)
+            .select_related("order", "order__client")
+            .order_by("-created_at", "-id")
+        )
+        page = Paginator(reviews, CLIENTS_PAGE_SIZE).page(page_number)
+        return Response(
+            {
+                "page": page.number,
+                "pages": page.paginator.num_pages,
+                "results": CrmClientReviewListSerializer(page.object_list, many=True).data,
+            }
+        )
+
+
+class CrmClientReviewSmsListView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("clients")]
+
+    def get(self, request):
+        query_serializer = CrmClientPageQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        page_number = query_serializer.validated_data.get("page", 1)
+        messages = (
+            CrmOrderSms.objects.filter(review_requested=True, order__deleted=False)
+            .select_related("order", "order__client")
+            .order_by("-created_at", "-id")
+        )
+        page = Paginator(messages, CLIENTS_PAGE_SIZE).page(page_number)
+        reviews = {
+            review.order_id: review
+            for review in CrmOrderReview.objects.filter(
+                order_id__in=[sms.order_id for sms in page.object_list]
+            )
+        }
+        return Response(
+            {
+                "page": page.number,
+                "pages": page.paginator.num_pages,
+                "results": CrmClientReviewSmsListSerializer(
+                    page.object_list,
+                    many=True,
+                    context={"reviews": reviews},
+                ).data,
+            }
+        )
 
 
 class CrmGalleryView(APIView):

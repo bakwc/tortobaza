@@ -1402,6 +1402,8 @@
   },
   "clients": {
     "title": "Clients",
+    "reviews": "Reviews",
+    "sms": "SMS",
     "name": "Name",
     "nickname": "Nickname",
     "phones": "Phones",
@@ -1425,7 +1427,23 @@
     "emptyValue": "—",
     "save": "Save",
     "history": "Order history",
-    "back": "Back to list"
+    "back": "Back to list",
+    "date": "Date",
+    "rating": "Rating",
+    "reviewText": "Text",
+    "order": "Order",
+    "author": "Left by",
+    "sentAt": "Sent",
+    "destination": "Number",
+    "smsText": "SMS text",
+    "reviewStatus": "Review",
+    "reviewLeft": "Review left",
+    "reviewNotLeft": "No review",
+    "emptyReviews": "No reviews.",
+    "emptySms": "No SMS.",
+    "reviewsLoadError": "Could not load reviews.",
+    "smsLoadError": "Could not load SMS.",
+    "reviewDialog": "Review"
   },
   "wishlist": {
     "purchases": "Purchases",

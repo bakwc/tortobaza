@@ -33,6 +33,8 @@ from crm.models import (
     CrmOrderReadyImage,
     CrmOrderItemLine,
     CrmOrderItemModifier,
+    CrmOrderReview,
+    CrmOrderSms,
     FinancialAccount,
     FinancialTransaction,
     ResolvedTelegramPhone,
@@ -1680,3 +1682,85 @@ class CrmClientWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Client
         fields = ["name", "nickname", "phones", "notes"]
+
+
+def _order_client_name(order: CrmOrder) -> str | None:
+    if order.client_id is None:
+        return None
+    if order.client.name:
+        return order.client.name
+    if order.client.nickname:
+        return order.client.nickname
+    return ""
+
+
+class CrmClientPageQuerySerializer(serializers.Serializer):
+    page = serializers.IntegerField(required=False, min_value=1)
+
+
+class CrmClientReviewListSerializer(serializers.ModelSerializer):
+    order_id = serializers.IntegerField(source="order.id")
+    order_date = serializers.DateField(source="order.date")
+    client_id = serializers.IntegerField(source="order.client_id", allow_null=True)
+    client_name = serializers.SerializerMethodField()
+    contact = serializers.CharField(source="order.contact")
+    nickname = serializers.CharField(source="order.nickname")
+
+    class Meta:
+        model = CrmOrderReview
+        fields = [
+            "id",
+            "rating",
+            "text",
+            "created_at",
+            "updated_at",
+            "order_id",
+            "order_date",
+            "client_id",
+            "client_name",
+            "contact",
+            "nickname",
+        ]
+
+    def get_client_name(self, instance: CrmOrderReview) -> str | None:
+        return _order_client_name(instance.order)
+
+
+class CrmClientReviewSmsListSerializer(serializers.ModelSerializer):
+    order_id = serializers.IntegerField(source="order.id")
+    order_date = serializers.DateField(source="order.date")
+    client_id = serializers.IntegerField(source="order.client_id", allow_null=True)
+    client_name = serializers.SerializerMethodField()
+    contact = serializers.CharField(source="order.contact")
+    nickname = serializers.CharField(source="order.nickname")
+    review_left = serializers.SerializerMethodField()
+    review = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CrmOrderSms
+        fields = [
+            "id",
+            "created_at",
+            "destination",
+            "content",
+            "order_id",
+            "order_date",
+            "client_id",
+            "client_name",
+            "contact",
+            "nickname",
+            "review_left",
+            "review",
+        ]
+
+    def get_client_name(self, instance: CrmOrderSms) -> str | None:
+        return _order_client_name(instance.order)
+
+    def get_review_left(self, instance: CrmOrderSms) -> bool:
+        return instance.order_id in self.context["reviews"]
+
+    def get_review(self, instance: CrmOrderSms) -> dict[str, int | str] | None:
+        review = self.context["reviews"].get(instance.order_id)
+        if review is None:
+            return None
+        return {"rating": review.rating, "text": review.text}

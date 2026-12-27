@@ -2,7 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { CrmClientDetail, CrmClientWriteBody, CrmClientsResponse } from "@/lib/api/types";
+import type {
+  CrmClientDetail,
+  CrmClientReviewSmsResponse,
+  CrmClientReviewsResponse,
+  CrmClientWriteBody,
+  CrmClientsResponse,
+} from "@/lib/api/types";
 
 export type CrmClientsQuery = {
   page: number;
@@ -29,6 +35,22 @@ export function useCrmClient(id: number, enabled: boolean) {
     queryKey: ["crm-client", id] as const,
     queryFn: () => api.getCrmClient(id),
     enabled: enabled && Number.isFinite(id),
+  });
+}
+
+export function useCrmClientReviews(page: number, enabled: boolean) {
+  return useQuery<CrmClientReviewsResponse>({
+    queryKey: ["crm-client-reviews", page] as const,
+    queryFn: () => api.getCrmClientReviews(page),
+    enabled,
+  });
+}
+
+export function useCrmClientReviewSms(page: number, enabled: boolean) {
+  return useQuery<CrmClientReviewSmsResponse>({
+    queryKey: ["crm-client-review-sms", page] as const,
+    queryFn: () => api.getCrmClientReviewSms(page),
+    enabled,
   });
 }
 

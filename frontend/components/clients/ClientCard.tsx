@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Cake } from "lucide-react";
-import { SectionShell, type SectionTab } from "@/components/menu/SectionShell";
+import { ClientsShell } from "@/components/clients/ClientsShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -32,12 +32,10 @@ function formatOrderDate(iso: string, locale: string): string {
 }
 
 export function ClientCard({ id }: { id: number }) {
-  const t = useTranslations("clients");
-  const tabs: SectionTab[] = [{ key: "clients", href: "/clients", label: t("title") }];
   return (
-    <SectionShell active="clients" permission="view_clients" tabs={tabs}>
+    <ClientsShell section="clients">
       <ClientCardContent id={id} />
-    </SectionShell>
+    </ClientsShell>
   );
 }
 

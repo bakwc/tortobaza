@@ -1402,6 +1402,8 @@
   },
   "clients": {
     "title": "კლიენტები",
+    "reviews": "შეფასებები",
+    "sms": "SMS",
     "name": "სახელი",
     "nickname": "მეტსახელი",
     "phones": "ტელეფონები",
@@ -1425,7 +1427,23 @@
     "emptyValue": "—",
     "save": "შენახვა",
     "history": "შეკვეთების ისტორია",
-    "back": "სიაში დაბრუნება"
+    "back": "სიაში დაბრუნება",
+    "date": "თარიღი",
+    "rating": "შეფასება",
+    "reviewText": "ტექსტი",
+    "order": "შეკვეთა",
+    "author": "ვინ დატოვა",
+    "sentAt": "გაიგზავნა",
+    "destination": "ნომერი",
+    "smsText": "SMS ტექსტი",
+    "reviewStatus": "შეფასება",
+    "reviewLeft": "შეფასება დატოვებულია",
+    "reviewNotLeft": "შეფასება არ არის",
+    "emptyReviews": "შეფასებები არ არის.",
+    "emptySms": "SMS არ არის.",
+    "reviewsLoadError": "შეფასებების ჩატვირთვა ვერ მოხერხდა.",
+    "smsLoadError": "SMS-ის ჩატვირთვა ვერ მოხერხდა.",
+    "reviewDialog": "შეფასება"
   },
   "wishlist": {
     "purchases": "შესყიდვები",

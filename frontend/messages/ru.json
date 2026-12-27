@@ -1402,6 +1402,8 @@
   },
   "clients": {
     "title": "Клиенты",
+    "reviews": "Отзывы",
+    "sms": "SMS",
     "name": "Имя",
     "nickname": "Никнейм",
     "phones": "Телефоны",
@@ -1425,7 +1427,23 @@
     "emptyValue": "—",
     "save": "Сохранить",
     "history": "История заказов",
-    "back": "К списку"
+    "back": "К списку",
+    "date": "Дата",
+    "rating": "Оценка",
+    "reviewText": "Текст",
+    "order": "Заказ",
+    "author": "Кто оставил",
+    "sentAt": "Отправлено",
+    "destination": "Номер",
+    "smsText": "Текст SMS",
+    "reviewStatus": "Отзыв",
+    "reviewLeft": "Отзыв оставлен",
+    "reviewNotLeft": "Отзыв не оставлен",
+    "emptyReviews": "Отзывов нет.",
+    "emptySms": "SMS нет.",
+    "reviewsLoadError": "Не удалось загрузить отзывы.",
+    "smsLoadError": "Не удалось загрузить SMS.",
+    "reviewDialog": "Отзыв"
   },
   "wishlist": {
     "purchases": "Покупки",

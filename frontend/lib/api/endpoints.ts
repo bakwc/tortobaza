@@ -63,6 +63,8 @@ import {
   CrmGalleryResponseSchema,
   CrmClientDetailSchema,
   CrmClientsResponseSchema,
+  CrmClientReviewsResponseSchema,
+  CrmClientReviewSmsResponseSchema,
   CrmOrderEventSchema,
   CrmOrderReviewSchema,
   CrmOrderSchema,
@@ -113,6 +115,8 @@ import {
   type CrmClientDetail,
   type CrmClientWriteBody,
   type CrmClientsResponse,
+  type CrmClientReviewsResponse,
+  type CrmClientReviewSmsResponse,
   type CrmGalleryResponse,
   type CrmExpensesDay,
   type CrmExpensesMonth,
@@ -1280,6 +1284,20 @@ export function endpoints(fetcher: Fetcher) {
     async getCrmClient(id: number): Promise<CrmClientDetail> {
       const raw = await fetcher<unknown>(`/api/crm/clients/${id}/`);
       return parse(CrmClientDetailSchema, raw);
+    },
+
+    async getCrmClientReviews(page: number): Promise<CrmClientReviewsResponse> {
+      const raw = await fetcher<unknown>("/api/crm/clients/reviews/", {
+        searchParams: { page: page > 1 ? page : undefined },
+      });
+      return parse(CrmClientReviewsResponseSchema, raw);
+    },
+
+    async getCrmClientReviewSms(page: number): Promise<CrmClientReviewSmsResponse> {
+      const raw = await fetcher<unknown>("/api/crm/clients/review-sms/", {
+        searchParams: { page: page > 1 ? page : undefined },
+      });
+      return parse(CrmClientReviewSmsResponseSchema, raw);
     },
 
     async patchCrmClient(id: number, body: CrmClientWriteBody): Promise<CrmClientDetail> {
