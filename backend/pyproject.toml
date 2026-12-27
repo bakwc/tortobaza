@@ -23,6 +23,10 @@ django-hijack = ">=3.7.9,<3.8"
 firebase-admin = "^7.8.0"
 pypdf = "^7.4.2"
 
+[tool.poetry.group.analysis.dependencies]
+pandas = "^3.1.2"
+statsmodels = "^0.15.0"
+
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
