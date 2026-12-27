@@ -30,7 +30,7 @@ FLOWWOW_FINANCE_URL = "https://flowwow.com/admin/finance/index"
 FLOWWOW_STATEMENT_URL = "https://flowwow.com/admin/finance/makeTransactionModernList"
 FLOWWOW_UPLOAD_URL = "https://sweet-chill.ge/api/finance/flowwow-statement/"
 FLOWWOW_READY_EXPRESSION = """(() => document.querySelector("#created-from-history") !== null)()"""
-WOLT_MERCHANT_URL = "https://merchant.wolt.com/"
+WOLT_MERCHANT_URL = "https://merchant.wolt.com/login"
 WOLT_VENUES_URL = "https://restaurant-api.wolt.com/v1/merchant-admin/venues"
 WOLT_CSV_URL = "https://merchant-gateway.wolt.com/merchant-analytics-api/v2/venues/{}/purchases/csv"
 WOLT_UPLOAD_URL = "https://sweet-chill.ge/api/crm/wolt-statement/"
@@ -41,7 +41,7 @@ WOLT_READY_EXPRESSION = """(() => {
     return false;
   }
   const auth = JSON.parse(raw);
-  return typeof auth.accessToken === "string" && auth.accessToken.length > 0;
+  return auth.accessTokenExpiresAt > Date.now();
 })()"""
 TBILISI = zoneinfo.ZoneInfo("Asia/Tbilisi")
 ERROR_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "error.log")
