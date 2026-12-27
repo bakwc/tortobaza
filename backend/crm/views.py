@@ -1432,6 +1432,7 @@ class CrmClientReviewListView(APIView):
         reviews = (
             CrmOrderReview.objects.filter(order__deleted=False)
             .select_related("order", "order__client")
+            .prefetch_related("order__events", "order__sms_messages")
             .order_by("-created_at", "-id")
         )
         page = Paginator(reviews, CLIENTS_PAGE_SIZE).page(page_number)
@@ -1455,6 +1456,7 @@ class CrmClientReviewSmsListView(APIView):
         messages = (
             CrmOrderSms.objects.filter(review_requested=True, order__deleted=False)
             .select_related("order", "order__client")
+            .prefetch_related("order__events")
             .order_by("-created_at", "-id")
         )
         page = Paginator(messages, CLIENTS_PAGE_SIZE).page(page_number)

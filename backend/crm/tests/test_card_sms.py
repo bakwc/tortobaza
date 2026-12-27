@@ -611,5 +611,6 @@ class CardSmsTests(TestCase):
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_wolt_bog_transfers", lambda: None)
     @patch("crm.management.commands.sync_crm_orders_to_telegram.import_card_sms")
     def test_sync_command_imports_card_sms(self, mock_import, _flowwow):
+        FinancialAccount.objects.create(name="PayPal", kind=FinancialAccount.KIND_BANK, currency="USD")
         call_command("sync_crm_orders_to_telegram")
         mock_import.assert_called_once_with()

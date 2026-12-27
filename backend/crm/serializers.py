@@ -1,5 +1,5 @@
 from calendar import monthrange
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -48,6 +48,7 @@ from crm.models import (
 )
 from crm.paypal_link import assign_crm_payment_link
 from crm.phone import links_for_stored
+from crm.review_sms import order_delivered_at
 from menu.models import Ingredient, Modifier, SemiProduct, TechCard
 from menu.recipes import modifier_lines_sale_price, modifiers_sale_price, order_cost, order_item_errors
 from orders.email import schedule_order_confirmed_email
@@ -1705,6 +1706,8 @@ class CrmClientReviewListSerializer(serializers.ModelSerializer):
     client_name = serializers.SerializerMethodField()
     contact = serializers.CharField(source="order.contact")
     nickname = serializers.CharField(source="order.nickname")
+    delivered_at = serializers.SerializerMethodField()
+    sms_sent_at = serializers.SerializerMethodField()
 
     class Meta:
         model = CrmOrderReview
@@ -1720,10 +1723,21 @@ class CrmClientReviewListSerializer(serializers.ModelSerializer):
             "client_name",
             "contact",
             "nickname",
+            "delivered_at",
+            "sms_sent_at",
         ]
 
     def get_client_name(self, instance: CrmOrderReview) -> str | None:
         return _order_client_name(instance.order)
+
+    def get_delivered_at(self, instance: CrmOrderReview) -> datetime | None:
+        return order_delivered_at(instance.order)
+
+    def get_sms_sent_at(self, instance: CrmOrderReview) -> datetime | None:
+        for sms in instance.order.sms_messages.all():
+            if sms.review_requested:
+                return sms.created_at
+        return None
 
 
 class CrmClientReviewSmsListSerializer(serializers.ModelSerializer):
@@ -1733,6 +1747,7 @@ class CrmClientReviewSmsListSerializer(serializers.ModelSerializer):
     client_name = serializers.SerializerMethodField()
     contact = serializers.CharField(source="order.contact")
     nickname = serializers.CharField(source="order.nickname")
+    delivered_at = serializers.SerializerMethodField()
     review_left = serializers.SerializerMethodField()
     review = serializers.SerializerMethodField()
 
@@ -1749,6 +1764,7 @@ class CrmClientReviewSmsListSerializer(serializers.ModelSerializer):
             "client_name",
             "contact",
             "nickname",
+            "delivered_at",
             "review_left",
             "review",
         ]
@@ -1756,11 +1772,14 @@ class CrmClientReviewSmsListSerializer(serializers.ModelSerializer):
     def get_client_name(self, instance: CrmOrderSms) -> str | None:
         return _order_client_name(instance.order)
 
+    def get_delivered_at(self, instance: CrmOrderSms) -> datetime | None:
+        return order_delivered_at(instance.order)
+
     def get_review_left(self, instance: CrmOrderSms) -> bool:
         return instance.order_id in self.context["reviews"]
 
-    def get_review(self, instance: CrmOrderSms) -> dict[str, int | str] | None:
+    def get_review(self, instance: CrmOrderSms) -> dict[str, int | str | datetime] | None:
         review = self.context["reviews"].get(instance.order_id)
         if review is None:
             return None
-        return {"rating": review.rating, "text": review.text}
+        return {"rating": review.rating, "text": review.text, "created_at": review.created_at}

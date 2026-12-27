@@ -65,7 +65,7 @@ def review_sms_content(order: CrmOrder) -> str:
     return f"Оцените пожалуйста заказ: {link}"
 
 
-def _delivered_at(order: CrmOrder) -> datetime | None:
+def order_delivered_at(order: CrmOrder) -> datetime | None:
     for event in order.events.all():
         status = event.changes.get("status")
         if status is not None and status["new"] == CrmOrder.STATUS_DELIVERED:
@@ -94,7 +94,7 @@ def send_due_review_sms(now: datetime) -> None:
         .prefetch_related("events", "items__tech_card__category")
     )
     for order in orders:
-        delivered_at = _delivered_at(order)
+        delivered_at = order_delivered_at(order)
         if delivered_at is None:
             continue
         due_at = review_sms_due_at(order, delivered_at)

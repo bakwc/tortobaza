@@ -362,6 +362,7 @@ class SyncLibertyOnlineOrderLinksTests(TestCase):
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_flowwow_orders")
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_crm_order_to_telegram")
     def test_command_links_online_transaction(self, _telegram, _flowwow):
+        FinancialAccount.objects.create(name="PayPal", kind=FinancialAccount.KIND_BANK, currency="USD")
         authorized = _at(2026, 10, 7, 12, 0, 0)
         created, updated = _around(authorized)
         website = _website(Decimal("65.00"))

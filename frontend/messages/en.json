@@ -1443,7 +1443,11 @@
     "emptySms": "No SMS.",
     "reviewsLoadError": "Could not load reviews.",
     "smsLoadError": "Could not load SMS.",
-    "reviewDialog": "Review"
+    "reviewDialog": "Review",
+    "orderDeliveredAt": "Order delivered",
+    "reviewSmsSentAt": "SMS sent",
+    "reviewReceivedAt": "Review received",
+    "reviewSmsNotSent": "Not sent"
   },
   "wishlist": {
     "purchases": "Purchases",

@@ -599,6 +599,8 @@ export const CrmClientReviewSchema = z.object({
   client_name: z.string().nullable(),
   contact: z.string(),
   nickname: z.string(),
+  delivered_at: z.string().nullable(),
+  sms_sent_at: z.string().nullable(),
 });
 
 export const CrmClientReviewsResponseSchema = z.object({
@@ -610,6 +612,7 @@ export const CrmClientReviewsResponseSchema = z.object({
 export const CrmClientReviewSmsReviewSchema = z.object({
   rating: z.number().int(),
   text: z.string(),
+  created_at: z.string(),
 });
 
 export const CrmClientReviewSmsSchema = z.object({
@@ -623,6 +626,7 @@ export const CrmClientReviewSmsSchema = z.object({
   client_name: z.string().nullable(),
   contact: z.string(),
   nickname: z.string(),
+  delivered_at: z.string().nullable(),
   review_left: z.boolean(),
   review: CrmClientReviewSmsReviewSchema.nullable(),
 });

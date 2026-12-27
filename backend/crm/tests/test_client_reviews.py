@@ -7,7 +7,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from accounts.permissions import grant
-from crm.models import CrmOrder, CrmOrderReview, CrmOrderSms
+from crm.models import CrmOrder, CrmOrderEvent, CrmOrderReview, CrmOrderSms
 from crm.views import CLIENTS_PAGE_SIZE
 
 _TB = ZoneInfo("Asia/Tbilisi")
@@ -54,6 +54,16 @@ def _sms(
     )
 
 
+def _delivered(order: CrmOrder, created_at: datetime) -> CrmOrderEvent:
+    return CrmOrderEvent.objects.create(
+        order=order,
+        action=CrmOrderEvent.ACTION_UPDATED,
+        source=CrmOrderEvent.SOURCE_CRM,
+        created_at=created_at,
+        changes={"status": {"old": CrmOrder.STATUS_IN_DELIVERY, "new": CrmOrder.STATUS_DELIVERED}},
+    )
+
+
 class CrmClientReviewsApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -79,6 +89,11 @@ class CrmClientReviewsApiTests(TestCase):
         CrmOrderReview.objects.filter(pk=newer.pk).update(
             created_at=datetime(2026, 8, 4, 10, 0, tzinfo=_TB),
         )
+        delivered_at = datetime(2026, 8, 2, 14, 30, tzinfo=_TB)
+        sent_at = datetime(2026, 8, 2, 19, 0, tzinfo=_TB)
+        _delivered(second, delivered_at)
+        _sms(second, created_at=sent_at, review_requested=True)
+        _sms(second, created_at=sent_at + timedelta(hours=1), review_requested=False)
         self.client.force_authenticate(user=self.viewer)
         response = self.client.get("/api/crm/clients/reviews/")
         self.assertEqual(response.status_code, 200)
@@ -94,6 +109,10 @@ class CrmClientReviewsApiTests(TestCase):
         self.assertEqual(payload["results"][0]["client_name"], "Boris Ivanov")
         self.assertEqual(payload["results"][0]["contact"], "Boris Ivanov +995555333444")
         self.assertEqual(payload["results"][0]["nickname"], "borya")
+        self.assertEqual(datetime.fromisoformat(payload["results"][0]["delivered_at"]), delivered_at)
+        self.assertEqual(datetime.fromisoformat(payload["results"][0]["sms_sent_at"]), sent_at)
+        self.assertIsNone(payload["results"][1]["delivered_at"])
+        self.assertIsNone(payload["results"][1]["sms_sent_at"])
         for index in range(CLIENTS_PAGE_SIZE):
             order = _order(day=date(2026, 9, 1), contact=f"Guest{index:03d}Name +995555{index:06d}")
             CrmOrderReview.objects.create(order=order, rating=3, text="")
@@ -131,6 +150,8 @@ class CrmClientReviewsApiTests(TestCase):
             content="Your order is ready",
         )
         review = CrmOrderReview.objects.create(order=with_review, rating=5, text="Wonderful")
+        delivered_at = datetime(2026, 8, 11, 15, 0, tzinfo=_TB)
+        _delivered(with_review, delivered_at)
         self.client.force_authenticate(user=self.viewer)
         response = self.client.get("/api/crm/clients/review-sms/")
         self.assertEqual(response.status_code, 200)
@@ -145,7 +166,14 @@ class CrmClientReviewsApiTests(TestCase):
         self.assertEqual(payload["results"][0]["contact"], "Boris Ivanov +995555333444")
         self.assertEqual(payload["results"][0]["nickname"], "borya")
         self.assertTrue(payload["results"][0]["review_left"])
-        self.assertEqual(payload["results"][0]["review"], {"rating": 5, "text": "Wonderful"})
+        self.assertEqual(payload["results"][0]["review"]["rating"], 5)
+        self.assertEqual(payload["results"][0]["review"]["text"], "Wonderful")
+        self.assertEqual(
+            datetime.fromisoformat(payload["results"][0]["review"]["created_at"]),
+            review.created_at,
+        )
+        self.assertEqual(datetime.fromisoformat(payload["results"][0]["delivered_at"]), delivered_at)
+        self.assertIsNone(payload["results"][1]["delivered_at"])
         self.assertEqual(payload["results"][1]["review_left"], False)
         self.assertIsNone(payload["results"][1]["review"])
         self.assertEqual(review.order_id, with_review.id)

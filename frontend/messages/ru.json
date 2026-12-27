@@ -1443,7 +1443,11 @@
     "emptySms": "SMS нет.",
     "reviewsLoadError": "Не удалось загрузить отзывы.",
     "smsLoadError": "Не удалось загрузить SMS.",
-    "reviewDialog": "Отзыв"
+    "reviewDialog": "Отзыв",
+    "orderDeliveredAt": "Заказ доставлен",
+    "reviewSmsSentAt": "SMS отправлено",
+    "reviewReceivedAt": "Отзыв получен",
+    "reviewSmsNotSent": "Не отправлялось"
   },
   "wishlist": {
     "purchases": "Покупки",

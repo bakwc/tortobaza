@@ -1,38 +1,16 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ClientsShell } from "@/components/clients/ClientsShell";
+import { authorLabel, dayLabel, ReviewDetailsDialog } from "@/components/clients/ReviewDetailsDialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useCrmClientReviews } from "@/hooks/useClients";
 import { Link } from "@/i18n/navigation";
 import { formatCrmDateTime } from "@/lib/format";
 import type { CrmClientReview } from "@/lib/api/types";
-
-function localeTag(locale: string): string {
-  if (locale === "ka") return "ka-GE";
-  if (locale === "ru") return "ru-RU";
-  return "en-GB";
-}
-
-function dayLabel(iso: string, locale: string): string {
-  const [year, month, day] = iso.split("-");
-  return new Intl.DateTimeFormat(localeTag(locale), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))));
-}
-
-function authorLabel(row: CrmClientReview, empty: string): string {
-  const parts = [row.client_name, row.contact, row.nickname].filter(
-    (value) => value !== null && value !== "",
-  );
-  return parts.length === 0 ? empty : parts.join(" · ");
-}
 
 function pageHref(page: number): string {
   return page > 1 ? `/clients/reviews?page=${page}` : "/clients/reviews";
@@ -58,6 +36,11 @@ function ClientsReviewsBoardContent() {
   const searchParams = useSearchParams();
   const page = Number(searchParams.get("page") ?? "1");
   const query = useCrmClientReviews(Number.isFinite(page) && page > 0 ? page : 1, true);
+  const [selected, setSelected] = useState<CrmClientReview | null>(null);
+
+  const stopRowClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    event.stopPropagation();
+  };
 
   return (
     <ClientsShell section="reviews">
@@ -85,7 +68,11 @@ function ClientsReviewsBoardContent() {
               </thead>
               <tbody>
                 {query.data.results.map((row) => (
-                  <tr key={row.id} className="border-t border-[var(--line)] hover:bg-[var(--cream)]">
+                  <tr
+                    key={row.id}
+                    className="cursor-pointer border-t border-[var(--line)] hover:bg-[var(--cream)]"
+                    onClick={() => setSelected(row)}
+                  >
                     <td className="px-4 py-3 whitespace-nowrap">{formatCrmDateTime(row.created_at, locale)}</td>
                     <td className="px-4 py-3 tabular-nums">{row.rating}</td>
                     <td className="px-4 py-3">{row.text === "" ? t("emptyValue") : row.text}</td>
@@ -93,13 +80,18 @@ function ClientsReviewsBoardContent() {
                       <Link
                         href={`/crm?date=${row.order_date}&order=${row.order_id}`}
                         className="font-medium text-[var(--brand)]"
+                        onClick={stopRowClick}
                       >
                         {dayLabel(row.order_date, locale)} · #{row.order_id}
                       </Link>
                     </td>
                     <td className="px-4 py-3">
                       {row.client_id !== null ? (
-                        <Link href={`/clients/${row.client_id}`} className="font-medium text-[var(--brand)]">
+                        <Link
+                          href={`/clients/${row.client_id}`}
+                          className="font-medium text-[var(--brand)]"
+                          onClick={stopRowClick}
+                        >
                           {authorLabel(row, t("emptyValue"))}
                         </Link>
                       ) : (
@@ -128,6 +120,10 @@ function ClientsReviewsBoardContent() {
           </div>
         </div>
       ) : null}
+      <ReviewDetailsDialog
+        details={selected === null ? null : { ...selected, review: selected }}
+        onClose={() => setSelected(null)}
+      />
     </ClientsShell>
   );
 }

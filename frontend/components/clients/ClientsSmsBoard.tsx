@@ -4,36 +4,13 @@ import { Suspense, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ClientsShell } from "@/components/clients/ClientsShell";
+import { authorLabel, dayLabel, ReviewDetailsDialog } from "@/components/clients/ReviewDetailsDialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { useCrmClientReviewSms } from "@/hooks/useClients";
 import { Link } from "@/i18n/navigation";
 import { formatCrmDateTime } from "@/lib/format";
 import type { CrmClientReviewSms } from "@/lib/api/types";
-
-function localeTag(locale: string): string {
-  if (locale === "ka") return "ka-GE";
-  if (locale === "ru") return "ru-RU";
-  return "en-GB";
-}
-
-function dayLabel(iso: string, locale: string): string {
-  const [year, month, day] = iso.split("-");
-  return new Intl.DateTimeFormat(localeTag(locale), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))));
-}
-
-function authorLabel(row: CrmClientReviewSms, empty: string): string {
-  const parts = [row.client_name, row.contact, row.nickname].filter(
-    (value) => value !== null && value !== "",
-  );
-  return parts.length === 0 ? empty : parts.join(" · ");
-}
 
 function pageHref(page: number): string {
   return page > 1 ? `/clients/sms?page=${page}` : "/clients/sms";
@@ -60,11 +37,6 @@ function ClientsSmsBoardContent() {
   const page = Number(searchParams.get("page") ?? "1");
   const query = useCrmClientReviewSms(Number.isFinite(page) && page > 0 ? page : 1, true);
   const [selected, setSelected] = useState<CrmClientReviewSms | null>(null);
-
-  const openReview = (row: CrmClientReviewSms) => {
-    if (row.review === null) return;
-    setSelected(row);
-  };
 
   const stopRowClick = (event: MouseEvent<HTMLAnchorElement>) => {
     event.stopPropagation();
@@ -102,9 +74,9 @@ function ClientsSmsBoardContent() {
                     className={
                       row.review !== null
                         ? "cursor-pointer border-t border-[var(--line)] bg-emerald-100 hover:bg-emerald-200"
-                        : "border-t border-[var(--line)] hover:bg-[var(--cream)]"
+                        : "cursor-pointer border-t border-[var(--line)] hover:bg-[var(--cream)]"
                     }
-                    onClick={() => openReview(row)}
+                    onClick={() => setSelected(row)}
                   >
                     <td className="px-4 py-3 whitespace-nowrap">{formatCrmDateTime(row.created_at, locale)}</td>
                     <td className="px-4 py-3 tabular-nums">{row.destination}</td>
@@ -154,46 +126,10 @@ function ClientsSmsBoardContent() {
           </div>
         </div>
       ) : null}
-      <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className="w-[min(560px,calc(100vw-1.5rem))]">
-          <div className="max-h-[calc(100vh-3rem)] overflow-y-auto p-6">
-            <DialogTitle className="pr-10 text-lg font-semibold text-[var(--ink)]">
-              {t("reviewDialog")}
-            </DialogTitle>
-            {selected !== null && selected.review !== null ? (
-              <div className="mt-4 grid gap-3 text-sm text-[var(--ink)]">
-                <p>
-                  <span className="text-[var(--ink)]/60">{t("rating")}: </span>
-                  {selected.review.rating}
-                </p>
-                <p>
-                  <span className="text-[var(--ink)]/60">{t("reviewText")}: </span>
-                  {selected.review.text === "" ? t("emptyValue") : selected.review.text}
-                </p>
-                <p>
-                  <span className="text-[var(--ink)]/60">{t("order")}: </span>
-                  <Link
-                    href={`/crm?date=${selected.order_date}&order=${selected.order_id}`}
-                    className="font-medium text-[var(--brand)]"
-                  >
-                    {dayLabel(selected.order_date, locale)} · #{selected.order_id}
-                  </Link>
-                </p>
-                <p>
-                  <span className="text-[var(--ink)]/60">{t("author")}: </span>
-                  {selected.client_id !== null ? (
-                    <Link href={`/clients/${selected.client_id}`} className="font-medium text-[var(--brand)]">
-                      {authorLabel(selected, t("emptyValue"))}
-                    </Link>
-                  ) : (
-                    authorLabel(selected, t("emptyValue"))
-                  )}
-                </p>
-              </div>
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ReviewDetailsDialog
+        details={selected === null ? null : { ...selected, sms_sent_at: selected.created_at }}
+        onClose={() => setSelected(null)}
+      />
     </ClientsShell>
   );
 }

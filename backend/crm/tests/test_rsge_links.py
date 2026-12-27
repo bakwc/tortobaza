@@ -623,6 +623,7 @@ class SyncRsgeDocumentLinksTests(TestCase):
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_flowwow_orders")
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_crm_order_to_telegram")
     def test_command_links_waybill(self, _telegram, _flowwow):
+        FinancialAccount.objects.create(name="PayPal", kind=FinancialAccount.KIND_BANK, currency="USD")
         account = _account()
         waybill = _waybill(1, "86", date(2026, 9, 9), Decimal("86.00"), "შპს ბიკო", "ООО Бико", "445568476", "", None)
         transaction = _expense(account, date(2026, 9, 9), Decimal("86.00"), "LLC  biko", "")

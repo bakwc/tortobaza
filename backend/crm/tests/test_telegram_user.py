@@ -15,7 +15,7 @@ from django.utils import timezone
 from telethon.errors.rpcerrorlist import PhoneNotOccupiedError
 from telethon.tl.functions.contacts import ResolvePhoneRequest
 
-from crm.models import CrmOrder, ResolvedTelegramPhone
+from crm.models import CrmOrder, FinancialAccount, ResolvedTelegramPhone
 from crm.telegram_user import resolve_phone
 
 _TB = ZoneInfo("Asia/Tbilisi")
@@ -198,6 +198,9 @@ def _found(number: str) -> dict:
 
 
 class SyncTelegramPhoneTests(TestCase):
+    def setUp(self):
+        FinancialAccount.objects.create(name="PayPal", kind=FinancialAccount.KIND_BANK, currency="USD")
+
     def _order(self, *, date, contact, nickname="", time_start=time(12, 0)):
         return CrmOrder.objects.create(
             date=date,

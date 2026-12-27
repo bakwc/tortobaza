@@ -219,6 +219,7 @@ class SyncLibertyTerminalOrderLinksTests(TestCase):
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_flowwow_orders")
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_crm_order_to_telegram")
     def test_command_links_terminal_transaction(self, _telegram, _flowwow):
+        FinancialAccount.objects.create(name="PayPal", kind=FinancialAccount.KIND_BANK, currency="USD")
         order = _order(
             date=date(2026, 10, 8),
             cake_price=Decimal("75.00"),

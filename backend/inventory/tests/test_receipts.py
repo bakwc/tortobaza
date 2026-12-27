@@ -1,7 +1,6 @@
 import json
 import tempfile
 from io import BytesIO
-from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -29,6 +28,12 @@ def png_upload() -> SimpleUploadedFile:
     buffer = BytesIO()
     Image.new("RGB", (12, 12), "white").save(buffer, format="PNG")
     return SimpleUploadedFile("receipt.png", buffer.getvalue(), content_type="image/png")
+
+
+def heic_upload() -> SimpleUploadedFile:
+    buffer = BytesIO()
+    Image.new("RGB", (2400, 1200), "white").save(buffer, format="HEIF")
+    return SimpleUploadedFile("receipt.heic", buffer.getvalue(), content_type="image/heic")
 
 
 def receipt_image() -> ContentFile:
@@ -153,10 +158,7 @@ class SupplyReceiptApiTests(TestCase):
         self.assertIsNone(png_response.json()["recognized"]["supplier"])
         self.assertTrue(png_response.json()["image"].startswith("/media/"))
 
-        heic_path = Path(__file__).resolve().parents[3] / "IMG_0122.HEIC"
-        with heic_path.open("rb") as handle:
-            heic = SimpleUploadedFile("IMG_0122.HEIC", handle.read(), content_type="image/heic")
-        converted = to_jpeg(heic)
+        converted = to_jpeg(heic_upload())
         with Image.open(BytesIO(converted.read())) as image:
             self.assertEqual(image.format, "JPEG")
             self.assertLessEqual(max(image.size), 2000)

@@ -1443,7 +1443,11 @@
     "emptySms": "SMS არ არის.",
     "reviewsLoadError": "შეფასებების ჩატვირთვა ვერ მოხერხდა.",
     "smsLoadError": "SMS-ის ჩატვირთვა ვერ მოხერხდა.",
-    "reviewDialog": "შეფასება"
+    "reviewDialog": "შეფასება",
+    "orderDeliveredAt": "შეკვეთა მიწოდებულია",
+    "reviewSmsSentAt": "SMS გაიგზავნა",
+    "reviewReceivedAt": "შეფასება მიღებულია",
+    "reviewSmsNotSent": "არ გაგზავნილა"
   },
   "wishlist": {
     "purchases": "შესყიდვები",
