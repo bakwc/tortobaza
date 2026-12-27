@@ -101,7 +101,7 @@ function ClientsSmsBoardContent() {
                     key={row.id}
                     className={
                       row.review !== null
-                        ? "cursor-pointer border-t border-[var(--line)] hover:bg-[var(--cream)]"
+                        ? "cursor-pointer border-t border-[var(--line)] bg-emerald-100 hover:bg-emerald-200"
                         : "border-t border-[var(--line)] hover:bg-[var(--cream)]"
                     }
                     onClick={() => openReview(row)}
