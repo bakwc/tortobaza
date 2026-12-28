@@ -569,6 +569,7 @@
     "orderLinksUnlinked": "არ არის მიბმული",
     "orderLinksFilterPayment": "გადახდის ტიპი",
     "orderLinksFilterPaid": "გადახდა",
+    "orderLinksHideFree": "უფასოების დამალვა",
     "orderLinksCount": "{linked} მიბმული · {unlinked} მიბმული არ არის",
     "orderLinksPrepayment": "წინასწარი {amount}",
     "orderLinksPaymentDate": "გადახდა {date}",

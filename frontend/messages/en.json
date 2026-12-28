@@ -569,6 +569,7 @@
     "orderLinksUnlinked": "Not linked",
     "orderLinksFilterPayment": "Payment type",
     "orderLinksFilterPaid": "Payment",
+    "orderLinksHideFree": "hide free",
     "orderLinksCount": "{linked} linked · {unlinked} not linked",
     "orderLinksPrepayment": "prepayment {amount}",
     "orderLinksPaymentDate": "paid {date}",

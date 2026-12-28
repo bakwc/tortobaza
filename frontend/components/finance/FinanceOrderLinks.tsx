@@ -3,6 +3,7 @@
 import { type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { CheckboxField } from "@/components/menu/ui";
 import { Spinner } from "@/components/ui/spinner";
 import { useFinanceOrderLinks } from "@/hooks/useFinanceTransactions";
 import { useFinanceScope } from "@/hooks/useFinanceScope";
@@ -68,6 +69,10 @@ function readPaid(value: string | null): PaidFilter | null {
   return null;
 }
 
+function readHideFree(value: string | null): boolean {
+  return value !== "0";
+}
+
 function recipientLine(contact: string): string {
   const line = contact.split("\n")[0] ?? "";
   return line.trim();
@@ -124,8 +129,14 @@ export function FinanceOrderLinks({ month }: { month: string }) {
   const linkFilter = readLink(searchParams.get("link"));
   const paymentFilter = readPayment(searchParams.get("payment"));
   const paidFilter = readPaid(searchParams.get("paid"));
+  const hideFree = readHideFree(searchParams.get("hide_free"));
 
-  function replaceFilters(next: { link: LinkFilter | null; payment: PaymentType | null; paid: PaidFilter | null }) {
+  function replaceFilters(next: {
+    link: LinkFilter | null;
+    payment: PaymentType | null;
+    paid: PaidFilter | null;
+    hideFree: boolean;
+  }) {
     const params = new URLSearchParams(searchParams.toString());
     if (next.link === null) params.delete("link");
     else params.set("link", next.link);
@@ -133,6 +144,8 @@ export function FinanceOrderLinks({ month }: { month: string }) {
     else params.set("payment", next.payment);
     if (next.paid === null) params.delete("paid");
     else params.set("paid", next.paid);
+    if (next.hideFree) params.delete("hide_free");
+    else params.set("hide_free", "0");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }
 
@@ -147,7 +160,10 @@ export function FinanceOrderLinks({ month }: { month: string }) {
     );
   }
 
-  const orders = query.data.orders;
+  const periodOrders = query.data.orders;
+  const orders = hideFree
+    ? periodOrders.filter((order) => crmOrderTotal(order) !== 0)
+    : periodOrders;
   const paymentTypes = PAYMENT_TYPES.filter((type) => orders.some((order) => order.payment_type === type));
   const scoped = orders.filter(
     (order) =>
@@ -169,21 +185,21 @@ export function FinanceOrderLinks({ month }: { month: string }) {
           <FilterPill
             active={linkFilter === null}
             activeClass={NEUTRAL_ACTIVE}
-            onClick={() => replaceFilters({ link: null, payment: paymentFilter, paid: paidFilter })}
+            onClick={() => replaceFilters({ link: null, payment: paymentFilter, paid: paidFilter, hideFree })}
           >
             {t("filterAll")}
           </FilterPill>
           <FilterPill
             active={linkFilter === "linked"}
             activeClass={LINKED_BADGE}
-            onClick={() => replaceFilters({ link: "linked", payment: paymentFilter, paid: paidFilter })}
+            onClick={() => replaceFilters({ link: "linked", payment: paymentFilter, paid: paidFilter, hideFree })}
           >
             {t("orderLinksLinked")}
           </FilterPill>
           <FilterPill
             active={linkFilter === "unlinked"}
             activeClass={UNLINKED_BADGE}
-            onClick={() => replaceFilters({ link: "unlinked", payment: paymentFilter, paid: paidFilter })}
+            onClick={() => replaceFilters({ link: "unlinked", payment: paymentFilter, paid: paidFilter, hideFree })}
           >
             {t("orderLinksUnlinked")}
           </FilterPill>
@@ -192,7 +208,7 @@ export function FinanceOrderLinks({ month }: { month: string }) {
           <FilterPill
             active={paymentFilter === null}
             activeClass={NEUTRAL_ACTIVE}
-            onClick={() => replaceFilters({ link: linkFilter, payment: null, paid: paidFilter })}
+            onClick={() => replaceFilters({ link: linkFilter, payment: null, paid: paidFilter, hideFree })}
           >
             {t("filterAll")}
           </FilterPill>
@@ -201,7 +217,7 @@ export function FinanceOrderLinks({ month }: { month: string }) {
               key={type}
               active={paymentFilter === type}
               activeClass={NEUTRAL_ACTIVE}
-              onClick={() => replaceFilters({ link: linkFilter, payment: type, paid: paidFilter })}
+              onClick={() => replaceFilters({ link: linkFilter, payment: type, paid: paidFilter, hideFree })}
             >
               {crm(PAYMENT_TYPE_MESSAGE_KEYS[type])}
             </FilterPill>
@@ -211,28 +227,35 @@ export function FinanceOrderLinks({ month }: { month: string }) {
           <FilterPill
             active={paidFilter === null}
             activeClass={NEUTRAL_ACTIVE}
-            onClick={() => replaceFilters({ link: linkFilter, payment: paymentFilter, paid: null })}
+            onClick={() => replaceFilters({ link: linkFilter, payment: paymentFilter, paid: null, hideFree })}
           >
             {t("filterAll")}
           </FilterPill>
           <FilterPill
             active={paidFilter === "yes"}
             activeClass={LINKED_BADGE}
-            onClick={() => replaceFilters({ link: linkFilter, payment: paymentFilter, paid: "yes" })}
+            onClick={() => replaceFilters({ link: linkFilter, payment: paymentFilter, paid: "yes", hideFree })}
           >
             {crm("paid")}
           </FilterPill>
           <FilterPill
             active={paidFilter === "no"}
             activeClass={UNLINKED_BADGE}
-            onClick={() => replaceFilters({ link: linkFilter, payment: paymentFilter, paid: "no" })}
+            onClick={() => replaceFilters({ link: linkFilter, payment: paymentFilter, paid: "no", hideFree })}
           >
             {crm("notPaid")}
           </FilterPill>
         </FilterRow>
+        <CheckboxField
+          label={t("orderLinksHideFree")}
+          checked={hideFree}
+          onChange={(value) =>
+            replaceFilters({ link: linkFilter, payment: paymentFilter, paid: paidFilter, hideFree: value })
+          }
+        />
       </div>
 
-      {orders.length > 0 ? (
+      {periodOrders.length > 0 ? (
         <p className="text-sm font-semibold text-[var(--ink)]">
           {t("orderLinksCount", { linked: linkedCount, unlinked: unlinkedCount })}
         </p>
@@ -240,7 +263,7 @@ export function FinanceOrderLinks({ month }: { month: string }) {
 
       {visible.length === 0 ? (
         <div className="rounded-3xl border border-[var(--line)] bg-white p-8 text-center text-sm text-[var(--muted-2)] shadow-sm">
-          {orders.length === 0 ? t("orderLinksEmpty") : t("orderLinksFilterEmpty")}
+          {periodOrders.length === 0 ? t("orderLinksEmpty") : t("orderLinksFilterEmpty")}
         </div>
       ) : (
         <div className="grid gap-2">

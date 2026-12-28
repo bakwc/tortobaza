@@ -569,6 +569,7 @@
     "orderLinksUnlinked": "Не привязан",
     "orderLinksFilterPayment": "Тип оплаты",
     "orderLinksFilterPaid": "Оплата",
+    "orderLinksHideFree": "скрывать бесплатные",
     "orderLinksCount": "{linked} привязано · {unlinked} не привязано",
     "orderLinksPrepayment": "предоплата {amount}",
     "orderLinksPaymentDate": "оплата {date}",
