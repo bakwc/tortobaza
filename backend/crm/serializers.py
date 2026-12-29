@@ -1338,6 +1338,30 @@ class FinanceOrderLinksResponseSerializer(serializers.Serializer):
     orders = FinanceOrderLinkSerializer(many=True)
 
 
+class FinanceOrderLinkCandidateSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    date = serializers.DateField()
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    account_name = serializers.CharField()
+    account_currency = serializers.CharField()
+    counterparty_name = serializers.CharField()
+    description = serializers.CharField()
+    identifier_match = serializers.BooleanField()
+    amount_target = serializers.CharField()
+    amount_precision = serializers.CharField()
+    day_distance = serializers.IntegerField()
+    account_match = serializers.BooleanField()
+
+
+class FinanceOrderLinkCandidatesResponseSerializer(serializers.Serializer):
+    order_id = serializers.IntegerField()
+    candidates = FinanceOrderLinkCandidateSerializer(many=True)
+
+
+class FinanceOrderLinkWriteSerializer(serializers.Serializer):
+    transaction_ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+
+
 class FinanceTransactionSearchQuerySerializer(serializers.Serializer):
     q = serializers.CharField(allow_blank=True)
 

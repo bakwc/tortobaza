@@ -67,6 +67,7 @@ from crm.manual_transactions import (
     delete_manual_transaction,
     update_manual_transaction,
 )
+from crm.order_link_candidates import link_order_transactions, order_link_candidates
 from crm.models import (
     Client,
     CrmOrder,
@@ -117,8 +118,10 @@ from crm.serializers import (
     FinanceOrderSearchSerializer,
     FinanceTransactionSearchQuerySerializer,
     FinanceTransactionSearchSerializer,
+    FinanceOrderLinkCandidatesResponseSerializer,
     FinanceOrderLinksQuerySerializer,
     FinanceOrderLinksResponseSerializer,
+    FinanceOrderLinkWriteSerializer,
     FinanceTransactionSerializer,
     FinanceTransactionsQuerySerializer,
     FinanceTransactionsResponseSerializer,
@@ -1034,6 +1037,32 @@ class FinanceOrderLinksView(APIView):
                 context={"request": request},
             ).data
         )
+
+
+class FinanceOrderLinkCandidatesView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("finance")]
+
+    def get(self, request, order_id: int):
+        order = get_object_or_404(CrmOrder, pk=order_id, deleted=False)
+        return Response(
+            FinanceOrderLinkCandidatesResponseSerializer(
+                {"order_id": order.pk, "candidates": order_link_candidates(order)},
+            ).data
+        )
+
+
+class FinanceOrderLinkView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, SectionPermission("finance")]
+
+    def post(self, request, order_id: int):
+        order = get_object_or_404(CrmOrder, pk=order_id, deleted=False)
+        serializer = FinanceOrderLinkWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic(using=current_finance_db()):
+            link_order_transactions(order, serializer.validated_data["transaction_ids"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class FinanceTransactionsView(APIView):

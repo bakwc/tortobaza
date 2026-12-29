@@ -1,8 +1,9 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { FinanceOrderLinkDialog } from "@/components/finance/FinanceOrderLinkDialog";
 import { CheckboxField } from "@/components/menu/ui";
 import { Spinner } from "@/components/ui/spinner";
 import { useFinanceOrderLinks } from "@/hooks/useFinanceTransactions";
@@ -130,6 +131,7 @@ export function FinanceOrderLinks({ month }: { month: string }) {
   const paymentFilter = readPayment(searchParams.get("payment"));
   const paidFilter = readPaid(searchParams.get("paid"));
   const hideFree = readHideFree(searchParams.get("hide_free"));
+  const [linkingOrder, setLinkingOrder] = useState<FinanceOrderLink | null>(null);
 
   function replaceFilters(next: {
     link: LinkFilter | null;
@@ -294,10 +296,16 @@ export function FinanceOrderLinks({ month }: { month: string }) {
                 crm("timeUnknown"),
                 crm("timeWhenReady"),
               )}
+              onOpen={() => setLinkingOrder(order)}
             />
           ))}
         </div>
       )}
+      <FinanceOrderLinkDialog
+        key={linkingOrder === null ? "closed" : linkingOrder.id}
+        order={linkingOrder}
+        onClose={() => setLinkingOrder(null)}
+      />
     </div>
   );
 }
@@ -313,6 +321,7 @@ function OrderRow({
   paymentLabel,
   paidLabel,
   timeLabel,
+  onOpen,
 }: {
   order: FinanceOrderLink;
   scope: string;
@@ -324,15 +333,29 @@ function OrderRow({
   paymentLabel: string;
   paidLabel: string;
   timeLabel: string;
+  onOpen: () => void;
 }) {
   const linked = order.transactions.length > 0;
   const recipient = recipientLine(order.contact);
   const prepayment = Number.parseFloat(order.prepayment);
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (linked) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    onOpen();
+  }
+
   return (
     <div
+      role={linked ? undefined : "button"}
+      tabIndex={linked ? undefined : 0}
+      onClick={linked ? undefined : onOpen}
+      onKeyDown={onKeyDown}
       className={cn(
         "grid min-w-0 gap-1.5 rounded-xl border px-3 py-2 shadow-sm md:rounded-2xl",
         linked ? LINKED_CARD : UNLINKED_CARD,
+        linked ? undefined : "cursor-pointer",
       )}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -346,6 +369,7 @@ function OrderRow({
         </span>
         <Link
           href={`/crm?date=${order.date}&order=${order.id}`}
+          onClick={(event) => event.stopPropagation()}
           className="text-sm font-semibold text-[var(--ink)] underline-offset-2 hover:underline"
         >
           #{order.id}

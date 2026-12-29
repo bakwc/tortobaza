@@ -53,7 +53,9 @@ from crm.views import (
     CrmOrderMapView,
     ExchangeRatesView,
     FinanceAccountsView,
+    FinanceOrderLinkCandidatesView,
     FinanceOrderLinksView,
+    FinanceOrderLinkView,
     FinanceOrderSearchView,
     FinanceTransactionDetailView,
     FinanceTransactionSearchView,
@@ -161,6 +163,16 @@ urlpatterns = [
         "crm/finance/order-links/",
         FinanceOrderLinksView.as_view(),
         name="crm-finance-order-links",
+    ),
+    path(
+        "crm/finance/order-links/<int:order_id>/candidates/",
+        FinanceOrderLinkCandidatesView.as_view(),
+        name="crm-finance-order-link-candidates",
+    ),
+    path(
+        "crm/finance/order-links/<int:order_id>/",
+        FinanceOrderLinkView.as_view(),
+        name="crm-finance-order-link",
     ),
     path(
         "crm/finance/exchange-rates/",

@@ -575,6 +575,27 @@
     "orderLinksPaymentDate": "оплата {date}",
     "orderLinksEmpty": "За этот период заказов нет.",
     "orderLinksFilterEmpty": "По этим фильтрам заказов нет.",
+    "orderLinksCandidatesTitle": "Кандидаты для привязки",
+    "orderLinksCandidatesEmpty": "Подходящих поступлений нет.",
+    "orderLinksBind": "Привязать",
+    "orderLinksReasonIdentifier": "номер заказа",
+    "orderLinksReasonDays": "{days} дн.",
+    "orderLinksReasonAccountMatch": "счёт совпал",
+    "orderLinksReasonAccountOther": "другой счёт",
+    "orderLinksReasonTarget": {
+      "total": "полная сумма",
+      "prepayment": "предоплата",
+      "remainder": "остаток",
+      "terminal": "терминал",
+      "identifier": "номер заказа"
+    },
+    "orderLinksReasonPrecision": {
+      "exact": "точно",
+      "near": "до 5%",
+      "wide": "до 10%",
+      "terminal": "крупнее заказа",
+      "identifier": "по номеру"
+    },
     "business": "Бизнес",
     "personal": "Личные",
     "plus": "Плюс",

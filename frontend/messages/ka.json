@@ -575,6 +575,27 @@
     "orderLinksPaymentDate": "გადახდა {date}",
     "orderLinksEmpty": "ამ პერიოდში შეკვეთები არ არის.",
     "orderLinksFilterEmpty": "ამ ფილტრებით შეკვეთები არ არის.",
+    "orderLinksCandidatesTitle": "მიბმის კანდიდატები",
+    "orderLinksCandidatesEmpty": "შესაბამისი შემოსავლები არ არის.",
+    "orderLinksBind": "მიბმა",
+    "orderLinksReasonIdentifier": "შეკვეთის ნომერი",
+    "orderLinksReasonDays": "{days} დღე",
+    "orderLinksReasonAccountMatch": "ანგარიში ემთხვევა",
+    "orderLinksReasonAccountOther": "სხვა ანგარიში",
+    "orderLinksReasonTarget": {
+      "total": "სრული თანხა",
+      "prepayment": "წინასწარი",
+      "remainder": "ნაშთი",
+      "terminal": "ტერმინალი",
+      "identifier": "შეკვეთის ნომერი"
+    },
+    "orderLinksReasonPrecision": {
+      "exact": "ზუსტად",
+      "near": "5%-მდე",
+      "wide": "10%-მდე",
+      "terminal": "შეკვეთაზე მეტი",
+      "identifier": "ნომრით"
+    },
     "business": "ბიზნესი",
     "personal": "პირადი",
     "plus": "პლუსი",

@@ -1354,6 +1354,26 @@ export const FinanceOrderLinksResponseSchema = z.object({
   orders: z.array(FinanceOrderLinkSchema),
 });
 
+export const FinanceOrderLinkCandidateSchema = z.object({
+  id: z.number(),
+  date: z.string(),
+  amount: z.string(),
+  account_name: z.string(),
+  account_currency: z.string(),
+  counterparty_name: z.string(),
+  description: z.string(),
+  identifier_match: z.boolean(),
+  amount_target: z.enum(["total", "prepayment", "remainder", "terminal", "identifier"]),
+  amount_precision: z.enum(["exact", "near", "wide", "terminal", "identifier"]),
+  day_distance: z.number(),
+  account_match: z.boolean(),
+});
+
+export const FinanceOrderLinkCandidatesResponseSchema = z.object({
+  order_id: z.number(),
+  candidates: z.array(FinanceOrderLinkCandidateSchema),
+});
+
 export const FinanceAccountSchema = z.object({
   id: z.number(),
   name: z.string(),
@@ -1570,6 +1590,8 @@ export type FinanceTransaction = z.infer<typeof FinanceTransactionSchema>;
 export type FinanceTransactionsResponse = z.infer<typeof FinanceTransactionsResponseSchema>;
 export type FinanceOrderLink = z.infer<typeof FinanceOrderLinkSchema>;
 export type FinanceOrderLinksResponse = z.infer<typeof FinanceOrderLinksResponseSchema>;
+export type FinanceOrderLinkCandidate = z.infer<typeof FinanceOrderLinkCandidateSchema>;
+export type FinanceOrderLinkCandidatesResponse = z.infer<typeof FinanceOrderLinkCandidatesResponseSchema>;
 export type FinanceAccount = z.infer<typeof FinanceAccountSchema>;
 export type FinanceOrderSearchResult = z.infer<typeof FinanceOrderSearchResultSchema>;
 export type FinanceTransactionSearchResult = z.infer<typeof FinanceTransactionSearchResultSchema>;

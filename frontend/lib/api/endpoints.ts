@@ -50,6 +50,7 @@ import {
   SectionPermissionSchema,
   ExchangeRatesSchema,
   FinanceAccountSchema,
+  FinanceOrderLinkCandidatesResponseSchema,
   FinanceOrderLinksResponseSchema,
   FinanceOrderSearchResultSchema,
   FinanceTransactionSchema,
@@ -140,6 +141,7 @@ import {
   type SectionPermissionOption,
   type ExchangeRates,
   type FinanceAccount,
+  type FinanceOrderLinkCandidatesResponse,
   type FinanceOrderLinksResponse,
   type FinanceOrderSearchResult,
   type FinanceTransaction,
@@ -1021,6 +1023,28 @@ export function endpoints(fetcher: Fetcher) {
         searchParams: { month, scope },
       });
       return parse(FinanceOrderLinksResponseSchema, raw);
+    },
+
+    async getFinanceOrderLinkCandidates(
+      orderId: number,
+      scope: FinanceScope,
+    ): Promise<FinanceOrderLinkCandidatesResponse> {
+      const raw = await fetcher<unknown>(`/api/crm/finance/order-links/${orderId}/candidates/`, {
+        searchParams: { scope },
+      });
+      return parse(FinanceOrderLinkCandidatesResponseSchema, raw);
+    },
+
+    async linkFinanceOrder(
+      orderId: number,
+      transactionIds: number[],
+      scope: FinanceScope,
+    ): Promise<void> {
+      await fetcher<void>(`/api/crm/finance/order-links/${orderId}/`, {
+        method: "POST",
+        searchParams: { scope },
+        body: JSON.stringify({ transaction_ids: transactionIds }),
+      });
     },
 
     async getFinanceAccounts(scope: FinanceScope): Promise<FinanceAccount[]> {

@@ -575,6 +575,27 @@
     "orderLinksPaymentDate": "paid {date}",
     "orderLinksEmpty": "No orders for this period.",
     "orderLinksFilterEmpty": "No orders match these filters.",
+    "orderLinksCandidatesTitle": "Link candidates",
+    "orderLinksCandidatesEmpty": "No matching payments.",
+    "orderLinksBind": "Link",
+    "orderLinksReasonIdentifier": "order number",
+    "orderLinksReasonDays": "{days} d",
+    "orderLinksReasonAccountMatch": "account matches",
+    "orderLinksReasonAccountOther": "other account",
+    "orderLinksReasonTarget": {
+      "total": "full amount",
+      "prepayment": "prepayment",
+      "remainder": "remainder",
+      "terminal": "terminal",
+      "identifier": "order number"
+    },
+    "orderLinksReasonPrecision": {
+      "exact": "exact",
+      "near": "within 5%",
+      "wide": "within 10%",
+      "terminal": "larger than the order",
+      "identifier": "by number"
+    },
     "business": "Business",
     "personal": "Personal",
     "plus": "Plus",

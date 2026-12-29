@@ -5,6 +5,7 @@ import type { FinanceScope } from "@/lib/api/endpoints";
 import { api } from "@/lib/api";
 import type {
   FinanceAccount,
+  FinanceOrderLinkCandidatesResponse,
   FinanceOrderLinksResponse,
   FinanceOrderSearchResult,
   FinanceTransactionSearchResult,
@@ -18,6 +19,34 @@ export function useFinanceOrderLinks(month: string, scope: FinanceScope) {
     queryKey: ["finance-order-links", scope, month] as const,
     queryFn: () => api.getFinanceOrderLinks(month, scope),
     staleTime: 0,
+  });
+}
+
+export function useFinanceOrderLinkCandidates(
+  orderId: number | null,
+  scope: FinanceScope,
+) {
+  return useQuery<FinanceOrderLinkCandidatesResponse>({
+    queryKey: ["finance-order-link-candidates", scope, orderId] as const,
+    queryFn: () => {
+      if (orderId === null) throw new Error("orderId");
+      return api.getFinanceOrderLinkCandidates(orderId, scope);
+    },
+    enabled: orderId !== null,
+    staleTime: 0,
+  });
+}
+
+export function useLinkFinanceOrder(scope: FinanceScope) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, transactionIds }: { orderId: number; transactionIds: number[] }) =>
+      api.linkFinanceOrder(orderId, transactionIds, scope),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["finance-order-links", scope] });
+      qc.invalidateQueries({ queryKey: ["finance-transactions", scope] });
+      qc.invalidateQueries({ queryKey: ["finance-order-link-candidates", scope] });
+    },
   });
 }
 
