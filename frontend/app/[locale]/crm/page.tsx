@@ -1062,7 +1062,7 @@ function CrmOrderCard({
                     <span className="font-semibold text-[10px] uppercase tracking-wider text-[var(--ink)]/60 lg:text-xs">
                       {t("contact")}
                     </span>
-                    <p className="mt-0.5 whitespace-pre-wrap font-medium lg:mt-1">{order.contact}</p>
+                    <p className="mt-0.5 break-all whitespace-pre-wrap font-medium lg:mt-1">{order.contact}</p>
                     <CrmPhoneList
                       phones={order.phones.filter((phone) => phone.party === "recipient")}
                     />
@@ -1083,7 +1083,7 @@ function CrmOrderCard({
                       <span className="font-semibold text-[10px] uppercase tracking-wider text-[var(--ink)]/60 lg:text-xs">
                         {t("nickname")}
                       </span>
-                      <p className="mt-0.5 whitespace-pre-wrap font-medium lg:mt-1">{order.nickname}</p>
+                      <p className="mt-0.5 break-all whitespace-pre-wrap font-medium lg:mt-1">{order.nickname}</p>
                       <CrmPhoneList
                         phones={order.phones.filter((phone) => phone.party === "sender")}
                       />
@@ -1329,7 +1329,7 @@ function CrmOrderCard({
                           ),
                         )}
                         {item.comment !== "" ? (
-                          <p className="whitespace-pre-wrap text-xs text-[var(--muted-2)]">{item.comment}</p>
+                          <p className="break-all whitespace-pre-wrap text-xs text-[var(--muted-2)]">{item.comment}</p>
                         ) : null}
                       </li>
                     );
@@ -1349,7 +1349,7 @@ function CrmOrderCard({
                   <FileText className="h-3.5 w-3.5" />
                   <span>{t("notes")}</span>
                 </div>
-                <p className="mt-0.5 whitespace-pre-wrap text-sm text-[var(--ink)] lg:mt-1">
+                <p className="mt-0.5 break-all whitespace-pre-wrap text-sm text-[var(--ink)] lg:mt-1">
                   {order.description}
                 </p>
               </div>
@@ -1366,7 +1366,7 @@ function CrmOrderCard({
                   <Lock className="h-3.5 w-3.5" />
                   <span>{t("internalNotes")}</span>
                 </div>
-                <p className="mt-0.5 whitespace-pre-wrap text-sm text-[var(--ink)] lg:mt-1">
+                <p className="mt-0.5 break-all whitespace-pre-wrap text-sm text-[var(--ink)] lg:mt-1">
                   {order.internal_description}
                 </p>
               </div>
