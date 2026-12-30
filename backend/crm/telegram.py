@@ -15,7 +15,7 @@ from django.db import OperationalError, transaction
 from django.utils import timezone
 
 from accounts.models import UserProfile, chef_identity
-from crm.models import CrmOrder, CrmOrderImage, CrmOrderReadyImage
+from crm.models import CrmOrder, CrmOrderImage, CrmOrderReadyImage, CrmOrderReview
 from crm.phone import contact_links
 from crm.yandex_maps import cached_yandex_maps_url
 
@@ -947,3 +947,73 @@ def sync_crm_order_to_telegram(order_id: int) -> None:
             },
         )
     _persist_telegram_state_with_retry(order, order.telegram_message_id, media, new_hash)
+
+
+def _review_client_name(order: CrmOrder) -> str:
+    if order.client_id is None:
+        return ""
+    if order.client.name:
+        return order.client.name
+    if order.client.nickname:
+        return order.client.nickname
+    return ""
+
+
+def _review_telegram_text(review: CrmOrderReview) -> str:
+    order = review.order
+    lines = [f"Отзыв: {review.rating}/5"]
+    if review.text:
+        lines.append(review.text)
+    parts = []
+    client_name = _review_client_name(order)
+    if client_name:
+        parts.append(client_name)
+    if order.contact:
+        parts.append(order.contact)
+    if order.nickname:
+        parts.append(order.nickname)
+    if parts:
+        lines.append("")
+        lines.append("Кто оставил: " + " · ".join(parts))
+    return "\n".join(lines)
+
+
+def sync_recent_reviews_to_telegram(now: datetime) -> None:
+    token = settings.TELEGRAM_BOT_TOKEN
+    chat_id = settings.TELEGRAM_READY_CAKES_CHAT_ID
+    if not token or not chat_id:
+        return
+    local = now.astimezone(_TB)
+    start = datetime.combine(local.date() - timedelta(days=2), time.min, tzinfo=_TB)
+    reviews = (
+        CrmOrderReview.objects.filter(created_at__gte=start)
+        .select_related("order", "order__client")
+        .order_by("created_at", "id")
+    )
+    for review in reviews:
+        order = review.order
+        if order.ready_photos_message_id is None:
+            continue
+        text = _review_telegram_text(review)
+        if review.telegram_message_id is None:
+            result = _telegram_json(
+                "sendMessage",
+                {
+                    "chat_id": chat_id,
+                    "text": text,
+                    "reply_to_message_id": order.ready_photos_message_id,
+                    "disable_web_page_preview": True,
+                },
+            )
+            review.telegram_message_id = result["result"]["message_id"]
+            review.save(update_fields=["telegram_message_id"])
+            continue
+        _telegram_json(
+            "editMessageText",
+            {
+                "chat_id": chat_id,
+                "message_id": review.telegram_message_id,
+                "text": text,
+                "disable_web_page_preview": True,
+            },
+        )

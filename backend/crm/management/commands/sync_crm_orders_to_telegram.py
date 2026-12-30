@@ -50,6 +50,7 @@ from crm.telegram import (
     crm_order_slot_datetime,
     notify_prep_time_earlier,
     sync_crm_order_to_telegram,
+    sync_recent_reviews_to_telegram,
 )
 from crm.telegram_channels import sync_telegram_channels
 from crm.telegram_leads import classify_leads, notify_recent_leads
@@ -255,6 +256,7 @@ class Command(BaseCommand):
         notify_late_preps(timezone.now())
         notify_morning_arrival(timezone.now())
         send_due_review_sms(timezone.now())
+        sync_recent_reviews_to_telegram(timezone.now())
         backup_database(now)
         sync_telegram_channels()
         classify_leads("telegram", False)

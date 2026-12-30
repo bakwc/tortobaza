@@ -403,6 +403,11 @@ class CrmOrderReview(models.Model):
         verbose_name=_("Rating"),
     )
     text = models.TextField(blank=True, max_length=500, verbose_name=_("Text"))
+    telegram_message_id = models.BigIntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("Telegram message id"),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
