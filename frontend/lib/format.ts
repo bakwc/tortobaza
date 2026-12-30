@@ -297,3 +297,81 @@ export function sortCrmBoardOrders<T extends { date: string; time_start: string 
     return crmOrderTimeSortValue(left.time_start) - crmOrderTimeSortValue(right.time_start);
   });
 }
+
+const CRM_MAP_SLOT_MINUTES = 120;
+const MINUTES_IN_DAY = 24 * 60;
+
+export type CrmMapTimeSlot = {
+  startMinutes: number;
+  endMinutes: number;
+};
+
+export function crmMapTimeSlotValue(slot: CrmMapTimeSlot): string {
+  return String(slot.startMinutes);
+}
+
+export function formatCrmMapTimeSlot(slot: CrmMapTimeSlot): string {
+  return `${formatClockMinutes(slot.startMinutes)} – ${formatClockMinutes(slot.endMinutes)}`;
+}
+
+function formatClockMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+}
+
+function parseClockMinutes(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+function crmMapOrderDeliveryRange(order: {
+  time_start: string | null;
+  time_end: string | null;
+  when_ready: boolean;
+}): { start: number; end: number } | null {
+  if (order.when_ready || order.time_start === null) {
+    return null;
+  }
+  const start = parseClockMinutes(order.time_start);
+  if (start === 0) {
+    return null;
+  }
+  let end = order.time_end === null ? start : parseClockMinutes(order.time_end);
+  if (end < start) {
+    end = MINUTES_IN_DAY;
+  }
+  return { start, end };
+}
+
+export function crmMapOrderOverlapsTimeSlot(
+  order: {
+    time_start: string | null;
+    time_end: string | null;
+    when_ready: boolean;
+  },
+  slotStart: number,
+  slotEnd: number,
+): boolean {
+  const range = crmMapOrderDeliveryRange(order);
+  if (range === null) {
+    return false;
+  }
+  return range.start < slotEnd && (range.end > slotStart || range.start >= slotStart);
+}
+
+export function crmMapTimeSlotsForOrders(
+  orders: Array<{
+    time_start: string | null;
+    time_end: string | null;
+    when_ready: boolean;
+  }>,
+): CrmMapTimeSlot[] {
+  const slots: CrmMapTimeSlot[] = [];
+  for (let start = 0; start < MINUTES_IN_DAY; start += CRM_MAP_SLOT_MINUTES) {
+    const end = start + CRM_MAP_SLOT_MINUTES;
+    if (orders.some((order) => crmMapOrderOverlapsTimeSlot(order, start, end))) {
+      slots.push({ startMinutes: start, endMinutes: end });
+    }
+  }
+  return slots;
+}

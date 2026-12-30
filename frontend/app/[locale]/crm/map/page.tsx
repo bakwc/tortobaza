@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -19,10 +19,17 @@ import { CrmAuthGate } from "@/components/crm/CrmAuthGate";
 import { CrmOrdersMap } from "@/components/crm/CrmOrdersMap";
 import { CrmOverflowMenu } from "@/components/crm/CrmOverflowMenu";
 import { MondayDatePicker } from "@/components/crm/MondayDatePicker";
+import { SearchSelect } from "@/components/menu/SearchSelect";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useCrmMapOrders } from "@/hooks/useCrmOrders";
 import { crmOrderIsDeliveredLike } from "@/lib/crmStatus";
-import { getTbilisiTodayIsoDate } from "@/lib/format";
+import {
+  crmMapOrderOverlapsTimeSlot,
+  crmMapTimeSlotValue,
+  crmMapTimeSlotsForOrders,
+  formatCrmMapTimeSlot,
+  getTbilisiTodayIsoDate,
+} from "@/lib/format";
 import type { CrmMapOrderRange } from "@/lib/api/types";
 
 function shiftDate(isoDate: string, days: number): string {
@@ -80,6 +87,7 @@ function CrmMapBoard() {
   const isToday = selectedDate === todayStr;
   const [hideDelivered, setHideDelivered] = useState(true);
   const [onlyApproved, setOnlyApproved] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState("");
   const ordersQuery = useCrmMapOrders(query.range, query.date);
   const orders = ordersQuery.data?.orders ?? [];
   const withoutDelivered = hideDelivered
@@ -88,6 +96,18 @@ function CrmMapBoard() {
   const visibleOrders = onlyApproved
     ? withoutDelivered.filter((order) => order.status === "client_approved")
     : withoutDelivered;
+  const availableSlots = crmMapTimeSlotsForOrders(visibleOrders);
+  const activeSlot = availableSlots.find((slot) => crmMapTimeSlotValue(slot) === selectedSlot);
+  const mapOrders =
+    activeSlot === undefined
+      ? visibleOrders
+      : visibleOrders.filter((order) =>
+          crmMapOrderOverlapsTimeSlot(order, activeSlot.startMinutes, activeSlot.endMinutes),
+        );
+
+  useEffect(() => {
+    setSelectedSlot("");
+  }, [query.date, query.range]);
 
   const setSelectedDate = (next: string) => {
     router.replace(`/crm/map?date=${next}`);
@@ -163,6 +183,26 @@ function CrmMapBoard() {
           <ChevronRight className="h-4 w-4" />
         </Button>
       </div>
+      <div className="relative z-20 md:mx-auto md:w-full md:max-w-xl">
+        <SearchSelect
+          options={[
+            { value: "", label: t("mapTimeSlotAll") },
+            ...availableSlots.map((slot) => ({
+              value: crmMapTimeSlotValue(slot),
+              label: formatCrmMapTimeSlot(slot),
+            })),
+          ]}
+          value={activeSlot === undefined ? "" : selectedSlot}
+          onChange={setSelectedSlot}
+          placeholder={t("mapTimeSlotAll")}
+          required={false}
+          name={null}
+          className=""
+          onCreate={null}
+          createPending={false}
+          keepSelectedOnDigit={false}
+        />
+      </div>
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-3xl border border-[var(--line)] bg-white shadow-sm">
         {ordersQuery.isLoading ? (
           <div className="flex h-full items-center justify-center">
@@ -174,7 +214,7 @@ function CrmMapBoard() {
           </div>
         ) : (
           <>
-            <CrmOrdersMap orders={visibleOrders} />
+            <CrmOrdersMap orders={mapOrders} />
             <div className="absolute right-3 top-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-1.5">
               <Button
                 type="button"
@@ -199,7 +239,7 @@ function CrmMapBoard() {
                 {t("mapHideDelivered")}
               </Button>
             </div>
-            {visibleOrders.length === 0 ? (
+            {mapOrders.length === 0 ? (
               <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4">
                 <div className="pointer-events-auto flex max-w-md items-start gap-3 rounded-2xl border border-[var(--line)] bg-white/95 px-4 py-3 shadow-md">
                   <Package className="mt-0.5 h-5 w-5 shrink-0 text-[var(--muted)]" />
