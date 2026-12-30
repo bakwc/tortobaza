@@ -854,6 +854,7 @@ class FinancialAccount(models.Model):
     iban = models.CharField(max_length=34, blank=True, verbose_name=_("IBAN"))
     currency = models.CharField(max_length=3, default="GEL", verbose_name=_("Currency"))
     cards = models.CharField(max_length=255, blank=True, default="", verbose_name=_("Cards"))
+    sms_names = models.CharField(max_length=255, blank=True, default="", verbose_name=_("SMS names"))
     card_type = models.CharField(max_length=64, blank=True, default="", verbose_name=_("Card type"))
     opening_balance = models.DecimalField(
         max_digits=12,
@@ -872,13 +873,23 @@ class FinancialAccount(models.Model):
         raw = self.cards.strip()
         if raw == "":
             self.cards = ""
+        else:
+            parts = [part.strip() for part in raw.split(",")]
+            if any(len(part) != 4 or not part.isdigit() for part in parts):
+                raise ValidationError(
+                    {"cards": _("Enter the last 4 digits of each card, separated by commas.")}
+                )
+            self.cards = ",".join(parts)
+        raw_sms_names = self.sms_names.strip()
+        if raw_sms_names == "":
+            self.sms_names = ""
             return
-        parts = [part.strip() for part in raw.split(",")]
-        if any(len(part) != 4 or not part.isdigit() for part in parts):
+        sms_parts = [part.strip() for part in raw_sms_names.split(",")]
+        if any(part == "" for part in sms_parts):
             raise ValidationError(
-                {"cards": _("Enter the last 4 digits of each card, separated by commas.")}
+                {"sms_names": _("Enter SMS names separated by commas.")}
             )
-        self.cards = ",".join(parts)
+        self.sms_names = ",".join(sms_parts)
 
     def __str__(self) -> str:
         return self.name

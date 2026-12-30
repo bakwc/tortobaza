@@ -42,6 +42,7 @@ PAYMENT_IBAN = "GE30BG0000000000001239GEL"
 REVERSAL_HTML = "Reversal: GEL46.18<br/>Card:***3319<br/>Wolt<br/>18.11.2026"
 CARD_DEPOSIT_HTML = "Deposit: USD10,402.00<br/>Card:***3319<br/>Lets Deel&gt;London GB<br/>07.11.2026"
 ACCOUNT_DEPOSIT_HTML = "Deposit: GEL96.00<br/>Sweet Chill<br/>turunj alihan<br/>19.11.2026"
+NAMED_PAYMENT_HTML = "Payment: GEL40.00<br/>Traffic Penalty<br/>Sweet Chill<br/>28.12.2026"
 PENDING_REFUND_HTML = (
     "Deposit: GEL20.74<br/>Card:***3319<br/>Wildberries&gt;TBILISI GE<br/>03.11.2026<br/>"
     "The refund will appear on your card within 2-3 business days."
@@ -104,13 +105,20 @@ def _import(messages: list[InboxMessage]) -> None:
         import_card_sms()
 
 
-def _account(name: str, currency: str, cards: str, alias: str) -> FinancialAccount:
+def _account(
+    name: str,
+    currency: str,
+    cards: str,
+    alias: str,
+    sms_names: str,
+) -> FinancialAccount:
     with use_finance_db(alias):
         return FinancialAccount.objects.create(
             name=name,
             kind=FinancialAccount.KIND_BANK,
             currency=currency,
             cards=cards,
+            sms_names=sms_names,
         )
 
 
@@ -145,7 +153,8 @@ class CardSmsTests(TestCase):
         self.assertEqual(expense.card_last4, "")
         self.assertEqual(expense.currency, "GEL")
         self.assertEqual(expense.amount, Decimal("151.20"))
-        self.assertEqual(expense.merchant, "SWEET CHILL")
+        self.assertEqual(expense.merchant, "")
+        self.assertEqual(expense.sms_name, "SWEET CHILL")
         self.assertEqual(expense.sms_date, date(2026, 10, 24))
         self.assertEqual(expense.kind, CardSmsMessage.KIND_EXPENSE)
         income = parse_card_sms(html_to_text(CHARICXVA_HTML))
@@ -154,6 +163,7 @@ class CardSmsTests(TestCase):
         self.assertEqual(income.currency, "GEL")
         self.assertEqual(income.amount, Decimal("325.84"))
         self.assertEqual(income.merchant, "LTD WISE PAYMENTS")
+        self.assertEqual(income.sms_name, "SWEET CHILL")
         self.assertEqual(income.sms_date, date(2026, 10, 23))
         self.assertEqual(income.kind, CardSmsMessage.KIND_INCOME)
         dotted = parse_card_sms(html_to_text(GASAVLI_HTML.replace("24/10/2026", "24.10.2026")))
@@ -172,13 +182,24 @@ class CardSmsTests(TestCase):
         self.assertEqual(parsed.kind, CardSmsMessage.KIND_EXPENSE)
         self.assertEqual(parsed.account_prefix, "GE30")
         self.assertEqual(parsed.account_suffix, "1239")
+        self.assertEqual(parsed.sms_name, "")
+        named = parse_card_sms(html_to_text(NAMED_PAYMENT_HTML))
+        self.assertIsNotNone(named)
+        self.assertEqual(named.card_last4, "")
+        self.assertEqual(named.currency, "GEL")
+        self.assertEqual(named.amount, Decimal("40.00"))
+        self.assertEqual(named.merchant, "Traffic Penalty")
+        self.assertEqual(named.sms_name, "Sweet Chill")
+        self.assertEqual(named.sms_date, date(2026, 12, 28))
+        self.assertEqual(named.kind, CardSmsMessage.KIND_EXPENSE)
+        self.assertEqual(named.account_prefix, "")
 
     def test_payment_sms_matches_iban_mask(self):
-        account = _account("Masked GEL", "GEL", "", "default")
+        account = _account("Masked GEL", "GEL", "", "default", "")
         account.iban = PAYMENT_IBAN
         account.save(update_fields=["iban"])
-        card_only = _account("Card only", "GEL", "1239", "default")
-        _account("BOG business GEL", "GEL", "", "personal")
+        card_only = _account("Card only", "GEL", "1239", "default", "")
+        _account("BOG business GEL", "GEL", "", "personal", "")
         _import([_message("<pay@gmail.com>", PAYMENT_HTML)])
         rows = _transactions("default")
         self.assertEqual(len(rows), 1)
@@ -198,8 +219,8 @@ class CardSmsTests(TestCase):
         self.assertEqual(stored.transaction_id, rows[0].pk)
 
     def test_payment_sms_ignores_card_and_named_account(self):
-        _account("Card only", "GEL", "1239", "default")
-        _account("BOG business GEL", "GEL", "", "default")
+        _account("Card only", "GEL", "1239", "default", "")
+        _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
         _import([_message("<pay@gmail.com>", PAYMENT_HTML)])
         self.assertEqual(_transactions("default"), [])
         self.assertEqual(_transactions("personal"), [])
@@ -210,8 +231,8 @@ class CardSmsTests(TestCase):
         self.assertEqual(row.merchant, "Magti Internet Services")
 
     def test_payment_sms_ambiguous_when_mask_matches_twice(self):
-        first = _account("One", "GEL", "", "default")
-        second = _account("Two", "GEL", "", "default")
+        first = _account("One", "GEL", "", "default", "")
+        second = _account("Two", "GEL", "", "default", "")
         first.iban = PAYMENT_IBAN
         second.iban = "GE30TB0000000000001239GEL"
         first.save(update_fields=["iban"])
@@ -254,8 +275,8 @@ class CardSmsTests(TestCase):
         self.assertIn("Wolt", found[0].body)
 
     def test_matches_business_and_personal(self):
-        _account("Business GEL", "GEL", "3319", "default")
-        _account("Personal USD", "USD", "1996", "personal")
+        _account("Business GEL", "GEL", "3319", "default", "")
+        _account("Personal USD", "USD", "1996", "personal", "")
         _import(
             [
                 _message("<gel@gmail.com>", GEL_HTML),
@@ -285,8 +306,8 @@ class CardSmsTests(TestCase):
         self.assertEqual(usd.transaction_id, personal[0].pk)
 
     def test_same_card_matches_only_sms_currency(self):
-        gel_account = _account("GEL card", "GEL", "3319", "default")
-        _account("USD card", "USD", "3319", "personal")
+        gel_account = _account("GEL card", "GEL", "3319", "default", "")
+        _account("USD card", "USD", "3319", "personal", "")
         _import([_message("<gel@gmail.com>", GEL_HTML)])
         business = _transactions("default")
         self.assertEqual(len(business), 1)
@@ -294,7 +315,7 @@ class CardSmsTests(TestCase):
         self.assertEqual(_transactions("personal"), [])
 
     def test_second_run_does_not_duplicate(self):
-        _account("Business GEL", "GEL", "3319", "default")
+        _account("Business GEL", "GEL", "3319", "default", "")
         messages = [_message("<gel@gmail.com>", GEL_HTML)]
         _import(messages)
         _import(messages)
@@ -302,8 +323,8 @@ class CardSmsTests(TestCase):
         self.assertEqual(CardSmsMessage.objects.count(), 1)
 
     def test_ambiguous_when_card_and_currency_match_twice(self):
-        _account("One", "GEL", "3319", "default")
-        _account("Two", "GEL", "3319,4411", "default")
+        _account("One", "GEL", "3319", "default", "")
+        _account("Two", "GEL", "3319,4411", "default", "")
         _import([_message("<gel@gmail.com>", GEL_HTML)])
         self.assertEqual(_transactions("default"), [])
         row = CardSmsMessage.objects.get()
@@ -311,7 +332,8 @@ class CardSmsTests(TestCase):
         self.assertIsNone(row.transaction_id)
 
     def test_account_sms_matches_bog_business_gel(self):
-        account = _account("BOG business GEL", "GEL", "", "default")
+        account = _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
+        _account("BOG filipp GEL", "GEL", "1996", "default", "Sweet Chill")
         _import(
             [
                 _message("<out@gmail.com>", GASAVLI_HTML),
@@ -327,8 +349,8 @@ class CardSmsTests(TestCase):
         self.assertEqual(expense.amount, Decimal("-151.20"))
         self.assertEqual(expense.kind, FinancialTransaction.KIND_EXPENSE)
         self.assertEqual(expense.income_type, "")
-        self.assertEqual(expense.counterparty_name, "SWEET CHILL")
-        self.assertEqual(expense.description, "SWEET CHILL")
+        self.assertEqual(expense.counterparty_name, "")
+        self.assertEqual(expense.description, "")
         self.assertEqual(expense.date, date(2026, 10, 24))
         self.assertEqual(income.account_id, account.pk)
         self.assertEqual(income.amount, Decimal("325.84"))
@@ -351,7 +373,7 @@ class CardSmsTests(TestCase):
         self.assertEqual(stored_income.transaction_id, income.pk)
 
     def test_account_sms_ignores_other_account(self):
-        _account("Business GEL", "GEL", "", "default")
+        _account("Business GEL", "GEL", "", "default", "")
         _import([_message("<out@gmail.com>", GASAVLI_HTML)])
         self.assertEqual(_transactions("default"), [])
         self.assertEqual(_transactions("personal"), [])
@@ -383,12 +405,13 @@ class CardSmsTests(TestCase):
         self.assertEqual(account_deposit.amount, Decimal("96.00"))
         self.assertEqual(account_deposit.card_last4, "")
         self.assertEqual(account_deposit.merchant, "turunj alihan")
+        self.assertEqual(account_deposit.sms_name, "Sweet Chill")
         self.assertEqual(account_deposit.sms_date, date(2026, 11, 19))
         self.assertEqual(account_deposit.kind, CardSmsMessage.KIND_INCOME)
         self.assertIsNone(parse_card_sms(html_to_text(PENDING_REFUND_HTML)))
 
     def test_reversal_matches_card(self):
-        account = _account("Card", "GEL", "3319", "default")
+        account = _account("Card", "GEL", "3319", "default", "")
         _import([_message("<rev@gmail.com>", REVERSAL_HTML)])
         rows = _transactions("default")
         self.assertEqual(len(rows), 1)
@@ -406,8 +429,9 @@ class CardSmsTests(TestCase):
         self.assertEqual(stored.finance_db, "default")
         self.assertEqual(stored.transaction_id, rows[0].pk)
 
-    def test_account_deposit_matches_bog_business_gel(self):
-        account = _account("BOG business GEL", "GEL", "", "default")
+    def test_account_deposit_matches_sweet_chill_card(self):
+        _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
+        account = _account("BOG filipp GEL", "GEL", "1996", "default", "Sweet Chill")
         _import([_message("<dep@gmail.com>", ACCOUNT_DEPOSIT_HTML)])
         rows = _transactions("default")
         self.assertEqual(len(rows), 1)
@@ -425,8 +449,53 @@ class CardSmsTests(TestCase):
         self.assertEqual(stored.finance_db, "default")
         self.assertEqual(stored.transaction_id, rows[0].pk)
 
+    def test_named_payment_matches_sweet_chill_card(self):
+        _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
+        account = _account("BOG filipp GEL", "GEL", "1996", "default", "Sweet Chill")
+        _import([_message("<named-pay@gmail.com>", NAMED_PAYMENT_HTML)])
+        rows = _transactions("default")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].account_id, account.pk)
+        self.assertEqual(rows[0].amount, Decimal("-40.00"))
+        self.assertEqual(rows[0].kind, FinancialTransaction.KIND_EXPENSE)
+        self.assertEqual(rows[0].counterparty_name, "Traffic Penalty")
+        self.assertEqual(rows[0].date, date(2026, 12, 28))
+        stored = CardSmsMessage.objects.get(message_id="<named-pay@gmail.com>")
+        self.assertEqual(stored.status, CardSmsMessage.STATUS_INSERTED)
+        self.assertEqual(stored.finance_db, "default")
+        self.assertEqual(stored.transaction_id, rows[0].pk)
+
+    def test_sweet_chill_does_not_match_sweet_chill_caps(self):
+        _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
+        _import([_message("<dep@gmail.com>", ACCOUNT_DEPOSIT_HTML)])
+        self.assertEqual(_transactions("default"), [])
+        row = CardSmsMessage.objects.get()
+        self.assertEqual(row.status, CardSmsMessage.STATUS_UNMATCHED)
+        self.assertEqual(row.amount, Decimal("96.00"))
+        self.assertEqual(row.merchant, "turunj alihan")
+
+    def test_unknown_sms_name_stays_unmatched(self):
+        _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
+        _account("BOG filipp GEL", "GEL", "1996", "default", "Sweet Chill")
+        _import([_message("<dep@gmail.com>", "Deposit: GEL10.00<br/>Darya<br/>Someone<br/>19.11.2026")])
+        self.assertEqual(_transactions("default"), [])
+        self.assertEqual(_transactions("personal"), [])
+        row = CardSmsMessage.objects.get()
+        self.assertEqual(row.status, CardSmsMessage.STATUS_UNMATCHED)
+        self.assertEqual(row.amount, Decimal("10.00"))
+
+    def test_sms_name_ambiguous_when_matched_twice(self):
+        _account("One", "GEL", "", "default", "Sweet Chill")
+        _account("Two", "GEL", "", "personal", "Sweet Chill")
+        _import([_message("<dep@gmail.com>", ACCOUNT_DEPOSIT_HTML)])
+        self.assertEqual(_transactions("default"), [])
+        self.assertEqual(_transactions("personal"), [])
+        row = CardSmsMessage.objects.get()
+        self.assertEqual(row.status, CardSmsMessage.STATUS_AMBIGUOUS)
+        self.assertIsNone(row.transaction_id)
+
     def test_unparsed_body_does_not_create_transaction(self):
-        _account("Business GEL", "GEL", "3319", "default")
+        _account("Business GEL", "GEL", "3319", "default", "")
         _import([_message("<plain@gmail.com>", "Hello there")])
         self.assertEqual(_transactions("default"), [])
         row = CardSmsMessage.objects.get()
@@ -436,7 +505,7 @@ class CardSmsTests(TestCase):
         _import([_message("<gel@gmail.com>", GEL_HTML)])
         self.assertEqual(CardSmsMessage.objects.get().status, CardSmsMessage.STATUS_UNMATCHED)
         self.assertEqual(_transactions("default"), [])
-        _account("Business GEL", "GEL", "3319", "default")
+        _account("Business GEL", "GEL", "3319", "default", "")
         _import([])
         self.assertEqual(len(_transactions("default")), 1)
         self.assertEqual(CardSmsMessage.objects.get().status, CardSmsMessage.STATUS_INSERTED)
@@ -489,8 +558,8 @@ class CardSmsTests(TestCase):
         self.assertEqual(expense.kind, CardSmsMessage.KIND_EXPENSE)
 
     def test_tbc_expense_uses_received_date_and_card(self):
-        account = _account("TBC", "GEL", "1911", "personal")
-        _account("BOG business GEL", "GEL", "", "default")
+        account = _account("TBC", "GEL", "1911", "personal", "")
+        _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
         _import(
             [
                 _message("<tbc-out@gmail.com>", TBC_EXPENSE_HTML),
@@ -515,11 +584,11 @@ class CardSmsTests(TestCase):
         self.assertEqual(_transactions("default"), [])
 
     def test_tbc_deposit_matches_card_type(self):
-        account = _account("TBC", "GEL", "1911", "personal")
+        account = _account("TBC", "GEL", "1911", "personal", "")
         with use_finance_db("personal"):
             account.card_type = "MC GOLD"
             account.save(update_fields=["card_type"])
-        _account("BOG business GEL", "GEL", "", "default")
+        _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
         _import([_message("<tbc-in@gmail.com>", TBC_DEPOSIT_HTML)])
         rows = _transactions("personal")
         self.assertEqual(len(rows), 1)
@@ -537,11 +606,11 @@ class CardSmsTests(TestCase):
         self.assertEqual(stored.transaction_id, rows[0].pk)
 
     def test_tbc_nameless_deposit_matches_card_type(self):
-        account = _account("TBC", "GEL", "1911", "personal")
+        account = _account("TBC", "GEL", "1911", "personal", "")
         with use_finance_db("personal"):
             account.card_type = "MC GOLD"
             account.save(update_fields=["card_type"])
-        _account("BOG business GEL", "GEL", "", "default")
+        _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
         _import([_message("<tbc-nameless@gmail.com>", TBC_NAMELESS_DEPOSIT_HTML)])
         rows = _transactions("personal")
         self.assertEqual(len(rows), 1)
@@ -560,7 +629,7 @@ class CardSmsTests(TestCase):
         self.assertEqual(stored.transaction_id, rows[0].pk)
 
     def test_tbc_deposit_ignores_bog_business(self):
-        _account("BOG business GEL", "GEL", "", "default")
+        _account("BOG business GEL", "GEL", "", "default", "SWEET CHILL")
         _import([_message("<tbc-in@gmail.com>", TBC_DEPOSIT_HTML)])
         self.assertEqual(_transactions("default"), [])
         self.assertEqual(_transactions("personal"), [])
@@ -571,8 +640,8 @@ class CardSmsTests(TestCase):
         self.assertEqual(row.kind, CardSmsMessage.KIND_INCOME)
 
     def test_tbc_deposit_ambiguous_when_card_type_matches_twice(self):
-        first = _account("One", "GEL", "", "default")
-        second = _account("Two", "GEL", "", "personal")
+        first = _account("One", "GEL", "", "default", "")
+        second = _account("Two", "GEL", "", "personal", "")
         with use_finance_db("default"):
             first.card_type = "MC GOLD"
             first.save(update_fields=["card_type"])
@@ -601,6 +670,12 @@ class CardSmsTests(TestCase):
         account.cards = ""
         account.full_clean()
         self.assertEqual(account.cards, "")
+        account.sms_names = "Sweet Chill, SWEET CHILL"
+        account.full_clean()
+        self.assertEqual(account.sms_names, "Sweet Chill,SWEET CHILL")
+        account.sms_names = "Sweet Chill,"
+        with self.assertRaises(ValidationError):
+            account.full_clean()
 
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_invoices", lambda: None)
     @patch("crm.management.commands.sync_crm_orders_to_telegram.sync_waybills", lambda: None)

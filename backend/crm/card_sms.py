@@ -39,7 +39,6 @@ _MONTHS = {
     "Nov": 11,
     "Dec": 12,
 }
-BOG_BUSINESS_GEL = "BOG business GEL"
 _PURCHASE_RE = re.compile(r"Purchase:\s*([A-Z]{3})(\d+\.\d{2})")
 _PAYMENT_RE = re.compile(r"Payment:\s*([A-Z]{3})(\d+\.\d{2})")
 _REVERSAL_RE = re.compile(r"Reversal:\s*([A-Z]{3})(\d+\.\d{2})")
@@ -72,6 +71,7 @@ class ParsedCardSms:
     account_prefix: str
     account_suffix: str
     card_type: str
+    sms_name: str
 
 
 @dataclass(frozen=True)
@@ -205,8 +205,10 @@ def _match_row(row: CardSmsMessage) -> None:
         found = _matching_masked_accounts(parsed.account_prefix, parsed.account_suffix, row.currency)
     elif parsed is not None and parsed.card_type != "":
         found = _matching_card_types(parsed.card_type, row.currency)
+    elif parsed is not None and parsed.sms_name != "":
+        found = _matching_sms_names(parsed.sms_name, row.currency)
     elif row.card_last4 == "":
-        found = _matching_named_accounts(BOG_BUSINESS_GEL, row.currency)
+        found = []
     else:
         found = _matching_accounts(row.card_last4, row.currency)
     if len(found) == 0:
@@ -247,6 +249,16 @@ def _matching_accounts(card_last4: str, currency: str) -> list[tuple[str, int]]:
     return found
 
 
+def _matching_sms_names(sms_name: str, currency: str) -> list[tuple[str, int]]:
+    found: list[tuple[str, int]] = []
+    for alias in _FINANCE_DBS:
+        with use_finance_db(alias):
+            for account in FinancialAccount.objects.filter(currency=currency):
+                if sms_name in _sms_names_of(account):
+                    found.append((alias, account.pk))
+    return found
+
+
 def _matching_masked_accounts(prefix: str, suffix: str, currency: str) -> list[tuple[str, int]]:
     found: list[tuple[str, int]] = []
     for alias in _FINANCE_DBS:
@@ -268,6 +280,10 @@ def _iban_matches(iban: str, prefix: str, suffix: str, currency: str) -> bool:
 
 def _cards_of(account: FinancialAccount) -> set[str]:
     return {part.strip() for part in account.cards.split(",") if part.strip() != ""}
+
+
+def _sms_names_of(account: FinancialAccount) -> set[str]:
+    return {part.strip() for part in account.sms_names.split(",") if part.strip() != ""}
 
 
 def _insert_transaction(alias: str, account_id: int, row: CardSmsMessage) -> int:
@@ -421,6 +437,7 @@ def _parse_purchase(lines: list[str]) -> ParsedCardSms | None:
         account_prefix="",
         account_suffix="",
         card_type="",
+        sms_name="",
     )
 
 
@@ -429,26 +446,43 @@ def _parse_payment(lines: list[str]) -> ParsedCardSms | None:
     sms_date = _sms_date(lines[-1])
     if payment is None or sms_date is None:
         return None
-    account_index = _single_index(lines, _account_mask_line)
-    if account_index is None or account_index == 0 or account_index == len(lines) - 1:
-        return None
-    account_match = _ACCOUNT_MASK_RE.fullmatch(lines[account_index])
-    if account_match is None or account_match.group(3) != payment.group(1):
-        return None
-    merchant_lines = _merchant_lines(lines[account_index + 1 : -1])
-    if len(merchant_lines) == 0:
-        return None
     amount = Decimal(payment.group(2)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    account_index = _single_index(lines, _account_mask_line)
+    if account_index is not None:
+        if account_index == 0 or account_index == len(lines) - 1:
+            return None
+        account_match = _ACCOUNT_MASK_RE.fullmatch(lines[account_index])
+        if account_match is None or account_match.group(3) != payment.group(1):
+            return None
+        merchant_lines = _merchant_lines(lines[account_index + 1 : -1])
+        if len(merchant_lines) == 0:
+            return None
+        return ParsedCardSms(
+            card_last4="",
+            currency=payment.group(1),
+            amount=amount,
+            merchant=" ".join(merchant_lines),
+            sms_date=sms_date,
+            kind=CardSmsMessage.KIND_EXPENSE,
+            account_prefix=account_match.group(1),
+            account_suffix=account_match.group(2),
+            card_type="",
+            sms_name="",
+        )
+    named_lines = _merchant_lines(lines[1:-1])
+    if len(named_lines) < 2:
+        return None
     return ParsedCardSms(
         card_last4="",
         currency=payment.group(1),
         amount=amount,
-        merchant=" ".join(merchant_lines),
+        merchant=" ".join(named_lines[:-1]),
         sms_date=sms_date,
         kind=CardSmsMessage.KIND_EXPENSE,
-        account_prefix=account_match.group(1),
-        account_suffix=account_match.group(2),
+        account_prefix="",
+        account_suffix="",
         card_type="",
+        sms_name=named_lines[-1],
     )
 
 
@@ -475,6 +509,7 @@ def _parse_reversal(lines: list[str]) -> ParsedCardSms | None:
         account_prefix="",
         account_suffix="",
         card_type="",
+        sms_name="",
     )
 
 
@@ -515,6 +550,7 @@ def _parse_card_deposit(
         account_prefix="",
         account_suffix="",
         card_type="",
+        sms_name="",
     )
 
 
@@ -524,8 +560,11 @@ def _parse_account_deposit(
     amount: Decimal,
     sms_date: date,
 ) -> ParsedCardSms | None:
+    if len(lines) < 4:
+        return None
+    sms_name = lines[1]
     merchant_lines = lines[2:-1]
-    if len(merchant_lines) == 0:
+    if sms_name == "" or len(merchant_lines) == 0:
         return None
     return ParsedCardSms(
         card_last4="",
@@ -537,6 +576,7 @@ def _parse_account_deposit(
         account_prefix="",
         account_suffix="",
         card_type="",
+        sms_name=sms_name,
     )
 
 
@@ -556,12 +596,17 @@ def _parse_account_operation(lines: list[str]) -> ParsedCardSms | None:
     balance_index = _single_index(lines, _NASHTI_RE.fullmatch)
     if amount_index is None or balance_index is None:
         return None
-    if amount_index < 2 or balance_index <= amount_index or balance_index >= len(lines) - 1:
+    if amount_index < 2 or balance_index < amount_index + 2 or balance_index >= len(lines) - 1:
         return None
     parsed_amount = _account_amount(lines[amount_index])
-    merchant = _account_merchant(lines[amount_index + 1 : balance_index])
-    if parsed_amount is None or merchant is None:
+    sms_name = lines[amount_index + 1]
+    merchant = _account_merchant(lines[amount_index + 2 : balance_index])
+    if parsed_amount is None or sms_name == "":
         return None
+    if merchant is None:
+        if balance_index != amount_index + 2:
+            return None
+        merchant = ""
     currency, amount = parsed_amount
     if operation.group(0).lower() == "charicxva":
         kind = CardSmsMessage.KIND_INCOME
@@ -577,6 +622,7 @@ def _parse_account_operation(lines: list[str]) -> ParsedCardSms | None:
         account_prefix="",
         account_suffix="",
         card_type="",
+        sms_name=sms_name,
     )
 
 
@@ -613,6 +659,7 @@ def _parse_tbc_card(lines: list[str]) -> ParsedCardSms | None:
         account_prefix="",
         account_suffix="",
         card_type="",
+        sms_name="",
     )
 
 
@@ -641,6 +688,7 @@ def _parse_tbc_deposit(lines: list[str]) -> ParsedCardSms | None:
         account_prefix="",
         account_suffix="",
         card_type=card_type_lines[0],
+        sms_name="",
     )
 
 
@@ -699,15 +747,6 @@ def _apply_parsed(row: CardSmsMessage, body: str) -> None:
     row.kind = parsed.kind
     row.status = CardSmsMessage.STATUS_UNMATCHED
     row.save()
-
-
-def _matching_named_accounts(name: str, currency: str) -> list[tuple[str, int]]:
-    found: list[tuple[str, int]] = []
-    for alias in _FINANCE_DBS:
-        with use_finance_db(alias):
-            for account in FinancialAccount.objects.filter(name=name, currency=currency):
-                found.append((alias, account.pk))
-    return found
 
 
 def _account_mask_line(line: str) -> bool:
