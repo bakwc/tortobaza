@@ -6,8 +6,11 @@ from django.utils import timezone
 
 from crm.bog_statement import import_bog_statement
 from crm.card_sms import _match_row
+from crm.internal_transfers import sync_internal_transfers
 from crm.models import CardSmsMessage, FinancialAccount, FinancialTransaction
+from crm.tbc_statement import import_tbc_statement
 from crm.tests.test_bog_statement import GEL_IBAN, _account, _excel_serial, _statement
+from crm.tests.test_tbc_statement import _statement as _tbc_statement
 
 MESSAGE_ID = "<sms@test>"
 OPERATION_ID = "701"
@@ -247,3 +250,72 @@ class SmsStatementMergeTests(TestCase):
         self.assertEqual(withdrawal.matched_transaction_id, income.pk)
         self.assertEqual(income.description, "POP BUSINESS VENTURE REGISTRY 2515")
         self.assertEqual(income.external_id, "130180955623")
+
+    def test_tbc_atm_sms_stays_paired_after_statement_merge(self):
+        tbc = FinancialAccount.objects.create(
+            name="TBC Daria",
+            kind=FinancialAccount.KIND_BANK,
+            bank_name="TBC",
+            currency="GEL",
+        )
+        cash = FinancialAccount.objects.create(name="Cash", kind=FinancialAccount.KIND_CASH)
+        withdrawal = FinancialTransaction.objects.create(
+            account=tbc,
+            date=date(2026, 12, 30),
+            amount=Decimal("-1200.00"),
+            kind=FinancialTransaction.KIND_EXPENSE,
+            counterparty_name="ATM TBC-1626 (MetroGeo",
+            description="ATM TBC-1626 (MetroGeo",
+            external_id=MESSAGE_ID,
+        )
+        CardSmsMessage.objects.create(
+            message_id=MESSAGE_ID,
+            received_at=timezone.now(),
+            raw_body="1200.00GEL\n(*1911)\nATM TBC-1626 (MetroGeo\nBalance: 168.25GEL",
+            card_last4="1911",
+            currency="GEL",
+            amount=Decimal("1200.00"),
+            merchant="ATM TBC-1626 (MetroGeo",
+            sms_date=date(2026, 12, 30),
+            status=CardSmsMessage.STATUS_INSERTED,
+            finance_db="default",
+            transaction_id=withdrawal.pk,
+        )
+        operation = "ATM CASH wallet - ATM TBC-1626 (MetroGeo), 1200.00 GEL, Dec 30 2026 8:28PM"
+        additional = (
+            "ATM CASH wallet - ATM TBC-1626 (MetroGeo), TBCBGE22, GE64TB0000045000000134"
+        )
+        statement_external_id = f"2026-12-30|{operation}|{additional}|-1200.00"
+
+        sync_internal_transfers()
+        result = import_tbc_statement(
+            _tbc_statement(
+                [
+                    {
+                        "Дата": datetime(2026, 12, 30),
+                        "Описание операции": operation,
+                        "Дополнительная информация": additional,
+                        "Списание, GEL": 1200,
+                        "Поступление, GEL": None,
+                        "Остаток, GEL": 168.25,
+                        "Стр. PDF": 1,
+                    }
+                ]
+            )
+        )
+        sync_internal_transfers()
+
+        self.assertEqual(result.error, "")
+        self.assertEqual(result.created, 0)
+        self.assertEqual(result.skipped, 1)
+        self.assertEqual(FinancialTransaction.objects.count(), 2)
+        withdrawal.refresh_from_db()
+        incoming = FinancialTransaction.objects.get(account=cash)
+        self.assertEqual(withdrawal.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(incoming.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(withdrawal.matched_transaction_id, incoming.pk)
+        self.assertEqual(incoming.matched_transaction_id, withdrawal.pk)
+        self.assertEqual(withdrawal.amount, Decimal("-1200.00"))
+        self.assertEqual(incoming.amount, Decimal("1200.00"))
+        self.assertEqual(withdrawal.description, f"{operation} | {additional}")
+        self.assertEqual(withdrawal.external_id, statement_external_id)

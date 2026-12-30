@@ -11,6 +11,7 @@ import {
   Columns3,
   Package,
   PackageCheck,
+  ThumbsUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -78,11 +79,15 @@ function CrmMapBoard() {
   const isNext3Hours = query.range === "next_3_hours";
   const isToday = selectedDate === todayStr;
   const [hideDelivered, setHideDelivered] = useState(true);
+  const [onlyApproved, setOnlyApproved] = useState(false);
   const ordersQuery = useCrmMapOrders(query.range, query.date);
   const orders = ordersQuery.data?.orders ?? [];
-  const visibleOrders = hideDelivered
+  const withoutDelivered = hideDelivered
     ? orders.filter((order) => !crmOrderIsDeliveredLike(order.status))
     : orders;
+  const visibleOrders = onlyApproved
+    ? withoutDelivered.filter((order) => order.status === "client_approved")
+    : withoutDelivered;
 
   const setSelectedDate = (next: string) => {
     router.replace(`/crm/map?date=${next}`);
@@ -170,17 +175,30 @@ function CrmMapBoard() {
         ) : (
           <>
             <CrmOrdersMap orders={visibleOrders} />
-            <Button
-              type="button"
-              size="sm"
-              variant={hideDelivered ? "primary" : "soft"}
-              onClick={() => setHideDelivered((value) => !value)}
-              aria-pressed={hideDelivered}
-              className="absolute right-3 top-3 z-10 gap-1.5 shadow-md"
-            >
-              <PackageCheck className="h-4 w-4" />
-              {t("mapHideDelivered")}
-            </Button>
+            <div className="absolute right-3 top-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={onlyApproved ? "primary" : "soft"}
+                onClick={() => setOnlyApproved((value) => !value)}
+                aria-pressed={onlyApproved}
+                className="gap-1.5 shadow-md"
+              >
+                <ThumbsUp className="h-4 w-4" />
+                {t("mapOnlyApproved")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={hideDelivered ? "primary" : "soft"}
+                onClick={() => setHideDelivered((value) => !value)}
+                aria-pressed={hideDelivered}
+                className="gap-1.5 shadow-md"
+              >
+                <PackageCheck className="h-4 w-4" />
+                {t("mapHideDelivered")}
+              </Button>
+            </div>
             {visibleOrders.length === 0 ? (
               <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4">
                 <div className="pointer-events-auto flex max-w-md items-start gap-3 rounded-2xl border border-[var(--line)] bg-white/95 px-4 py-3 shadow-md">

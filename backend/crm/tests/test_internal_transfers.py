@@ -335,6 +335,50 @@ class SyncInternalTransfersTests(TestCase):
 
         self.assertEqual(FinancialTransaction.objects.count(), 2)
 
+    def test_pairs_tbc_atm_sms_withdrawal_with_cash(self):
+        tbc = _account("TBC Daria", TBC_IBAN, "GEL", "TBC")
+        cash = FinancialAccount.objects.create(name="Cash", kind=FinancialAccount.KIND_CASH)
+        withdrawal = _tx(
+            tbc,
+            DAY,
+            Decimal("-1200.00"),
+            FinancialTransaction.KIND_EXPENSE,
+            "",
+            "<atm-sms@test>",
+            "ATM TBC-1626 (MetroGeo",
+        )
+
+        sync_internal_transfers()
+
+        withdrawal.refresh_from_db()
+        incoming = FinancialTransaction.objects.get(account=cash)
+        self.assertEqual(withdrawal.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(withdrawal.matched_transaction_id, incoming.pk)
+        self.assertEqual(incoming.kind, FinancialTransaction.KIND_TRANSFER)
+        self.assertEqual(incoming.amount, Decimal("1200.00"))
+        self.assertEqual(incoming.date, DAY)
+        self.assertEqual(incoming.description, withdrawal.description)
+        self.assertEqual(incoming.external_id, withdrawal.external_id)
+        self.assertEqual(incoming.matched_transaction_id, withdrawal.pk)
+
+    def test_second_sync_does_not_duplicate_atm_sms_cash(self):
+        tbc = _account("TBC Daria", TBC_IBAN, "GEL", "TBC")
+        FinancialAccount.objects.create(name="Cash", kind=FinancialAccount.KIND_CASH)
+        _tx(
+            tbc,
+            DAY,
+            Decimal("-1200.00"),
+            FinancialTransaction.KIND_EXPENSE,
+            "",
+            "<atm-sms@test>",
+            "ATM TBC-1626 (MetroGeo",
+        )
+
+        sync_internal_transfers()
+        sync_internal_transfers()
+
+        self.assertEqual(FinancialTransaction.objects.count(), 2)
+
     def test_leaves_tbc_pos_expense(self):
         tbc = _account("TBC Daria", TBC_IBAN, "GEL", "TBC")
         FinancialAccount.objects.create(name="Cash", kind=FinancialAccount.KIND_CASH)

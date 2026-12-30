@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 
 from crm.card_sms import is_gasavali_sms, is_nameless_deposit_sms
 from crm.models import CardSmsMessage, FinancialAccount, FinancialTransaction
@@ -9,6 +10,7 @@ from tortobaza.finance_db import current_finance_db
 BOG_BANK_NAME = "Bank Of Georgia"
 TBC_BANK_NAME = "TBC"
 ATM_CASH_PREFIX = "ATM CASH"
+ATM_SMS_PREFIX = "ATM TBC"
 ATM_FEE_DESCRIPTION = "Комиссия за снятие"
 WINDOW_DAYS = 3
 
@@ -297,11 +299,11 @@ def link_open_pair(outgoing: FinancialTransaction, incoming: FinancialTransactio
 def pair_tbc_atm_withdrawals() -> None:
     withdrawals = list(
         FinancialTransaction.objects.filter(
+            Q(description__startswith=ATM_CASH_PREFIX) | Q(description__startswith=ATM_SMS_PREFIX),
             account__bank_name=TBC_BANK_NAME,
             account__kind=FinancialAccount.KIND_BANK,
             amount__lt=0,
             matched_transaction__isnull=True,
-            description__startswith=ATM_CASH_PREFIX,
         ).select_related("account")
     )
     if not withdrawals:

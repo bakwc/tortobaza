@@ -139,6 +139,7 @@ function CrmMapOrderCard({ order }: { order: CrmMapOrder }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 text-[11px] font-semibold leading-tight text-[var(--ink)]">
+          <span className="shrink-0">#{order.id}</span>
           <Clock className="h-3 w-3 shrink-0 text-[var(--brand)]" />
           <span className="truncate">{slot}</span>
         </div>

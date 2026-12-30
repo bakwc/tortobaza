@@ -420,6 +420,7 @@
     "mapNext3Hours": "Next 3 hours",
     "mapNext3HoursShort": "3 hours",
     "mapHideDelivered": "Hide delivered",
+    "mapOnlyApproved": "Approved only",
     "mapLoadError": "Could not load the order map. Please try again.",
     "mapEmptyTitle": "No mapped orders in this range",
     "mapEmptyHint": "Orders without Google coordinates are hidden.",
