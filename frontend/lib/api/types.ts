@@ -669,6 +669,7 @@ export const CrmMapOrderSchema = z.object({
   image: ResponsiveImageSchema.nullable(),
   delivery_distance_meters: z.number().nullable(),
   delivery_duration_seconds: z.number().nullable(),
+  courier_id: z.number().nullable(),
 });
 
 export const CrmMapOrdersResponseSchema = z.object({

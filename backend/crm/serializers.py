@@ -1017,6 +1017,7 @@ class CrmMapOrderSerializer(serializers.Serializer):
     image = serializers.JSONField(allow_null=True)
     delivery_distance_meters = serializers.IntegerField(allow_null=True)
     delivery_duration_seconds = serializers.IntegerField(allow_null=True)
+    courier_id = serializers.IntegerField(allow_null=True)
 
 
 class CrmSalaryEmployeeSerializer(serializers.Serializer):

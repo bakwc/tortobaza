@@ -21,6 +21,7 @@ from crm.models import (
     ResolvedGoogleAddress,
     ResolvedTelegramPhone,
 )
+from delivery.models import DeliveryTask
 
 _TB = ZoneInfo("Asia/Tbilisi")
 
@@ -2150,3 +2151,22 @@ class CrmOrderMapApiTests(TestCase):
         ids = [order["id"] for order in data["orders"]]
         self.assertEqual(set(ids), {tomorrow_order.id})
         self.assertNotIn(today_order.id, ids)
+
+    @patch("crm.views._tbilisi_now")
+    def test_map_includes_courier_id(self, tbilisi_now):
+        tbilisi_now.return_value = self.now
+        courier = User.objects.create_user(username="courier", password="password")
+        assigned = self._order(filling="Assigned")
+        unassigned = self._order(filling="Unassigned")
+        DeliveryTask.objects.create(
+            order=assigned,
+            status=DeliveryTask.STATUS_WAITING,
+            courier=courier,
+            assigned_at=timezone.now(),
+        )
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get("/api/crm/orders/map/", {"range": "today"})
+        self.assertEqual(response.status_code, 200)
+        by_id = {order["id"]: order for order in response.json()["orders"]}
+        self.assertEqual(by_id[assigned.id]["courier_id"], courier.id)
+        self.assertIsNone(by_id[unassigned.id]["courier_id"])

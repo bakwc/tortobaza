@@ -421,6 +421,7 @@
     "mapNext3HoursShort": "3 hours",
     "mapHideDelivered": "Hide delivered",
     "mapOnlyApproved": "Approved only",
+    "mapOnlyMine": "Mine only",
     "mapTimeSlotAll": "Not selected (all)",
     "mapLoadError": "Could not load the order map. Please try again.",
     "mapEmptyTitle": "No mapped orders in this range",

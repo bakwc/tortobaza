@@ -12,6 +12,7 @@ import {
   Package,
   PackageCheck,
   ThumbsUp,
+  User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -21,6 +22,7 @@ import { CrmOverflowMenu } from "@/components/crm/CrmOverflowMenu";
 import { MondayDatePicker } from "@/components/crm/MondayDatePicker";
 import { SearchSelect } from "@/components/menu/SearchSelect";
 import { Link, useRouter } from "@/i18n/navigation";
+import { useCurrentUser } from "@/hooks/useAuth";
 import { useCrmMapOrders } from "@/hooks/useCrmOrders";
 import { crmOrderIsDeliveredLike } from "@/lib/crmStatus";
 import {
@@ -87,12 +89,25 @@ function CrmMapBoard() {
   const isToday = selectedDate === todayStr;
   const [hideDelivered, setHideDelivered] = useState(true);
   const [onlyApproved, setOnlyApproved] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState("");
+  const currentUser = useCurrentUser();
   const ordersQuery = useCrmMapOrders(query.range, query.date);
   const orders = ordersQuery.data?.orders ?? [];
-  const withoutDelivered = hideDelivered
-    ? orders.filter((order) => !crmOrderIsDeliveredLike(order.status))
+
+  useEffect(() => {
+    setSelectedSlot("");
+  }, [query.date, query.range]);
+
+  if (currentUser.data === undefined) {
+    throw new Error("Current user is not loaded.");
+  }
+  const mineOrders = onlyMine
+    ? orders.filter((order) => order.courier_id === currentUser.data.id)
     : orders;
+  const withoutDelivered = hideDelivered
+    ? mineOrders.filter((order) => !crmOrderIsDeliveredLike(order.status))
+    : mineOrders;
   const visibleOrders = onlyApproved
     ? withoutDelivered.filter((order) => order.status === "client_approved")
     : withoutDelivered;
@@ -104,10 +119,6 @@ function CrmMapBoard() {
       : visibleOrders.filter((order) =>
           crmMapOrderOverlapsTimeSlot(order, activeSlot.startMinutes, activeSlot.endMinutes),
         );
-
-  useEffect(() => {
-    setSelectedSlot("");
-  }, [query.date, query.range]);
 
   const setSelectedDate = (next: string) => {
     router.replace(`/crm/map?date=${next}`);
@@ -226,6 +237,17 @@ function CrmMapBoard() {
               >
                 <ThumbsUp className="h-4 w-4" />
                 {t("mapOnlyApproved")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={onlyMine ? "primary" : "soft"}
+                onClick={() => setOnlyMine((value) => !value)}
+                aria-pressed={onlyMine}
+                className="gap-1.5 shadow-md"
+              >
+                <User className="h-4 w-4" />
+                {t("mapOnlyMine")}
               </Button>
               <Button
                 type="button"

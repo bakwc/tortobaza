@@ -195,7 +195,7 @@ def _slot_overlaps_window(order: CrmOrder, window_start: datetime, window_end: d
 
 def _map_orders_queryset(range_key: str | None, now: datetime, target_date: date | None, user):
     today = now.date()
-    orders = visible_orders(user).prefetch_related("images")
+    orders = visible_orders(user).select_related("delivery_task").prefetch_related("images")
     if range_key == "next_3_hours":
         until = now + timedelta(hours=3)
         return orders.filter(date__in={today, until.date()}).filter(
@@ -230,6 +230,8 @@ def _map_order_payloads(orders, range_key: str | None, now: datetime, public_bas
         image = None
         if images:
             image = detail_image(images[0].image.name, public_base_url)
+        delivery_task = CrmOrder.delivery_task.related.get_cached_value(order)
+        courier_id = None if delivery_task is None else delivery_task.courier_id
         payloads.append(
             {
                 "id": order.id,
@@ -247,6 +249,7 @@ def _map_order_payloads(orders, range_key: str | None, now: datetime, public_bas
                 "image": image,
                 "delivery_distance_meters": order.delivery_distance_meters,
                 "delivery_duration_seconds": order.delivery_duration_seconds,
+                "courier_id": courier_id,
             }
         )
     return payloads
