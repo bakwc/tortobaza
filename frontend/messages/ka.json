@@ -77,7 +77,9 @@
     "breadcrumbsAria": "ნავიგაცია",
     "viewCategory": "კატეგორიის ნახვა",
     "birthdayCakesIntro": "ეძებთ დაბადების დღის ტორტს ბათუმში?",
-    "birthdayCakesLink": "იხილეთ დაბადების დღის ტორტები და ბენტო იმავე დღის მიწოდებით"
+    "birthdayCakesLink": "იხილეთ დაბადების დღის ტორტები და ბენტო იმავე დღის მიწოდებით",
+    "piesIntro": "გინდათ ღვეზელი სუფრისთვის?",
+    "piesLink": "იხილეთ ტკბილი და ნოყიერი ღვეზელები ბათუმში მიტანით"
   },
   "checkout": {
     "backToCatalog": "დაბრუნება კატალოგზე",
@@ -1736,7 +1738,9 @@
     "noImages": "ფოტო ჯერ არ არის",
     "categoryImage": "კატეგორიის ფოტო",
     "landingImage": "ლენდინგის ფოტო",
-    "sourceCategory": "წყარო კატეგორია",
+    "sourceCategories": "კატეგორიები",
+    "addSourceCategory": "კატეგორიის დამატება",
+    "removeSourceCategory": "მოშორება",
     "selectionType": "არჩევის ტიპი",
     "selectionSingle": "ერთი",
     "selectionMulti": "რამდენიმე",

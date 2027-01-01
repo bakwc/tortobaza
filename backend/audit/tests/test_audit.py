@@ -14,6 +14,7 @@ from audit.context import bind, release
 from audit.models import AuditEvent
 from crm.history import record_crm_order_event
 from crm.models import CrmOrder, CrmOrderEvent
+from catalog.models import Category, CategoryLanding, CategoryLandingSource
 from inventory.models import Supply, SupplyLine
 from menu.models import UNIT_GRAM, Ingredient
 
@@ -107,6 +108,22 @@ class AuditLogTests(TestCase):
         self.assertEqual(event.changes["lines"]["old"][0]["ingredient_id"], ingredient.pk)
         self.assertEqual(event.changes["lines"]["old"][0]["quantity"], "1.000")
         self.assertEqual(event.changes["lines"]["new"][0]["quantity"], "2.000")
+
+    def test_landing_source_change_is_recorded(self):
+        first = Category.objects.create(name="Sweet", slug="sweet-audit")
+        second = Category.objects.create(name="Savory", slug="savory-audit")
+        landing = CategoryLanding.objects.create(slug="pies-audit", page_slug_en="pies-audit")
+        CategoryLandingSource.objects.create(landing=landing, category=first, position=0)
+        with actor(self.user):
+            with self.captureOnCommitCallbacks(execute=True):
+                with transaction.atomic():
+                    landing.save()
+                    landing.landing_sources.all().delete()
+                    CategoryLandingSource.objects.create(landing=landing, category=second, position=0)
+        event = AuditEvent.objects.get(model="categorylanding")
+        self.assertEqual(event.action, AuditEvent.ACTION_UPDATED)
+        self.assertEqual(event.changes["landing_sources"]["old"][0]["category_id"], first.pk)
+        self.assertEqual(event.changes["landing_sources"]["new"][0]["category_id"], second.pk)
 
     def test_user_and_profile_are_not_tracked(self):
         self.user.set_password("another-password")

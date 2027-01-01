@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import { CategoryPills } from "@/components/catalog/CategoryPills";
+import { CategorySection } from "@/components/catalog/CategorySection";
 import { ProductCard } from "@/components/catalog/ProductCard";
 import { CartSidebar } from "@/components/catalog/CartSidebar";
 import { MobileCartBar } from "@/components/catalog/MobileCartBar";
@@ -101,9 +103,12 @@ export default async function CategoryPage({
     );
   }
 
-  const [categories, products, origin, tBreadcrumbs, tCatalog] = await Promise.all([
+  const [categories, landings, productGroups, origin, tBreadcrumbs, tCatalog] = await Promise.all([
     publicApi.getCategories(),
-    getAllProducts({ category: category.slug }),
+    publicApi.getCategoryLandings(),
+    Promise.all(
+      category.sources.map((source) => getAllProducts({ category: source.slug })),
+    ),
     getPublicSiteOrigin(),
     getTranslations("breadcrumbs"),
     getTranslations("catalog"),
@@ -111,11 +116,20 @@ export default async function CategoryPage({
 
   const heading = category.page_heading || category.name;
   const description = category.page_description;
-  const tier = category.delivery_schedule_tier;
   const localeTyped = locale as Locale;
   const categoryPath = localePath(localeTyped, `/categories/${category.page_slug}`);
   const catalogPath = localePath(localeTyped, "/");
   const homePath = localePath(localeTyped, "/");
+  const products = productGroups.flat();
+  const singleSource = category.sources.length === 1 ? category.sources[0] : null;
+  const groupedLanding =
+    singleSource === null
+      ? undefined
+      : landings.find(
+          (landing) =>
+            landing.source_slugs.length > 1 &&
+            landing.source_slugs.includes(singleSource.slug),
+        );
 
   const pillCategories = categories.filter((item) => item.page_slug);
 
@@ -151,39 +165,67 @@ export default async function CategoryPage({
 
         <CategoryPills
           categories={pillCategories}
-          activePageSlug={category.source_page_slug}
+          activePageSlug={singleSource?.page_slug}
         />
 
         <div className="grid gap-8 pb-32 lg:grid-cols-[1fr_360px] lg:gap-10 lg:pb-20">
           <section className="py-6">
-            <div className="flex flex-wrap items-center gap-3">
+            {singleSource ? (
+              <>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="text-[32px] font-bold leading-[1.05] text-[#666]">
+                    {heading}
+                  </h1>
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-product-price-btn px-4 py-1.5 text-[16px] font-bold text-white">
+                    {tCatalog(`deliveryTier.${singleSource.delivery_schedule_tier}`)}
+                  </span>
+                </div>
+                {singleSource.delivery_schedule_tier === "same_day" ? (
+                  <p className="mt-2 text-sm text-[var(--muted-2)]">
+                    {tCatalog("deliveryTierSameDayCutoff")}
+                  </p>
+                ) : null}
+                {singleSource.delivery_schedule_tier === "express" ? (
+                  <p className="mt-2 text-sm text-[var(--muted-2)]">
+                    {tCatalog("deliveryTierExpressHours")}
+                  </p>
+                ) : null}
+              </>
+            ) : (
               <h1 className="text-[32px] font-bold leading-[1.05] text-[#666]">
                 {heading}
               </h1>
-              <span className="inline-flex shrink-0 items-center rounded-full bg-product-price-btn px-4 py-1.5 text-[16px] font-bold text-white">
-                {tCatalog(`deliveryTier.${tier}`)}
-              </span>
-            </div>
-            {tier === "same_day" ? (
-              <p className="mt-2 text-sm text-[var(--muted-2)]">
-                {tCatalog("deliveryTierSameDayCutoff")}
-              </p>
-            ) : null}
-            {tier === "express" ? (
-              <p className="mt-2 text-sm text-[var(--muted-2)]">
-                {tCatalog("deliveryTierExpressHours")}
-              </p>
-            ) : null}
+            )}
             {description ? (
               <p className="mt-4 max-w-3xl text-base leading-relaxed text-[var(--ink)]/75">
                 {description}
               </p>
             ) : null}
-            <div className="mt-8 grid grid-cols-2 gap-2 md:gap-6 xl:grid-cols-3">
-              {products.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+            {groupedLanding?.page_slug ? (
+              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--ink)]/70">
+                <Link
+                  href={`/categories/${groupedLanding.page_slug}`}
+                  className="underline underline-offset-2 hover:text-[var(--ink)]"
+                >
+                  {groupedLanding.page_heading}
+                </Link>
+              </p>
+            ) : null}
+            {singleSource ? (
+              <div className="mt-8 grid grid-cols-2 gap-2 md:gap-6 xl:grid-cols-3">
+                {products.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            ) : (
+              category.sources.map((source, index) => (
+                <CategorySection
+                  key={source.id}
+                  category={source}
+                  products={productGroups[index]}
+                />
+              ))
+            )}
           </section>
           <div className="hidden lg:block">
             <CartSidebar />

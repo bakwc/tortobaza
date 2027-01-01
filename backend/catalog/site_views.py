@@ -177,14 +177,14 @@ class SiteCategoryLandingListView(SiteListView):
     serializer_class = SiteCategoryLandingSerializer
 
     def get_queryset(self):
-        return CategoryLanding.objects.select_related("source")
+        return CategoryLanding.objects.prefetch_related("landing_sources__category")
 
 
 class SiteCategoryLandingDetailView(SiteDetailView):
     serializer_class = SiteCategoryLandingSerializer
 
     def get_queryset(self):
-        return CategoryLanding.objects.select_related("source")
+        return CategoryLanding.objects.prefetch_related("landing_sources__category")
 
 
 class SiteCategoryLandingImageView(APIView):

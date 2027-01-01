@@ -52,8 +52,8 @@ export const SiteCategorySchema = z.object({
 export const SiteCategoryLandingSchema = z.object({
   id: z.number(),
   slug: z.string(),
-  source: z.number(),
-  source_name: blankString,
+  sources: z.array(z.number()),
+  source_names: z.array(blankString),
   page_slug_en: blankString,
   page_slug_ka: blankString,
   page_slug_ru: blankString,
@@ -270,7 +270,7 @@ export type DeliveryScheduleTier = z.infer<typeof DeliveryScheduleTierSchema>;
 export type SiteCategoryBody = Omit<SiteCategory, "id" | "image" | "updated_at">;
 export type SiteCategoryLandingBody = Omit<
   SiteCategoryLanding,
-  "id" | "source_name" | "image" | "updated_at"
+  "id" | "source_names" | "image" | "updated_at"
 >;
 export type SiteOptionGroupBody = Omit<SiteOptionGroup, "id" | "options"> & {
   options: Array<

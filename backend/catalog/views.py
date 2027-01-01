@@ -36,8 +36,9 @@ class CategoryLandingListView(generics.ListAPIView):
 
     def get_queryset(self):
         return (
-            CategoryLanding.objects.filter(is_active=True, source__is_active=True)
-            .select_related("source")
+            CategoryLanding.objects.filter(is_active=True, sources__is_active=True)
+            .prefetch_related("landing_sources__category")
+            .distinct()
             .order_by("slug")
         )
 
@@ -68,17 +69,17 @@ class CategoryDetailView(generics.RetrieveAPIView):
         if obj is None:
             landings = CategoryLanding.objects.filter(
                 is_active=True,
-                source__is_active=True,
+                sources__is_active=True,
                 **{f"{field}__isnull": False},
-            ).exclude(**{field: ""}).select_related("source")
+            ).exclude(**{field: ""}).prefetch_related("landing_sources__category").distinct()
 
             obj = landings.filter(**{field: page_slug}).first()
             if obj is None:
                 obj = get_object_or_404(
                     CategoryLanding.objects.filter(
                         is_active=True,
-                        source__is_active=True,
-                    ).select_related("source"),
+                        sources__is_active=True,
+                    ).prefetch_related("landing_sources__category").distinct(),
                     Q(page_slug_en=page_slug)
                     | Q(page_slug_ka=page_slug)
                     | Q(page_slug_ru=page_slug),

@@ -4,7 +4,16 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from catalog.models import Category, CategoryLanding, Product
+from catalog.models import Category, CategoryLanding, CategoryLandingSource, Product
+
+
+def add_landing_sources(landing: CategoryLanding, categories: list[Category]) -> None:
+    for position, category in enumerate(categories):
+        CategoryLandingSource.objects.create(
+            landing=landing,
+            category=category,
+            position=position,
+        )
 
 
 class CategoryApiTests(TestCase):
@@ -50,9 +59,17 @@ class CategoryApiTests(TestCase):
             base_price=Decimal("50.00"),
             is_active=True,
         )
+        self.second = Category.objects.create(
+            name="Bento",
+            slug="bento",
+            page_slug_en="bento-cakes",
+            page_slug_ru="bento-torty",
+            page_slug_ka="bento-tortebi",
+            position=3,
+            is_active=True,
+        )
         self.active_landing = CategoryLanding.objects.create(
             slug="b-day-wedding",
-            source=self.active,
             page_slug_en="b-day-cakes",
             page_slug_ru="torty-na-dr",
             page_slug_ka="dabadebis-tortebi",
@@ -64,18 +81,19 @@ class CategoryApiTests(TestCase):
             page_description_ru="Специальная коллекция",
             is_active=True,
         )
+        add_landing_sources(self.active_landing, [self.active])
         self.inactive_landing = CategoryLanding.objects.create(
             slug="inactive-landing",
-            source=self.active,
             page_slug_en="inactive-landing-cakes",
             is_active=False,
         )
+        add_landing_sources(self.inactive_landing, [self.active])
         self.landing_with_inactive_source = CategoryLanding.objects.create(
             slug="orphan-landing",
-            source=self.inactive,
             page_slug_en="orphan-cakes",
             is_active=True,
         )
+        add_landing_sources(self.landing_with_inactive_source, [self.inactive])
 
     def test_category_detail_en(self):
         response = self.client.get(
@@ -86,7 +104,8 @@ class CategoryApiTests(TestCase):
         data = response.json()
         self.assertEqual(data["slug"], "wedding")
         self.assertEqual(data["page_slug"], "wedding-cakes")
-        self.assertEqual(data["source_page_slug"], "wedding-cakes")
+        self.assertEqual([item["slug"] for item in data["sources"]], ["wedding"])
+        self.assertEqual(data["sources"][0]["page_slug"], "wedding-cakes")
         self.assertEqual(data["page_heading"], "Wedding cakes")
         self.assertEqual(data["seo_title"], "Wedding cakes Batumi")
         self.assertEqual(
@@ -107,7 +126,8 @@ class CategoryApiTests(TestCase):
         data = response.json()
         self.assertEqual(data["slug"], "wedding")
         self.assertEqual(data["page_slug"], "svadebnye-torty")
-        self.assertEqual(data["source_page_slug"], "svadebnye-torty")
+        self.assertEqual([item["slug"] for item in data["sources"]], ["wedding"])
+        self.assertEqual(data["sources"][0]["page_slug"], "svadebnye-torty")
         self.assertEqual(data["page_heading"], "Свадебные торты")
         self.assertEqual(data["seo_title"], "Свадебные торты Батуми")
 
@@ -134,9 +154,11 @@ class CategoryApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data["slug"], "wedding")
+        self.assertEqual(data["slug"], "b-day-wedding")
+        self.assertEqual(data["name"], "Birthday Wedding Cakes")
         self.assertEqual(data["page_slug"], "b-day-cakes")
-        self.assertEqual(data["source_page_slug"], "wedding-cakes")
+        self.assertEqual([item["slug"] for item in data["sources"]], ["wedding"])
+        self.assertEqual(data["sources"][0]["page_slug"], "wedding-cakes")
         self.assertEqual(data["page_heading"], "Birthday Wedding Cakes")
         self.assertEqual(data["seo_title"], "Birthday Wedding Cakes Batumi")
         self.assertEqual(
@@ -155,9 +177,11 @@ class CategoryApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data["slug"], "wedding")
+        self.assertEqual(data["slug"], "b-day-wedding")
+        self.assertEqual(data["name"], "Торты на др")
         self.assertEqual(data["page_slug"], "torty-na-dr")
-        self.assertEqual(data["source_page_slug"], "svadebnye-torty")
+        self.assertEqual([item["slug"] for item in data["sources"]], ["wedding"])
+        self.assertEqual(data["sources"][0]["page_slug"], "svadebnye-torty")
         self.assertEqual(data["page_heading"], "Торты на др")
         self.assertEqual(data["seo_title"], "Торты на др Батуми")
 
@@ -198,6 +222,8 @@ class CategoryApiTests(TestCase):
         self.assertEqual(len(data), 1)
         self.assertEqual(data[0]["slug"], "b-day-wedding")
         self.assertEqual(data[0]["page_slug"], "b-day-cakes")
+        self.assertEqual(data[0]["page_heading"], "Birthday Wedding Cakes")
+        self.assertEqual(data[0]["source_slugs"], ["wedding"])
         self.assertEqual(
             data[0]["page_slugs"],
             {
@@ -210,7 +236,6 @@ class CategoryApiTests(TestCase):
     def test_landing_slug_collision_with_category_fails_validation(self):
         landing = CategoryLanding(
             slug="collision-landing",
-            source=self.active,
             page_slug_en="wedding-cakes",
         )
         with self.assertRaises(ValidationError):
@@ -303,6 +328,44 @@ class CategoryApiTests(TestCase):
         response = self.client.get("/api/categories/", HTTP_ACCEPT_LANGUAGE="en")
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(len(data), 1)
+        self.assertEqual(len(data), 2)
         self.assertEqual(data[0]["page_slug"], "wedding-cakes")
         self.assertEqual(data[0]["page_slugs"]["ru"], "svadebnye-torty")
+        self.assertEqual(data[1]["page_slug"], "bento-cakes")
+
+    def test_landing_with_two_sources_keeps_order_and_lists_once(self):
+        landing = CategoryLanding.objects.create(
+            slug="cakes-group",
+            page_slug_en="all-cakes",
+            page_heading_en="All cakes",
+            is_active=True,
+        )
+        add_landing_sources(landing, [self.second, self.active])
+        detail = self.client.get("/api/categories/all-cakes/", HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(detail.status_code, 200)
+        data = detail.json()
+        self.assertEqual(data["slug"], "cakes-group")
+        self.assertEqual([item["slug"] for item in data["sources"]], ["bento", "wedding"])
+        listed = self.client.get("/api/category-landings/", HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(listed.status_code, 200)
+        rows = [item for item in listed.json() if item["slug"] == "cakes-group"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source_slugs"], ["bento", "wedding"])
+        self.assertEqual(rows[0]["page_heading"], "All cakes")
+
+    def test_landing_hides_inactive_source_and_404_when_all_inactive(self):
+        mixed = CategoryLanding.objects.create(
+            slug="mixed-landing",
+            page_slug_en="mixed-cakes",
+            page_heading_en="Mixed cakes",
+            is_active=True,
+        )
+        add_landing_sources(mixed, [self.active, self.inactive])
+        detail = self.client.get("/api/categories/mixed-cakes/", HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual([item["slug"] for item in detail.json()["sources"]], ["wedding"])
+        listed = self.client.get("/api/category-landings/", HTTP_ACCEPT_LANGUAGE="en")
+        mixed_row = next(item for item in listed.json() if item["slug"] == "mixed-landing")
+        self.assertEqual(mixed_row["source_slugs"], ["wedding"])
+        hidden = self.client.get("/api/categories/orphan-cakes/", HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(hidden.status_code, 404)

@@ -14,6 +14,7 @@ from catalog.flowwow import flowwow_ingredients
 from catalog.models import (
     Category,
     CategoryLanding,
+    CategoryLandingSource,
     FlowwowSettings,
     Option,
     OptionGroup,
@@ -23,9 +24,10 @@ from catalog.models import (
     ProductOptionGroup,
     flowwow_offer_id,
 )
-from crm.models import FlowwowSubcategory
 from catalog.auto_translate import KIND_FIELDS, LANGUAGES, schedule_translation
 from catalog.responsive_urls import detail_image, list_primary_image
+from catalog.serializers import landing_source_categories
+from crm.models import FlowwowSubcategory
 from menu.models import Ingredient, Modifier, ModifierGroup, TechCard
 
 
@@ -63,7 +65,10 @@ def cropped_image_payload(
 def category_image_payload(context: dict, obj: Category | CategoryLanding) -> dict | None:
     name = obj.image.name if obj.image else ""
     if not name and isinstance(obj, CategoryLanding):
-        name = obj.source.image.name if obj.source.image else ""
+        for category in landing_source_categories(obj, False):
+            if category.image.name:
+                name = category.image.name
+                break
     if not name:
         return None
     base = public_base_url(context)
@@ -158,7 +163,8 @@ class SiteCategorySerializer(serializers.ModelSerializer):
 
 
 class SiteCategoryLandingSerializer(serializers.ModelSerializer):
-    source_name = serializers.CharField(source="source.name", read_only=True)
+    sources = serializers.SerializerMethodField()
+    source_names = serializers.SerializerMethodField()
     image = serializers.SerializerMethodField()
 
     class Meta:
@@ -166,8 +172,8 @@ class SiteCategoryLandingSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "slug",
-            "source",
-            "source_name",
+            "sources",
+            "source_names",
             "page_slug_en",
             "page_slug_ka",
             "page_slug_ru",
@@ -188,27 +194,57 @@ class SiteCategoryLandingSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def get_sources(self, obj: CategoryLanding) -> list[int]:
+        return [category.pk for category in landing_source_categories(obj, False)]
+
+    def get_source_names(self, obj: CategoryLanding) -> list[str]:
+        return [category.name for category in landing_source_categories(obj, False)]
+
     def get_image(self, obj: CategoryLanding):
         return category_image_payload(self.context, obj)
 
     def validate(self, attrs):
         require_filled(attrs, "page_slug", "Page slug is required in at least one language.")
+        source_ids = self.initial_data["sources"]
+        if not isinstance(source_ids, list) or len(source_ids) == 0:
+            raise serializers.ValidationError("Landing sources are required.")
+        if any(not isinstance(category_id, int) for category_id in source_ids):
+            raise serializers.ValidationError("Landing sources must be category ids.")
+        if len(source_ids) != len(set(source_ids)):
+            raise serializers.ValidationError("Landing sources must be unique.")
+        found = set(Category.objects.filter(pk__in=source_ids).values_list("pk", flat=True))
+        if found != set(source_ids):
+            raise serializers.ValidationError("Unknown landing source.")
+        attrs["sources"] = source_ids
         return attrs
 
     def create(self, validated_data):
+        source_ids = validated_data.pop("sources")
         instance = CategoryLanding(**validated_data)
         run_model_clean(instance, [])
         instance.save()
+        self._set_sources(instance, source_ids)
         schedule_translation([instance])
         return instance
 
     def update(self, instance, validated_data):
+        source_ids = validated_data.pop("sources")
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         run_model_clean(instance, [])
         instance.save()
+        self._set_sources(instance, source_ids)
         schedule_translation([instance])
         return instance
+
+    def _set_sources(self, instance: CategoryLanding, source_ids: list[int]) -> None:
+        instance.landing_sources.all().delete()
+        CategoryLandingSource.objects.bulk_create(
+            [
+                CategoryLandingSource(landing=instance, category_id=category_id, position=position)
+                for position, category_id in enumerate(source_ids)
+            ]
+        )
 
 
 class SiteOptionInputSerializer(serializers.Serializer):

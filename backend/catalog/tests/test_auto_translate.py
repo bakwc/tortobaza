@@ -19,7 +19,7 @@ from catalog.auto_translate import (
     translate_catalog,
     translate_saved,
 )
-from catalog.models import Category, CategoryLanding, Option, OptionGroup, Product, ProductImage
+from catalog.models import Category, CategoryLanding, CategoryLandingSource, Option, OptionGroup, Product, ProductImage
 
 
 class _ImmediateThread:
@@ -78,11 +78,11 @@ class AutoTranslateTests(TestCase):
         )
 
     def test_category_translates_every_filled_field_and_suffixes_page_slug(self, openai_cls):
-        CategoryLanding.objects.create(
+        taken = CategoryLanding.objects.create(
             slug="taken-landing",
-            source=self.category,
             page_slug_ka="bento",
         )
+        CategoryLandingSource.objects.create(landing=taken, category=self.category, position=0)
         openai_cls.return_value.responses.parse.side_effect = reply_for(
             {
                 "category": {
@@ -271,7 +271,7 @@ class AutoTranslateTests(TestCase):
                 "/api/site/category-landings/",
                 {
                     "slug": "wedding",
-                    "source": self.category.pk,
+                    "sources": [self.category.pk],
                     "page_slug_en": "",
                     "page_slug_ka": "",
                     "page_slug_ru": "svadebnye-torty",

@@ -15,6 +15,8 @@ export const CategoryLandingSchema = z.object({
   id: z.number(),
   slug: z.string(),
   page_slug: z.string(),
+  page_heading: z.string(),
+  source_slugs: z.array(z.string()),
   page_slugs: CategoryPageSlugsSchema,
   updated_at: z.string(),
 });
@@ -37,13 +39,19 @@ export const CategorySchema = z.object({
   updated_at: z.string(),
 });
 
-export const CategoryDetailSchema = CategorySchema.extend({
-  source_page_slug: z.string(),
+export const CategoryDetailSchema = z.object({
+  id: z.number(),
+  slug: z.string(),
+  page_slug: z.string(),
+  name: z.string(),
   page_heading: z.string(),
   page_description: z.string(),
   seo_title: z.string(),
   seo_description: z.string(),
   image: ResponsiveImageSchema.nullable(),
+  sources: z.array(CategorySchema),
+  page_slugs: CategoryPageSlugsSchema,
+  updated_at: z.string(),
 });
 
 export const ProductImageSchema = z.object({

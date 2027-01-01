@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 
 from accounts.permissions import grant
 from cart.models import Cart, CartItem
-from catalog.models import Category, Option, OptionGroup, Product, ProductImage, ProductOptionGroup
+from catalog.models import Category, CategoryLanding, CategoryLandingSource, Option, OptionGroup, Product, ProductImage, ProductOptionGroup
 from menu.models import Modifier, ModifierGroup
 from orders.models import Order, OrderItem
 
@@ -320,3 +320,72 @@ class SiteApiTests(TestCase):
         replaced = save([decor.pk])
         self.assertEqual(replaced.status_code, 200, replaced.content)
         self.assertEqual(set(option.modifiers.values_list("id", flat=True)), {decor.pk})
+
+    def test_landing_sources_keep_order_and_reject_empty_or_duplicates(self):
+        second = Category.objects.create(
+            name="Pies",
+            slug="pies-site",
+            name_en="Pies",
+            name_ka="Pies",
+            name_ru="Пироги",
+        )
+        self.client.force_authenticate(user=self.editor)
+        body = {
+            "slug": "pies-landing",
+            "sources": [second.pk, self.category.pk],
+            "page_slug_en": "pies-landing",
+            "page_slug_ka": "",
+            "page_slug_ru": "",
+            "page_heading_en": "Pies",
+            "page_heading_ka": "",
+            "page_heading_ru": "",
+            "page_description_en": "",
+            "page_description_ka": "",
+            "page_description_ru": "",
+            "seo_title_en": "",
+            "seo_title_ka": "",
+            "seo_title_ru": "",
+            "seo_description_en": "",
+            "seo_description_ka": "",
+            "seo_description_ru": "",
+            "is_active": True,
+        }
+        created = self.client.post("/api/site/category-landings/", body, format="json")
+        self.assertEqual(created.status_code, 201, created.content)
+        self.assertEqual(created.json()["sources"], [second.pk, self.category.pk])
+        self.assertEqual(created.json()["source_names"], ["Pies", "Cakes"])
+        landing_id = created.json()["id"]
+        self.assertEqual(
+            list(
+                CategoryLandingSource.objects.filter(landing_id=landing_id)
+                .order_by("position", "id")
+                .values_list("category_id", flat=True)
+            ),
+            [second.pk, self.category.pk],
+        )
+        updated = self.client.put(
+            f"/api/site/category-landings/{landing_id}/",
+            {**body, "sources": [self.category.pk, second.pk]},
+            format="json",
+        )
+        self.assertEqual(updated.status_code, 200, updated.content)
+        self.assertEqual(updated.json()["sources"], [self.category.pk, second.pk])
+        empty = self.client.post(
+            "/api/site/category-landings/",
+            {**body, "slug": "empty-landing", "page_slug_en": "empty-landing", "sources": []},
+            format="json",
+        )
+        self.assertEqual(empty.status_code, 400)
+        duplicate = self.client.post(
+            "/api/site/category-landings/",
+            {
+                **body,
+                "slug": "dup-landing",
+                "page_slug_en": "dup-landing",
+                "sources": [self.category.pk, self.category.pk],
+            },
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertFalse(CategoryLanding.objects.filter(slug="empty-landing").exists())
+        self.assertFalse(CategoryLanding.objects.filter(slug="dup-landing").exists())

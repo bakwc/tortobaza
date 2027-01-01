@@ -1,7 +1,16 @@
 from django.db.models import Model
 
 from attendance.models import AttendanceEvent
-from catalog.models import Category, CategoryLanding, Option, OptionGroup, Product, ProductImage, ProductOptionGroup
+from catalog.models import (
+    Category,
+    CategoryLanding,
+    CategoryLandingSource,
+    Option,
+    OptionGroup,
+    Product,
+    ProductImage,
+    ProductOptionGroup,
+)
 from crm.models import CrmSettings, FinancialAccount, FinancialTransaction, FinancialTransactionRule
 from inventory.models import (
     FinishedGood,
@@ -31,6 +40,7 @@ ROOTS = {
     AttendanceEvent,
     Category,
     CategoryLanding,
+    CategoryLandingSource,
     OptionGroup,
     Option,
     Product,
@@ -67,6 +77,7 @@ ROOTS = {
 }
 
 CHILDREN: dict[type[Model], tuple[str, ...]] = {
+    CategoryLanding: ("landing_sources",),
     OptionGroup: ("options",),
     Product: ("images", "product_option_groups"),
     FinancialTransactionRule: ("conditions",),

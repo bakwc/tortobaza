@@ -5,6 +5,7 @@ from modeltranslation.admin import TranslationAdmin, TranslationTabularInline
 from catalog.models import (
     Category,
     CategoryLanding,
+    CategoryLandingSource,
     Option,
     OptionGroup,
     Product,
@@ -69,19 +70,25 @@ class CategoryAdmin(TranslationAdmin):
     )
 
 
+class CategoryLandingSourceInline(admin.TabularInline):
+    model = CategoryLandingSource
+    extra = 1
+    fields = ["category", "position"]
+    autocomplete_fields = ["category"]
+
+
 @admin.register(CategoryLanding)
 class CategoryLandingAdmin(TranslationAdmin):
-    list_display = ["slug", "source", "page_slug", "is_active", "updated_at"]
-    list_filter = ["is_active", "source"]
+    list_display = ["slug", "page_slug", "is_active", "updated_at"]
+    list_filter = ["is_active"]
     search_fields = ["slug", "page_slug", "page_heading"]
-    autocomplete_fields = ["source"]
+    inlines = [CategoryLandingSourceInline]
     fieldsets = (
         (
             None,
             {
                 "fields": (
                     "slug",
-                    "source",
                     "page_slug",
                     "page_heading",
                     "page_description",

@@ -27,6 +27,7 @@ export async function CatalogPage() {
   );
 
   const birthdayLanding = landings.find((l) => l.slug === "birthday-cakes");
+  const piesLanding = landings.find((l) => l.slug === "pies");
 
   return (
     <div className="mx-auto max-w-[1400px] px-3 md:px-6">
@@ -45,6 +46,18 @@ export async function CatalogPage() {
               className="underline underline-offset-2 hover:text-[var(--ink)]"
             >
               {t("birthdayCakesLink")}
+            </Link>
+            .
+          </p>
+        ) : null}
+        {piesLanding?.page_slug ? (
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--ink)]/70">
+            {t("piesIntro")}{" "}
+            <Link
+              href={`/categories/${piesLanding.page_slug}`}
+              className="underline underline-offset-2 hover:text-[var(--ink)]"
+            >
+              {t("piesLink")}
             </Link>
             .
           </p>

@@ -95,11 +95,11 @@ class Category(models.Model):
 
 class CategoryLanding(models.Model):
     slug = models.SlugField(max_length=140, unique=True, verbose_name=_("Slug"))
-    source = models.ForeignKey(
+    sources = models.ManyToManyField(
         Category,
+        through="CategoryLandingSource",
         related_name="landings",
-        on_delete=models.CASCADE,
-        verbose_name=_("Source"),
+        verbose_name=_("Sources"),
     )
     page_slug = models.SlugField(max_length=140, blank=True, verbose_name=_("Page slug"))
     page_heading = models.CharField(max_length=200, blank=True, verbose_name=_("Page heading"))
@@ -157,6 +157,36 @@ class CategoryLanding(models.Model):
         )
         if category_conflicts.exists():
             raise ValidationError(_("Page slugs must not collide with existing categories."))
+
+
+class CategoryLandingSource(models.Model):
+    landing = models.ForeignKey(
+        CategoryLanding,
+        related_name="landing_sources",
+        on_delete=models.CASCADE,
+        verbose_name=_("Landing"),
+    )
+    category = models.ForeignKey(
+        Category,
+        related_name="landing_sources",
+        on_delete=models.CASCADE,
+        verbose_name=_("Category"),
+    )
+    position = models.PositiveIntegerField(default=0, verbose_name=_("Position"))
+
+    class Meta:
+        ordering = ["position", "id"]
+        verbose_name = _("Category landing source")
+        verbose_name_plural = _("Category landing sources")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["landing", "category"],
+                name="uniq_category_landing_source",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.landing.slug}: {self.category.name}"
 
 
 class OptionGroup(models.Model):

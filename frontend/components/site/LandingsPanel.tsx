@@ -41,12 +41,12 @@ const LANDING_FIELDS = [
 
 type LandingDraft = SiteCategoryLandingBody & { id: number | null };
 
-function draftFrom(row: SiteCategoryLanding | null, categories: { id: number }[]): LandingDraft {
+function draftFrom(row: SiteCategoryLanding | null): LandingDraft {
   if (row === null) {
     return {
       id: null,
       slug: "",
-      source: categories[0]?.id ?? 0,
+      sources: [],
       page_slug_en: "",
       page_slug_ka: "",
       page_slug_ru: "",
@@ -65,7 +65,7 @@ function draftFrom(row: SiteCategoryLanding | null, categories: { id: number }[]
       is_active: true,
     };
   }
-  const { id, source_name: _sourceName, image: _image, updated_at: _updated, ...body } = row;
+  const { id, source_names: _sourceNames, image: _image, updated_at: _updated, ...body } = row;
   return { id, ...body };
 }
 
@@ -89,7 +89,7 @@ export function LandingsPanel() {
     landings.save.reset();
     landings.remove.reset();
     translate.reset();
-    setDraft(draftFrom(row, categories.list.data ?? []));
+    setDraft(draftFrom(row));
   };
   const close = () => setDraft(null);
 
@@ -120,7 +120,7 @@ export function LandingsPanel() {
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-[var(--ink)]">{row.slug}</p>
                   <p className="text-sm text-[var(--muted-2)]">
-                    {row.source_name} · {row.page_slug_ru || row.page_slug_en || "—"}
+                    {row.source_names.join(", ")} · {row.page_slug_ru || row.page_slug_en || "—"}
                   </p>
                 </div>
                 {!row.is_active ? (
@@ -206,22 +206,54 @@ export function LandingsPanel() {
                 onChange={(event) => setDraft({ ...draft, slug: event.target.value })}
               />
             </Field>
-            <Field label={t("sourceCategory")}>
-              <SearchSelect
-                options={(categories.list.data ?? []).map((row) => ({
-                  value: String(row.id),
-                  label: row.name_ru || row.name_en,
-                }))}
-                value={draft.source === 0 ? "" : String(draft.source)}
-                onChange={(value) => setDraft({ ...draft, source: Number(value) })}
-                placeholder={t("sourceCategory")}
-                required={true}
-                name="source"
-                className=""
-                onCreate={null}
-                createPending={false}
-                keepSelectedOnDigit={false}
-              />
+            <Field label={t("sourceCategories")} className="sm:col-span-2">
+              <div className="grid gap-2">
+                {draft.sources.map((sourceId) => {
+                  const category = (categories.list.data ?? []).find((row) => row.id === sourceId);
+                  return (
+                    <div
+                      key={sourceId}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] px-4 py-2"
+                    >
+                      <span className="text-sm text-[var(--ink)]">
+                        {category ? category.name_ru || category.name_en : sourceId}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            sources: draft.sources.filter((id) => id !== sourceId),
+                          })
+                        }
+                      >
+                        {t("removeSourceCategory")}
+                      </Button>
+                    </div>
+                  );
+                })}
+                <SearchSelect
+                  options={(categories.list.data ?? [])
+                    .filter((row) => !draft.sources.includes(row.id))
+                    .map((row) => ({
+                      value: String(row.id),
+                      label: row.name_ru || row.name_en,
+                    }))}
+                  value=""
+                  onChange={(value) =>
+                    setDraft({ ...draft, sources: [...draft.sources, Number(value)] })
+                  }
+                  placeholder={t("addSourceCategory")}
+                  required={draft.sources.length === 0}
+                  name="sources"
+                  className=""
+                  onCreate={null}
+                  createPending={false}
+                  keepSelectedOnDigit={false}
+                />
+              </div>
             </Field>
             <Field label={t("pageSlug")}>
               <Input

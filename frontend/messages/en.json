@@ -77,7 +77,9 @@
     "breadcrumbsAria": "Breadcrumb",
     "viewCategory": "View category",
     "birthdayCakesIntro": "Looking for a birthday cake in Batumi?",
-    "birthdayCakesLink": "Explore custom birthday cakes and bento with same-day delivery"
+    "birthdayCakesLink": "Explore custom birthday cakes and bento with same-day delivery",
+    "piesIntro": "Want a pie for the table?",
+    "piesLink": "See sweet and savory pies with delivery across Batumi"
   },
   "checkout": {
     "backToCatalog": "Back to catalog",
@@ -1735,7 +1737,9 @@
     "noImages": "No photos yet",
     "categoryImage": "Category image",
     "landingImage": "Landing image",
-    "sourceCategory": "Source category",
+    "sourceCategories": "Categories",
+    "addSourceCategory": "Add category",
+    "removeSourceCategory": "Remove",
     "selectionType": "Selection type",
     "selectionSingle": "Single",
     "selectionMulti": "Multiple",

@@ -77,7 +77,9 @@
     "breadcrumbsAria": "Хлебные крошки",
     "viewCategory": "Смотреть категорию",
     "birthdayCakesIntro": "Ищете торт на день рождения в Батуми?",
-    "birthdayCakesLink": "Смотрите торты на день рождения и бенто с доставкой в день заказа"
+    "birthdayCakesLink": "Смотрите торты на день рождения и бенто с доставкой в день заказа",
+    "piesIntro": "Хотите пирог к столу?",
+    "piesLink": "Смотрите сладкие и сытные пироги с доставкой по Батуми"
   },
   "checkout": {
     "backToCatalog": "Назад в каталог",
@@ -1735,7 +1737,9 @@
     "noImages": "Фото пока нет",
     "categoryImage": "Фото категории",
     "landingImage": "Фото лендинга",
-    "sourceCategory": "Категория-источник",
+    "sourceCategories": "Категории",
+    "addSourceCategory": "Добавить категорию",
+    "removeSourceCategory": "Убрать",
     "selectionType": "Тип выбора",
     "selectionSingle": "Один",
     "selectionMulti": "Несколько",
